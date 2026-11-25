@@ -109,8 +109,13 @@ SHEET_MAX = 0.8
 # in shadow, and shadow reads as ink.
 AREA_OPEN = 0.08
 # How far an edge of the paper that shows is pushed out behind a crate's
-# wall, as shares of the sheet's side, looking for the paper the wall hides.
-CUT_STEPS = (0.05, 0.1, 0.15, 0.2, 0.3, 0.4)
+# wall, as shares of the paper's side, looking for the paper the wall hides.
+# Seen at a slant, a small crate's near wall can hide more of the sheet than
+# shows.
+CUT_STEPS = (0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.25, 1.5)
+# For a print that matches in full view, which has at most a little of it
+# hidden.
+SHORT_CUT_STEPS = CUT_STEPS[:6]
 # How much better the design must match with an edge pushed out for that edge
 # to be the wall's rather than the sheet's. Pushing out a sheet's own edge
 # gains up to 0.11, where the ink runs to the paper's edge, and an edge a
@@ -119,6 +124,14 @@ CUT_GAIN = 0.12
 # Under this score a print's fit is too loose, as on a blurred frame, to tell
 # a wall's edge from noise.
 CUT_SCORE = 0.55
+# Under this share of the design showing, a sheet a wall mostly hides matches
+# its design turned half around about as well, and better than its right turn
+# about as often.
+CUT_COVER = 0.4
+# A print found unprompted with a wall cutting it off must score higher than
+# one in full view: half a design, pushed out to fit, matches a crate's other
+# prints at up to 0.83.
+MIN_CUT_FOUND_SCORE = 0.85
 # Which way each edge of the unit square, from corner k to the next, faces.
 OUTWARD = np.array([[0, -1], [1, 0], [0, 1], [-1, 0]], np.float64)
 
@@ -307,7 +320,9 @@ def on_paper(design: Design, h: npt.NDArray[np.float64], area: Gray) -> npt.NDAr
     return np.asarray(warped > 0)
 
 
-def score(img: Gray, corners: Points, design: Design, area: Gray) -> float:
+def score(
+    img: Gray, corners: Points, design: Design, area: Gray, cover: float = MIN_COVER
+) -> float:
     """How well the design under the corners matches the frame where it shows.
 
     The corners come from the sheet's outline as they are. Aligning the design
@@ -319,7 +334,7 @@ def score(img: Gray, corners: Points, design: Design, area: Gray) -> float:
     if h is None:
         return -1.0
     seen = on_paper(design, h, area) & design.window
-    if seen.mean() < MIN_COVER:
+    if seen.mean() < cover:
         return -1.0
     s = DESIGN_SIDE
     rect = cv2.warpPerspective(img, np.linalg.inv(h), (s, s), flags=cv2.INTER_LINEAR)
@@ -332,13 +347,38 @@ def shift(a: Points, b: Points) -> float:
     return float(np.linalg.norm(a - b, axis=1).max() / size)
 
 
-def turned(img: Gray, q: Points, design: Design, area: Gray) -> tuple[Points, float, float]:
+@dataclass(frozen=True)
+class Fit:
+    corners: Points
+    score: float
+    # The edge, from corner k to the next, a crate's wall cuts the sheet off
+    # at, so the corners at its ends are behind the wall.
+    cut: int | None = None
+
+    def visibility(self, paper: Gray) -> list[int]:
+        cut = [self.cut == e for e in range(4)]
+        return print_visibility(self.corners, paper, cut)
+
+
+def turned(
+    img: Gray, q: Points, design: Design, area: Gray, cuts: bool = True
+) -> tuple[Fit, float]:
     """q starting from whichever corner best matches the design's top left,
-    its score, and how far ahead of the next best turn that is."""
-    scores = [score(img, np.roll(q, -k, axis=0), design, area) for k in range(4)]
-    k = int(np.argmax(scores))
-    runner_up = max(s for i, s in enumerate(scores) if i != k)
-    return np.roll(q, -k, axis=0), scores[k], scores[k] - runner_up
+    with cuts one edge pushed out behind a crate's wall if that matches
+    better, and how far ahead of the next best turn that is.
+
+    Looking for the wall before the turn: a sheet whose lower half a wall
+    hides squeezes the whole design into the half that shows, which matches
+    no turn well, while pushed back out it matches its right turn as well as
+    a sheet in full view.
+    """
+    fits = [
+        behind_wall(img, t, design, area) if cuts else Fit(t, score(img, t, design, area))
+        for t in (np.roll(q, -k, axis=0) for k in range(4))
+    ]
+    best = max(fits, key=lambda f: f.score)
+    runner_up = max(f.score for f in fits if f is not best)
+    return best, best.score - runner_up
 
 
 def paper_of(gray: Gray, mask: Mask, segment: Segment | None) -> tuple[Gray, Gray] | None:
@@ -380,10 +420,11 @@ def find_print(
     if guess is None:
         if outline is None:
             return None
-        corners, s, margin = turned(img, quad(outline), design, area)
-        if s < MIN_FOUND_SCORE or margin < MIN_TURN_MARGIN or clipped(corners, sheet.shape):
+        q = quad(outline)
+        found, sure = read(img, q, design, area)
+        if not sure or clipped(q, sheet.shape):
             return None
-        return corners, print_visibility(corners, sheet, cut_edges(img, corners, design, area))
+        return found.corners, found.visibility(sheet)
     best, best_score = guess, score(img, guess, design, area)
     # A print can't turn a quarter between frames, so the fresh find starts
     # from the corner nearest the tracked print's first.
@@ -400,7 +441,35 @@ def find_print(
             best_score = score(img, best, design, area)
     if best_score < MIN_SCORE:
         return None
-    return best, print_visibility(best, sheet, cut_edges(img, best, design, area))
+    return best, cut_off(img, Fit(best, best_score), design, area).visibility(sheet)
+
+
+def read(img: Gray, q: Points, design: Design, area: Gray) -> tuple[Fit, bool]:
+    """q in the design's order, and whether it reads clearly enough to be
+    found unprompted: in full view, or else with a crate's wall cutting it
+    off.
+
+    Only a sheet that doesn't match in full view has its edges pushed far
+    out. One that does has at most a little of it hidden, and pushing its
+    edges far out finds walls that aren't there.
+    """
+    found, margin = turned(img, q, design, area, cuts=False)
+    if found.score >= MIN_FOUND_SCORE and margin >= MIN_TURN_MARGIN:
+        return cut_off(img, found, design, area), True
+    found, margin = turned(img, q, design, area)
+    sure = found.cut is not None and found.score >= MIN_CUT_FOUND_SCORE
+    return found, sure and margin >= MIN_TURN_MARGIN
+
+
+def cut_off(img: Gray, found: Fit, design: Design, area: Gray) -> Fit:
+    """found, which matches in full view, with the edge a crate's wall cuts
+    the sheet off at, if any."""
+    # A loose fit, as on a blurred frame, gains about as much from pushing an
+    # edge out as from noise.
+    if found.score < CUT_SCORE:
+        return found
+    cut = behind_wall(img, found.corners, design, area, SHORT_CUT_STEPS, MIN_COVER).cut
+    return Fit(found.corners, found.score, cut)
 
 
 def nearest_turn(q: Points, to: Points) -> Points:
@@ -423,9 +492,16 @@ def clipped(corners: Points, shape: tuple[int, ...]) -> bool:
     return bool(on_edge.any()) or np.sqrt(abs(cv2.contourArea(corners))) < MIN_SIDE
 
 
-def cut_edges(img: Gray, corners: Points, design: Design, area: Gray) -> list[bool]:
-    """Which of the quad's edges, edge k running from corner k to the next,
-    are where a crate's wall cuts the sheet off rather than the sheet's own.
+def behind_wall(
+    img: Gray,
+    corners: Points,
+    design: Design,
+    area: Gray,
+    steps: Sequence[float] = CUT_STEPS,
+    cover: float = CUT_COVER,
+) -> Fit:
+    """The quad with the edge a crate's wall cuts the sheet off at, if any,
+    scored as if that edge were pushed out behind the wall.
 
     The paper that shows ends at the top of the wall, so a quad around it is
     short on that side and squeezes the design. Pushing the edge out behind
@@ -435,24 +511,19 @@ def cut_edges(img: Gray, corners: Points, design: Design, area: Gray) -> list[bo
     margin isn't found, and the corners stay where the paper disappears, a
     few pixels from the sheet's own.
     """
-    cut = [False] * 4
     base = score(img, corners, design, area)
-    if base < CUT_SCORE:
-        return cut
     to_frame = np.asarray(cv2.getPerspectiveTransform(UNIT_SQUARE, corners), np.float64)
-    best, edge = base, None
+    best = Fit(corners, base)
     # Only one edge: with one pushed far out, pushing out another to square
     # the quad up again also gains, though that edge is the sheet's.
     for e in range(4):
-        for t in CUT_STEPS:
+        for t in steps:
             moved = UNIT_SQUARE.astype(np.float64)
             moved[[e, (e + 1) % 4]] += t * OUTWARD[e]
-            s = score(img, transform(to_frame, moved), design, area)
-            if s > best:
-                best, edge = s, e
-    if edge is not None and best >= base + CUT_GAIN:
-        cut[edge] = True
-    return cut
+            s = score(img, transform(to_frame, moved), design, area, cover)
+            if s > best.score:
+                best = Fit(corners, s, e)
+    return best if best.score >= base + CUT_GAIN else Fit(corners, base)
 
 
 def print_visibility(
@@ -641,9 +712,8 @@ def fill_quad(
             if outline is not None:
                 area = print_area(bright)
                 img = ink_on(rgb, bright, area)
-                corners, _, _ = turned(img, quad(outline), design, area)
-                cut = cut_edges(img, corners, design, area)
-                return corners, print_visibility(corners, sheet, cut)
+                found, _ = read(img, quad(outline), design, area)
+                return found.corners, found.visibility(sheet)
     contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     outline = largest(contours)
     if outline is None:

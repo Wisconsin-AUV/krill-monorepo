@@ -302,7 +302,8 @@ def analyze(
             a.found_score = kp.score(img, a.found, design, area)
         if (forced := kp.fill_quad(rgb, mask, design, segment)) is not None:
             a.forced = forced[0]
-            _, a.forced_score, a.forced_margin = kp.turned(img, a.forced, design, area)
+            forced_fit, a.forced_margin = kp.turned(img, a.forced, design, area)
+            a.forced_score = forced_fit.score
     for q in schema.quads:
         idx = list(q.corners)
         if q.reference or not (stored[idx, 2] > kp.UNLABELED).all():
