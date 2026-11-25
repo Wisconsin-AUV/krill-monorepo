@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Fit keypoints and Shift+click fill find a sheet a crate's near wall hides half of or more, as on small crates seen at a slant in pool footage, and place the corners that show. Before, the design squeezed into the paper that showed matched none of its turns, so Fit keypoints found almost none of them. With less than about 40% of the design in view it still leaves them, since half a drop matches itself turned half around about as well.
 - Tracked keypoints on a crate's rim no longer sink into the crate as the camera closes in on it at an angle. Rim corners on the far side are put back on the crate's outline every frame, while the corner between the near walls stays off it.
 
 ## [0.10.0] - 2026-11-20
@@ -48,6 +49,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Fit keypoints and Shift+click fill find a sheet a crate's near wall hides half of or more, as on small crates seen at a slant in pool footage, and place the corners that show. Before, the design squeezed into the paper that showed matched none of its turns, so Fit keypoints found almost none of them. With less than about 40% of the design in view it still leaves them, since half a drop matches itself turned half around about as well.
 - Tracked keypoints on a crate's rim no longer slide down its near wall to where it meets the floor when the crate is seen at an angle.
 
 ## [0.9.0] - 2026-11-17
