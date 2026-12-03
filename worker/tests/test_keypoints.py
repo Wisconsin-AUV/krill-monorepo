@@ -155,14 +155,16 @@ def test_find_print_leaves_a_design_that_looks_the_same_turned() -> None:
     assert max(nearest) < 3
 
 
-def walled_crate() -> tuple[Frame, Mask, Design]:
-    """A drop printed on a sheet at PAPER, with the crate's near wall over its
-    bottom quarter, so the paper that shows ends at the wall's top edge."""
+def walled_crate(top: tuple[int, int] = (178, 194)) -> tuple[Frame, Mask, Design]:
+    """A drop printed on a sheet at PAPER, with the crate's near wall over it
+    from top, where the wall's edge crosses the crate's left and right, so
+    the paper that shows ends there. By default it hides the bottom
+    quarter."""
     art = np.full((240, 240, 3), 255, np.uint8)
     cv2.circle(art, (120, 150), 55, (60, 20, 220), -1)
     cv2.fillPoly(art, [np.array([[68, 130], [172, 130], [120, 30]], np.int32)], (60, 20, 220))
     rgb, mask = printed_crate(art)
-    wall = np.array([[40, 178], [260, 194], [260, 280], [40, 280]], np.int32)
+    wall = np.array([[40, top[0]], [260, top[1]], [260, 280], [40, 280]], np.int32)
     cv2.fillPoly(rgb, [wall], (30, 55, 95))
     return rgb, mask, load_design(png(art))
 
@@ -174,6 +176,20 @@ def test_fill_leaves_corners_where_a_wall_cuts_the_sheet_hidden() -> None:
 
     assert filled is not None
     corners, visibility = filled
+    assert np.abs(corners[:2] - PAPER[:2]).max() < 3
+    assert visibility == [VISIBLE, VISIBLE, HIDDEN, HIDDEN]
+
+
+def test_find_print_reads_a_sheet_a_wall_hides_half_of() -> None:
+    # Seen at a slant, a small crate's near wall hides as much of the sheet as
+    # shows, so the design squeezed into what shows matches no turn of it.
+    rgb, mask, art = walled_crate(top=(130, 146))
+    gray = np.asarray(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), np.uint8)
+
+    found = find_print(rgb, gray, mask, art, None)
+
+    assert found is not None
+    corners, visibility = found
     assert np.abs(corners[:2] - PAPER[:2]).max() < 3
     assert visibility == [VISIBLE, VISIBLE, HIDDEN, HIDDEN]
 
