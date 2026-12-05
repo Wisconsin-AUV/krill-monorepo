@@ -62,16 +62,38 @@ class NextTaskResponse(_message.Message):
     def __init__(self, track: _Optional[_Union[TrackTask, _Mapping]] = ..., exemplar: _Optional[_Union[ExemplarTask, _Mapping]] = ..., embed: _Optional[_Union[EmbedTask, _Mapping]] = ..., orient: _Optional[_Union[OrientTask, _Mapping]] = ..., train: _Optional[_Union[_pipeline_pb2.TrainTask, _Mapping]] = ..., prelabel: _Optional[_Union[_pipeline_pb2.PrelabelTask, _Mapping]] = ..., preview: _Optional[_Union[_pipeline_pb2.PreviewTask, _Mapping]] = ..., inspect: _Optional[_Union[_pipeline_pb2.InspectTask, _Mapping]] = ...) -> None: ...
 
 class TaskFrame(_message.Message):
-    __slots__ = ("id", "url", "embedding_url", "keypoints")
+    __slots__ = ("id", "url", "embedding_url", "keypoints", "turn")
     ID_FIELD_NUMBER: _ClassVar[int]
     URL_FIELD_NUMBER: _ClassVar[int]
     EMBEDDING_URL_FIELD_NUMBER: _ClassVar[int]
     KEYPOINTS_FIELD_NUMBER: _ClassVar[int]
+    TURN_FIELD_NUMBER: _ClassVar[int]
     id: int
     url: str
     embedding_url: str
     keypoints: _containers.RepeatedCompositeFieldContainer[_annotation_pb2.Keypoint]
-    def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., embedding_url: _Optional[str] = ..., keypoints: _Optional[_Iterable[_Union[_annotation_pb2.Keypoint, _Mapping]]] = ...) -> None: ...
+    turn: CameraTurn
+    def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., embedding_url: _Optional[str] = ..., keypoints: _Optional[_Iterable[_Union[_annotation_pb2.Keypoint, _Mapping]]] = ..., turn: _Optional[_Union[CameraTurn, _Mapping]] = ...) -> None: ...
+
+class CameraTurn(_message.Message):
+    __slots__ = ("w", "x", "y", "z", "fx", "fy", "cx", "cy")
+    W_FIELD_NUMBER: _ClassVar[int]
+    X_FIELD_NUMBER: _ClassVar[int]
+    Y_FIELD_NUMBER: _ClassVar[int]
+    Z_FIELD_NUMBER: _ClassVar[int]
+    FX_FIELD_NUMBER: _ClassVar[int]
+    FY_FIELD_NUMBER: _ClassVar[int]
+    CX_FIELD_NUMBER: _ClassVar[int]
+    CY_FIELD_NUMBER: _ClassVar[int]
+    w: float
+    x: float
+    y: float
+    z: float
+    fx: float
+    fy: float
+    cx: float
+    cy: float
+    def __init__(self, w: _Optional[float] = ..., x: _Optional[float] = ..., y: _Optional[float] = ..., z: _Optional[float] = ..., fx: _Optional[float] = ..., fy: _Optional[float] = ..., cx: _Optional[float] = ..., cy: _Optional[float] = ...) -> None: ...
 
 class TrackTask(_message.Message):
     __slots__ = ("id", "frames", "point", "box", "embedding_model", "oriented", "reference_url", "keypoint_count", "quads", "fill", "labeled_before")
