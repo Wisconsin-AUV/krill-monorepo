@@ -33,6 +33,15 @@ service ContentService {
   // not embedded. Tracking them still works, encoding each frame on the GPU
   // worker, until they are embedded again.
   rpc DeleteEmbeddings(DeleteEmbeddingsRequest) returns (DeleteEmbeddingsResponse) {}
+  // PreviewDeleteOldEmbeddings measures the embeddings DeleteOldEmbeddings
+  // removes. Fails with FAILED_PRECONDITION when no online GPU worker has
+  // reported its SAM model.
+  rpc PreviewDeleteOldEmbeddings(PreviewDeleteOldEmbeddingsRequest) returns (PreviewDeleteOldEmbeddingsResponse) {}
+  // DeleteOldEmbeddings deletes the embeddings of every clip embedded with a
+  // SAM model no online GPU worker runs, which no worker reads. Fails with
+  // FAILED_PRECONDITION when no online GPU worker has reported its model, or
+  // the current models are not the ones the request names.
+  rpc DeleteOldEmbeddings(DeleteOldEmbeddingsRequest) returns (DeleteOldEmbeddingsResponse) {}
   // ReassignClips gives clips to a user, or releases them.
   rpc ReassignClips(ReassignClipsRequest) returns (ReassignClipsResponse) {}
   // ListContentJobs returns the bulk jobs of the last day, newest first.
@@ -241,6 +250,39 @@ message DeleteEmbeddingsRequest {
 message DeleteEmbeddingsResponse {
   int32 clips = 1;
   // Unset when the selection has no clips.
+  ContentJob job = 2;
+}
+
+message PreviewDeleteOldEmbeddingsRequest {}
+
+message PreviewDeleteOldEmbeddingsResponse {
+  // The models whose embeddings stay: those of the online GPU workers, and
+  // the SAM model setting unless every one pins its own.
+  repeated string current_models = 1;
+  // The models whose embeddings go, by name.
+  repeated OldEmbeddingModel old_models = 2;
+  int32 clips = 3;
+  // Embeddings in storage. -1 when storage could not be read.
+  int64 size_bytes = 4;
+  // Clips from an old model with an embed job queued or running. They keep
+  // their embeddings, which that job replaces.
+  int32 embedding_clips = 5;
+}
+
+message OldEmbeddingModel {
+  // Empty for clips embedded before the model was recorded.
+  string model = 1;
+  int32 clips = 2;
+}
+
+message DeleteOldEmbeddingsRequest {
+  // The current models the preview showed.
+  repeated string current_models = 1;
+}
+
+message DeleteOldEmbeddingsResponse {
+  int32 clips = 1;
+  // Unset when no clip has old embeddings.
   ContentJob job = 2;
 }
 

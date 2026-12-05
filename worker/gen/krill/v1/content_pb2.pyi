@@ -322,6 +322,46 @@ class DeleteEmbeddingsResponse(_message.Message):
     job: ContentJob
     def __init__(self, clips: _Optional[int] = ..., job: _Optional[_Union[ContentJob, _Mapping]] = ...) -> None: ...
 
+class PreviewDeleteOldEmbeddingsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class PreviewDeleteOldEmbeddingsResponse(_message.Message):
+    __slots__ = ("current_models", "old_models", "clips", "size_bytes", "embedding_clips")
+    CURRENT_MODELS_FIELD_NUMBER: _ClassVar[int]
+    OLD_MODELS_FIELD_NUMBER: _ClassVar[int]
+    CLIPS_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    EMBEDDING_CLIPS_FIELD_NUMBER: _ClassVar[int]
+    current_models: _containers.RepeatedScalarFieldContainer[str]
+    old_models: _containers.RepeatedCompositeFieldContainer[OldEmbeddingModel]
+    clips: int
+    size_bytes: int
+    embedding_clips: int
+    def __init__(self, current_models: _Optional[_Iterable[str]] = ..., old_models: _Optional[_Iterable[_Union[OldEmbeddingModel, _Mapping]]] = ..., clips: _Optional[int] = ..., size_bytes: _Optional[int] = ..., embedding_clips: _Optional[int] = ...) -> None: ...
+
+class OldEmbeddingModel(_message.Message):
+    __slots__ = ("model", "clips")
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    CLIPS_FIELD_NUMBER: _ClassVar[int]
+    model: str
+    clips: int
+    def __init__(self, model: _Optional[str] = ..., clips: _Optional[int] = ...) -> None: ...
+
+class DeleteOldEmbeddingsRequest(_message.Message):
+    __slots__ = ("current_models",)
+    CURRENT_MODELS_FIELD_NUMBER: _ClassVar[int]
+    current_models: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, current_models: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class DeleteOldEmbeddingsResponse(_message.Message):
+    __slots__ = ("clips", "job")
+    CLIPS_FIELD_NUMBER: _ClassVar[int]
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    clips: int
+    job: ContentJob
+    def __init__(self, clips: _Optional[int] = ..., job: _Optional[_Union[ContentJob, _Mapping]] = ...) -> None: ...
+
 class ReassignClipsRequest(_message.Message):
     __slots__ = ("clip_ids", "user_id")
     CLIP_IDS_FIELD_NUMBER: _ClassVar[int]
