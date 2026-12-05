@@ -1,7 +1,13 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { ArrowPathIcon, CpuChipIcon, UserMinusIcon, UserPlusIcon } from '@heroicons/react/20/solid'
-import { useState } from 'react'
+import {
+  ArrowPathIcon,
+  CpuChipIcon,
+  TrashIcon,
+  UserMinusIcon,
+  UserPlusIcon,
+} from '@heroicons/react/20/solid'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Meter } from '@/components/Meter'
 import { SegmentedTabs } from '@/components/SegmentedTabs'
@@ -37,7 +43,7 @@ import { QueueService } from '@/gen/krill/v1/queue_pb'
 import { UserService } from '@/gen/krill/v1/user_pb'
 import { VideoService, VideoStatus } from '@/gen/krill/v1/video_pb'
 import { flash } from '@/lib/flash'
-import { formatNumber, formatRelative, plural } from '@/lib/format'
+import { formatBytes, formatNumber, formatRelative, plural } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
 import { extractFpsOptions } from '@/lib/video'
 import { useSelection } from './selection'
@@ -52,6 +58,7 @@ const jobKinds: Record<ContentJobKind, string> = {
   [ContentJobKind.REEXTRACT]: 'Re-extract',
   [ContentJobKind.EMBED]: 'Embeddings',
   [ContentJobKind.PURGE]: 'Purge',
+  [ContentJobKind.DELETE_EMBEDDINGS]: 'Delete embeddings',
 }
 
 function refreshContent() {
@@ -88,6 +95,13 @@ function Jobs() {
     { refetchInterval: (q) => (q.state.data?.jobs.some(running) ? 2000 : false) },
   )
   const jobs = data?.jobs ?? []
+  const busy = jobs.filter(running).length
+  const wasBusy = useRef(0)
+  useEffect(() => {
+    // A job that finishes changes the counts and badges in the lists below.
+    if (busy < wasBusy.current) void refreshContent()
+    wasBusy.current = busy
+  }, [busy])
   if (jobs.length === 0) return null
   return (
     <section className="mt-8">
@@ -167,6 +181,7 @@ function Videos() {
   const picked = videos.filter((v) => selection.has(String(v.id)))
   const [reextracting, setReextracting] = useState(false)
   const [embedding, setEmbedding] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   if (isPending) {
     return (
@@ -195,6 +210,10 @@ function Videos() {
             <Button outline onClick={() => setEmbedding(true)}>
               <CpuChipIcon data-slot="icon" />
               Embeddings
+            </Button>
+            <Button outline onClick={() => setDeleting(true)}>
+              <TrashIcon data-slot="icon" />
+              Delete embeddings
             </Button>
           </>
         )}
@@ -269,6 +288,13 @@ function Videos() {
         clipIds={[]}
         model={data.currentModel}
         onClose={() => setEmbedding(false)}
+        onDone={selection.clear}
+      />
+      <DeleteEmbeddingsDialog
+        open={deleting}
+        videoIds={picked.map((v) => v.id)}
+        clipIds={[]}
+        onClose={() => setDeleting(false)}
         onDone={selection.clear}
       />
     </>
@@ -482,6 +508,89 @@ function EmbedDialog({
   )
 }
 
+function DeleteEmbeddingsDialog({
+  open,
+  videoIds,
+  clipIds,
+  onClose,
+  onDone,
+}: {
+  open: boolean
+  videoIds: bigint[]
+  clipIds: bigint[]
+  onClose: () => void
+  onDone: () => void
+}) {
+  const preview = useQuery(
+    ContentService.method.previewDeleteEmbeddings,
+    { videoIds, clipIds },
+    { enabled: open },
+  )
+  const remove = useMutation(ContentService.method.deleteEmbeddings, {
+    onSuccess: async (res) => {
+      await refreshContent()
+      flash.success(`Deleting the embeddings of ${plural(res.clips, 'clip')}`)
+      onDone()
+      close()
+    },
+  })
+  const close = () => {
+    remove.reset()
+    onClose()
+  }
+  const count = videoIds.length ? plural(videoIds.length, 'video') : plural(clipIds.length, 'clip')
+  const p = preview.data
+
+  return (
+    <Dialog open={open} onClose={close} size="md">
+      <DialogTitle>Delete embeddings of {count}</DialogTitle>
+      <DialogBody>
+        {preview.isPending ? (
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        ) : preview.error ? (
+          <QueryError title="Could not measure embeddings" error={preview.error} />
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 gap-4 text-sm/6">
+              <div>
+                <dt className="text-zinc-500 dark:text-zinc-400">Frees</dt>
+                <dd className="text-lg/7 font-semibold text-zinc-950 tabular-nums dark:text-white">
+                  {p && p.sizeBytes >= 0n ? formatBytes(Number(p.sizeBytes)) : 'Unknown'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500 dark:text-zinc-400">Embedded clips</dt>
+                <dd className="text-lg/7 font-semibold text-zinc-950 tabular-nums dark:text-white">
+                  {formatNumber(p?.embeddedClips ?? 0)}/{formatNumber(p?.clips ?? 0)}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-6 text-sm/6 text-zinc-500 dark:text-zinc-400">
+              Tracking on these clips still works, but runs slower until they are embedded again.
+              {videoIds.length > 0 && ' Clips in the trash lose their embeddings too.'}
+            </p>
+          </>
+        )}
+        <FormError error={remove.error} className="mt-6" />
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          color="red"
+          disabled={preview.isPending || !p?.clips || remove.isPending}
+          onClick={() => remove.mutate({ videoIds, clipIds })}
+        >
+          Delete
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
 function Clips() {
   const [videoId, setVideoId] = useState('')
   const [claimantId, setClaimantId] = useState('')
@@ -496,6 +605,7 @@ function Clips() {
   const picked = clips.filter((c) => selection.has(String(c.id)))
   const [assigning, setAssigning] = useState(false)
   const [embedding, setEmbedding] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const reassign = useMutation(ContentService.method.reassignClips, {
     onSuccess: async (res, req) => {
@@ -563,6 +673,10 @@ function Clips() {
             <Button outline onClick={() => setEmbedding(true)}>
               <CpuChipIcon data-slot="icon" />
               Embeddings
+            </Button>
+            <Button outline onClick={() => setDeleting(true)}>
+              <TrashIcon data-slot="icon" />
+              Delete embeddings
             </Button>
           </>
         )}
@@ -633,6 +747,13 @@ function Clips() {
         clipIds={picked.map((c) => c.id)}
         model={data?.currentModel ?? ''}
         onClose={() => setEmbedding(false)}
+        onDone={selection.clear}
+      />
+      <DeleteEmbeddingsDialog
+        open={deleting}
+        videoIds={[]}
+        clipIds={picked.map((c) => c.id)}
+        onClose={() => setDeleting(false)}
         onDone={selection.clear}
       />
     </>
