@@ -62,3 +62,15 @@ class DeleteClipRequest(_message.Message):
 class DeleteClipResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
+
+class EmbedClipRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: int
+    def __init__(self, id: _Optional[int] = ...) -> None: ...
+
+class EmbedClipResponse(_message.Message):
+    __slots__ = ("embedding",)
+    EMBEDDING_FIELD_NUMBER: _ClassVar[int]
+    embedding: bool
+    def __init__(self, embedding: _Optional[bool] = ...) -> None: ...

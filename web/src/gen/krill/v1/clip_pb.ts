@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file krill/v1/clip.proto.
  */
 export const file_krill_v1_clip: GenFile = /*@__PURE__*/
-  fileDesc("ChNrcmlsbC92MS9jbGlwLnByb3RvEghrcmlsbC52MSKcAQoFRnJhbWUSCgoCaWQYASABKAMSDQoFaW5kZXgYAiABKAUSFAoMdGltZXN0YW1wX21zGAMgASgDEgsKA3VybBgEIAEoCRIlCgZzdGF0dXMYBSABKA4yFS5rcmlsbC52MS5GcmFtZVN0YXR1cxIMCgRnb2xkGAYgASgIEiAKBnJldmlldxgHIAEoCzIQLmtyaWxsLnYxLlJldmlldyIcCg5HZXRDbGlwUmVxdWVzdBIKCgJpZBgBIAEoAyKIAgoPR2V0Q2xpcFJlc3BvbnNlEh4KBXZpZGVvGAEgASgLMg8ua3JpbGwudjEuVmlkZW8SHAoEY2xpcBgCIAEoCzIOLmtyaWxsLnYxLkNsaXASHwoGZnJhbWVzGAMgAygLMg8ua3JpbGwudjEuRnJhbWUSGAoQcHJldmlvdXNfY2xpcF9pZBgEIAEoAxIUCgxuZXh0X2NsaXBfaWQYBSABKAMSHwoGdHJhY2tzGAYgAygLMg8ua3JpbGwudjEuVHJhY2sSKQoLYW5ub3RhdGlvbnMYByADKAsyFC5rcmlsbC52MS5Bbm5vdGF0aW9uEhoKEnRyYWNraW5nX3RyYWNrX2lkcxgIIAMoAyIfChFEZWxldGVDbGlwUmVxdWVzdBIKCgJpZBgBIAEoAyIUChJEZWxldGVDbGlwUmVzcG9uc2UymgEKC0NsaXBTZXJ2aWNlEkAKB0dldENsaXASGC5rcmlsbC52MS5HZXRDbGlwUmVxdWVzdBoZLmtyaWxsLnYxLkdldENsaXBSZXNwb25zZSIAEkkKCkRlbGV0ZUNsaXASGy5rcmlsbC52MS5EZWxldGVDbGlwUmVxdWVzdBocLmtyaWxsLnYxLkRlbGV0ZUNsaXBSZXNwb25zZSIAQooBCgxjb20ua3JpbGwudjFCCUNsaXBQcm90b1ABWi5naXRodWIuY29tL3dhdXYva3JpbGwvYXBpL2dlbi9rcmlsbC92MTtrcmlsbHYxogIDS1hYqgIIS3JpbGwuVjHKAghLcmlsbFxWMeICFEtyaWxsXFYxXEdQQk1ldGFkYXRh6gIJS3JpbGw6OlYxYgZwcm90bzM", [file_krill_v1_annotation, file_krill_v1_review, file_krill_v1_video]);
+  fileDesc("ChNrcmlsbC92MS9jbGlwLnByb3RvEghrcmlsbC52MSKcAQoFRnJhbWUSCgoCaWQYASABKAMSDQoFaW5kZXgYAiABKAUSFAoMdGltZXN0YW1wX21zGAMgASgDEgsKA3VybBgEIAEoCRIlCgZzdGF0dXMYBSABKA4yFS5rcmlsbC52MS5GcmFtZVN0YXR1cxIMCgRnb2xkGAYgASgIEiAKBnJldmlldxgHIAEoCzIQLmtyaWxsLnYxLlJldmlldyIcCg5HZXRDbGlwUmVxdWVzdBIKCgJpZBgBIAEoAyKIAgoPR2V0Q2xpcFJlc3BvbnNlEh4KBXZpZGVvGAEgASgLMg8ua3JpbGwudjEuVmlkZW8SHAoEY2xpcBgCIAEoCzIOLmtyaWxsLnYxLkNsaXASHwoGZnJhbWVzGAMgAygLMg8ua3JpbGwudjEuRnJhbWUSGAoQcHJldmlvdXNfY2xpcF9pZBgEIAEoAxIUCgxuZXh0X2NsaXBfaWQYBSABKAMSHwoGdHJhY2tzGAYgAygLMg8ua3JpbGwudjEuVHJhY2sSKQoLYW5ub3RhdGlvbnMYByADKAsyFC5rcmlsbC52MS5Bbm5vdGF0aW9uEhoKEnRyYWNraW5nX3RyYWNrX2lkcxgIIAMoAyIfChFEZWxldGVDbGlwUmVxdWVzdBIKCgJpZBgBIAEoAyIUChJEZWxldGVDbGlwUmVzcG9uc2UiHgoQRW1iZWRDbGlwUmVxdWVzdBIKCgJpZBgBIAEoAyImChFFbWJlZENsaXBSZXNwb25zZRIRCgllbWJlZGRpbmcYASABKAgy4gEKC0NsaXBTZXJ2aWNlEkAKB0dldENsaXASGC5rcmlsbC52MS5HZXRDbGlwUmVxdWVzdBoZLmtyaWxsLnYxLkdldENsaXBSZXNwb25zZSIAEkkKCkRlbGV0ZUNsaXASGy5rcmlsbC52MS5EZWxldGVDbGlwUmVxdWVzdBocLmtyaWxsLnYxLkRlbGV0ZUNsaXBSZXNwb25zZSIAEkYKCUVtYmVkQ2xpcBIaLmtyaWxsLnYxLkVtYmVkQ2xpcFJlcXVlc3QaGy5rcmlsbC52MS5FbWJlZENsaXBSZXNwb25zZSIAQooBCgxjb20ua3JpbGwudjFCCUNsaXBQcm90b1ABWi5naXRodWIuY29tL3dhdXYva3JpbGwvYXBpL2dlbi9rcmlsbC92MTtrcmlsbHYxogIDS1hYqgIIS3JpbGwuVjHKAghLcmlsbFxWMeICFEtyaWxsXFYxXEdQQk1ldGFkYXRh6gIJS3JpbGw6OlYxYgZwcm90bzM", [file_krill_v1_annotation, file_krill_v1_review, file_krill_v1_video]);
 
 /**
  * @generated from message krill.v1.Frame
@@ -177,6 +177,43 @@ export const DeleteClipResponseSchema: GenMessage<DeleteClipResponse> = /*@__PUR
   messageDesc(file_krill_v1_clip, 4);
 
 /**
+ * @generated from message krill.v1.EmbedClipRequest
+ */
+export type EmbedClipRequest = Message<"krill.v1.EmbedClipRequest"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+};
+
+/**
+ * Describes the message krill.v1.EmbedClipRequest.
+ * Use `create(EmbedClipRequestSchema)` to create a new message.
+ */
+export const EmbedClipRequestSchema: GenMessage<EmbedClipRequest> = /*@__PURE__*/
+  messageDesc(file_krill_v1_clip, 5);
+
+/**
+ * @generated from message krill.v1.EmbedClipResponse
+ */
+export type EmbedClipResponse = Message<"krill.v1.EmbedClipResponse"> & {
+  /**
+   * An embed job for the clip is queued or running. Tracking works meanwhile,
+   * encoding each frame on the GPU worker.
+   *
+   * @generated from field: bool embedding = 1;
+   */
+  embedding: boolean;
+};
+
+/**
+ * Describes the message krill.v1.EmbedClipResponse.
+ * Use `create(EmbedClipResponseSchema)` to create a new message.
+ */
+export const EmbedClipResponseSchema: GenMessage<EmbedClipResponse> = /*@__PURE__*/
+  messageDesc(file_krill_v1_clip, 6);
+
+/**
  * @generated from service krill.v1.ClipService
  */
 export const ClipService: GenService<{
@@ -200,6 +237,18 @@ export const ClipService: GenService<{
     methodKind: "unary";
     input: typeof DeleteClipRequestSchema;
     output: typeof DeleteClipResponseSchema;
+  },
+  /**
+   * EmbedClip queues SAM image embeddings for a clip someone opened, unless it
+   * is embedded with a model a GPU worker runs or already being embedded. The
+   * labeling view calls it again while embedding is true to follow along.
+   *
+   * @generated from rpc krill.v1.ClipService.EmbedClip
+   */
+  embedClip: {
+    methodKind: "unary";
+    input: typeof EmbedClipRequestSchema;
+    output: typeof EmbedClipResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_krill_v1_clip, 0);

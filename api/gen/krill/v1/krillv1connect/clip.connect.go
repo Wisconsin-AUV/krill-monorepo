@@ -37,6 +37,8 @@ const (
 	ClipServiceGetClipProcedure = "/krill.v1.ClipService/GetClip"
 	// ClipServiceDeleteClipProcedure is the fully-qualified name of the ClipService's DeleteClip RPC.
 	ClipServiceDeleteClipProcedure = "/krill.v1.ClipService/DeleteClip"
+	// ClipServiceEmbedClipProcedure is the fully-qualified name of the ClipService's EmbedClip RPC.
+	ClipServiceEmbedClipProcedure = "/krill.v1.ClipService/EmbedClip"
 )
 
 // ClipServiceClient is a client for the krill.v1.ClipService service.
@@ -46,6 +48,10 @@ type ClipServiceClient interface {
 	// DeleteClip moves a clip to the trash and renumbers the clips after it so
 	// the video has no gap. Restoring it puts it back in its place.
 	DeleteClip(context.Context, *v1.DeleteClipRequest) (*v1.DeleteClipResponse, error)
+	// EmbedClip queues SAM image embeddings for a clip someone opened, unless it
+	// is embedded with a model a GPU worker runs or already being embedded. The
+	// labeling view calls it again while embedding is true to follow along.
+	EmbedClip(context.Context, *v1.EmbedClipRequest) (*v1.EmbedClipResponse, error)
 }
 
 // NewClipServiceClient constructs a client for the krill.v1.ClipService service. By default, it
@@ -71,6 +77,12 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(clipServiceMethods.ByName("DeleteClip")),
 			connect.WithClientOptions(opts...),
 		),
+		embedClip: connect.NewClient[v1.EmbedClipRequest, v1.EmbedClipResponse](
+			httpClient,
+			baseURL+ClipServiceEmbedClipProcedure,
+			connect.WithSchema(clipServiceMethods.ByName("EmbedClip")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -78,6 +90,7 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 type clipServiceClient struct {
 	getClip    *connect.Client[v1.GetClipRequest, v1.GetClipResponse]
 	deleteClip *connect.Client[v1.DeleteClipRequest, v1.DeleteClipResponse]
+	embedClip  *connect.Client[v1.EmbedClipRequest, v1.EmbedClipResponse]
 }
 
 // GetClip calls krill.v1.ClipService.GetClip.
@@ -98,6 +111,15 @@ func (c *clipServiceClient) DeleteClip(ctx context.Context, req *v1.DeleteClipRe
 	return nil, err
 }
 
+// EmbedClip calls krill.v1.ClipService.EmbedClip.
+func (c *clipServiceClient) EmbedClip(ctx context.Context, req *v1.EmbedClipRequest) (*v1.EmbedClipResponse, error) {
+	response, err := c.embedClip.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ClipServiceHandler is an implementation of the krill.v1.ClipService service.
 type ClipServiceHandler interface {
 	// GetClip returns everything the labeling view needs for one clip.
@@ -105,6 +127,10 @@ type ClipServiceHandler interface {
 	// DeleteClip moves a clip to the trash and renumbers the clips after it so
 	// the video has no gap. Restoring it puts it back in its place.
 	DeleteClip(context.Context, *v1.DeleteClipRequest) (*v1.DeleteClipResponse, error)
+	// EmbedClip queues SAM image embeddings for a clip someone opened, unless it
+	// is embedded with a model a GPU worker runs or already being embedded. The
+	// labeling view calls it again while embedding is true to follow along.
+	EmbedClip(context.Context, *v1.EmbedClipRequest) (*v1.EmbedClipResponse, error)
 }
 
 // NewClipServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -126,12 +152,20 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(clipServiceMethods.ByName("DeleteClip")),
 		connect.WithHandlerOptions(opts...),
 	)
+	clipServiceEmbedClipHandler := connect.NewUnaryHandlerSimple(
+		ClipServiceEmbedClipProcedure,
+		svc.EmbedClip,
+		connect.WithSchema(clipServiceMethods.ByName("EmbedClip")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/krill.v1.ClipService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ClipServiceGetClipProcedure:
 			clipServiceGetClipHandler.ServeHTTP(w, r)
 		case ClipServiceDeleteClipProcedure:
 			clipServiceDeleteClipHandler.ServeHTTP(w, r)
+		case ClipServiceEmbedClipProcedure:
+			clipServiceEmbedClipHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -147,4 +181,8 @@ func (UnimplementedClipServiceHandler) GetClip(context.Context, *v1.GetClipReque
 
 func (UnimplementedClipServiceHandler) DeleteClip(context.Context, *v1.DeleteClipRequest) (*v1.DeleteClipResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.ClipService.DeleteClip is not implemented"))
+}
+
+func (UnimplementedClipServiceHandler) EmbedClip(context.Context, *v1.EmbedClipRequest) (*v1.EmbedClipResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.ClipService.EmbedClip is not implemented"))
 }
