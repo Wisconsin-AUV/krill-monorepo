@@ -204,7 +204,7 @@ type Augmentation struct {
 	// Krill's own, applied to each image before mosaic. The most an image is
 	// stretched wider or taller, as a ratio of at least 1.
 	Aspect float32 `protobuf:"fixed32,12,opt,name=aspect,proto3" json:"aspect,omitempty"`
-	// Probabilities that an image is tinted blue-green like water, gets
+	// Probabilities that an image is seen through up to 5 m more water, gets
 	// patches of light and shadow, or gets sensor noise.
 	Underwater float32 `protobuf:"fixed32,13,opt,name=underwater,proto3" json:"underwater,omitempty"`
 	Shadows    float32 `protobuf:"fixed32,14,opt,name=shadows,proto3" json:"shadows,omitempty"`

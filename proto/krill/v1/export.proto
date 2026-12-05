@@ -68,7 +68,7 @@ message Augmentation {
   // Krill's own, applied to each image before mosaic. The most an image is
   // stretched wider or taller, as a ratio of at least 1.
   float aspect = 12;
-  // Probabilities that an image is tinted blue-green like water, gets
+  // Probabilities that an image is seen through up to 5 m more water, gets
   // patches of light and shadow, or gets sensor noise.
   float underwater = 13;
   float shadows = 14;
