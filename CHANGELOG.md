@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The Underwater augmentation shows an image through up to 5 m more pool water instead of tinting it blue-green. Training and exports' augmented copies apply the same model of how water dims each color and fills the view with its own blue, with constants measured on our pool's footage: red fades within a few meters, green more slowly, and blue hardly at all. An image with no water added is left as it is, and a very distant scene fades to the water's color.
 - Tracking, Shift+click fill, and Fit keypoints leave a sheet's corners unlabeled where a crate's wall hides them, as labelers do, instead of placing them on the wall's top edge where the paper disappears or marking them hidden. A wall that hides only the sheet's blank margin isn't noticed, and its corners stay a few pixels from the sheet's own.
 
 ### Fixed
