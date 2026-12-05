@@ -43,6 +43,12 @@ function TrainForm({
   const [dedupDistance, setDedupDistance] = useState(dataset?.dedupDistance || 4)
   const [augmentation, setAugmentation] = useState(() => augmentationValues(defaults.augmentation))
   const finished = runs.filter((r) => r.status === TrainingStatus.SUCCEEDED)
+  const datasetOptions = create(ExportOptionsSchema, {
+    valFraction: Math.round(valFraction * 100) / 100,
+    stride,
+    dedup,
+    dedupDistance: dedup ? dedupDistance : 0,
+  })
 
   const start = useMutation(PipelineService.method.startTraining, {
     onSuccess: async (res) => {
@@ -63,12 +69,7 @@ function TrainForm({
             epochs,
             imageSize,
             batch,
-            dataset: create(ExportOptionsSchema, {
-              valFraction: Math.round(valFraction * 100) / 100,
-              stride,
-              dedup,
-              dedupDistance: dedup ? dedupDistance : 0,
-            }),
+            dataset: datasetOptions,
             augmentation: create(AugmentationSchema, augmentation),
           }),
         })
@@ -152,7 +153,11 @@ function TrainForm({
               )}
             </div>
           </Fieldset>
-          <AugmentationFields value={augmentation} onChange={setAugmentation} />
+          <AugmentationFields
+            value={augmentation}
+            onChange={setAugmentation}
+            dataset={datasetOptions}
+          />
           <FormError error={start.error} />
         </FieldGroup>
       </DialogBody>

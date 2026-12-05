@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { Field, Fieldset, Label, Legend } from '@/components/ui/Fieldset'
 import { Input } from '@/components/ui/Input'
 import { augmentationFields, type AugmentationKey, type AugmentationValues } from '@/admin/pipeline'
+import { AugmentationPreview } from '@/components/AugmentationPreview'
+import type { ExportOptions } from '@/gen/krill/v1/export_pb'
 
 export function NumberField({
   label,
@@ -41,11 +43,16 @@ export function AugmentationFields({
   onChange,
   omit = [],
   className = 'sm:grid-cols-3',
+  dataset,
+  previewClassName,
 }: {
   value: AugmentationValues
   onChange: (v: AugmentationValues) => void
   omit?: AugmentationKey[]
   className?: string
+  // Picks the train frames the settings can be previewed on.
+  dataset?: ExportOptions
+  previewClassName?: string
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -81,6 +88,14 @@ export function AugmentationFields({
                 step={f.step}
               />
             ))}
+          {dataset && (
+            <AugmentationPreview
+              dataset={dataset}
+              augmentation={value}
+              mosaic={!omit.includes('mosaic')}
+              className={previewClassName}
+            />
+          )}
         </div>
       )}
     </Fieldset>
