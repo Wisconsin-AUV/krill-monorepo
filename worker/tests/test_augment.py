@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from krill.v1 import export_pb2
 
-from krill_worker import augment
+from krill_worker import augment, water
 
 EVERYTHING = export_pb2.Augmentation(aspect=1.5, underwater=1, shadows=1, noise=1)
 
@@ -36,6 +36,33 @@ def test_overlapping_shadows_stay_within_the_patch_gain() -> None:
     for seed in range(200):
         out = augment.shadows(gray, np.random.default_rng(seed)).astype(int)
         assert out.min() >= int(lo) and out.max() <= min(255, round(hi))
+
+
+def test_no_water_leaves_the_image_unchanged() -> None:
+    im = np.random.default_rng(0).integers(0, 256, (90, 160, 3), dtype=np.uint8)
+    assert np.array_equal(augment.through_water(im, 0.0), im)
+
+
+def test_deep_water_is_the_veiling_light() -> None:
+    im = np.random.default_rng(0).integers(0, 256, (90, 160, 3), dtype=np.uint8)
+    b = water.VEILING_LIGHT
+    encoded = np.where(b <= 0.0031308, b * 12.92, 1.055 * b ** (1 / 2.4) - 0.055) * 255
+    assert (np.abs(augment.through_water(im, 1000.0) - encoded) <= 0.5).all()
+
+
+# augment_test.go checks the API's copy against the same pixels.
+WATER_PIXELS = [[0, 0, 0], [255, 255, 255], [200, 150, 100], [40, 90, 160]]
+THROUGH_WATER = {
+    1.0: [[27, 17, 0], [253, 245, 187], [199, 145, 71], [50, 88, 116]],
+    2.5: [[46, 31, 0], [250, 230, 116], [198, 137, 41], [61, 86, 70]],
+    5.0: [[65, 43, 0], [245, 208, 49], [196, 126, 12], [75, 83, 26]],
+}
+
+
+def test_water_matches_the_api() -> None:
+    im = np.array([WATER_PIXELS], np.uint8)
+    for d, want in THROUGH_WATER.items():
+        assert augment.through_water(im, d)[0].tolist() == want
 
 
 def test_underwater_takes_red_away_not_blue() -> None:
