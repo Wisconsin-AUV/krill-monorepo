@@ -144,7 +144,7 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 		return err
 	}
 
-	hashes, width, height, err := w.uploadFrames(ctx, id, ext.files, ext.right, func(done int) {
+	hashes, width, height, err := w.uploadFrames(ctx, id, nil, ext.files, ext.right, func(done int) {
 		progress.set(extractFraction + (1-extractFraction)*float64(done)/float64(len(ext.files)))
 	})
 	if err != nil {
@@ -235,9 +235,10 @@ func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uin
 	return ids, nil
 }
 
-// uploadFrames uploads files, and right at the same indexes when it isn't
-// nil, returning each of files' dHash and the first one's size.
-func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files, right []string, onDone func(int)) ([]uint64, int32, int32, error) {
+// uploadFrames uploads files as the frames at idxs, or at their own indexes
+// when idxs is nil, and right at the same indexes when it isn't nil,
+// returning each of files' dHash and the first one's size.
+func (w *Worker) uploadFrames(ctx context.Context, videoID int64, idxs []int32, files, right []string, onDone func(int)) ([]uint64, int32, int32, error) {
 	hashes := make([]uint64, len(files))
 	var width, height int32
 	var done atomic.Int64
@@ -245,6 +246,10 @@ func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files, right [
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(uploadWorkers)
 	for i, path := range files {
+		idx := int32(i) //nolint:gosec // i is bounded by the frame count
+		if idxs != nil {
+			idx = idxs[i]
+		}
 		g.Go(func() error {
 			hash, w2, h2, err := hashFile(path)
 			if err != nil {
@@ -254,13 +259,11 @@ func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files, right [
 			if i == 0 {
 				width, height = w2, h2
 			}
-			//nolint:gosec // i is bounded by the frame count
-			if err := w.putFile(gctx, storage.FrameKey(videoID, int32(i)), path); err != nil {
+			if err := w.putFile(gctx, storage.FrameKey(videoID, idx), path); err != nil {
 				return err
 			}
 			if right != nil {
-				//nolint:gosec // i is bounded by the frame count
-				if err := w.putFile(gctx, storage.RightFrameKey(videoID, int32(i)), right[i]); err != nil {
+				if err := w.putFile(gctx, storage.RightFrameKey(videoID, idx), right[i]); err != nil {
 					return err
 				}
 			}
