@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 )
 
@@ -318,7 +320,7 @@ func TestNoWaterLeavesTheFrameUnchanged(t *testing.T) {
 		img.Pix[i] = uint8(i * 7)
 	}
 	want := slices.Clone(img.Pix)
-	throughWater(img, 0)
+	throughWater(img, 0, poolWater)
 	if !slices.Equal(img.Pix, want) {
 		t.Error("zero meters of water changed the frame")
 	}
@@ -329,10 +331,10 @@ func TestDeepWaterIsTheVeilingLight(t *testing.T) {
 	for i := range img.Pix {
 		img.Pix[i] = uint8(i * 7)
 	}
-	throughWater(img, 1000)
+	throughWater(img, 1000, poolWater)
 	for i, c := range img.Pix {
-		if ch := i % 4; ch != 3 && math.Abs(float64(c)-encodeSRGB(waterVeilingLight[ch])*255) > 0.5 {
-			t.Fatalf("pixel channel %d = %d, want B_inf %v", i, c, waterVeilingLight)
+		if ch := i % 4; ch != 3 && math.Abs(float64(c)-encodeSRGB(poolWater.veilingLight[ch])*255) > 0.5 {
+			t.Fatalf("pixel channel %d = %d, want B_inf %v", i, c, poolWater.veilingLight)
 		}
 	}
 }
@@ -351,12 +353,47 @@ func TestWaterMatchesTheWorker(t *testing.T) {
 		for x, c := range pixels {
 			img.SetRGBA(x, 0, c)
 		}
-		throughWater(img, d)
+		throughWater(img, d, poolWater)
 		for x := range pixels {
 			if got := [3]uint8(img.Pix[4*x : 4*x+3]); got != w[x] {
 				t.Errorf("d = %v, pixel %d = %v, want %v", d, x, got, w[x])
 			}
 		}
+	}
+}
+
+func TestAugmentSeesThroughTheAugmentationsWater(t *testing.T) {
+	gray := color.RGBA{128, 128, 128, 255}
+	murky := &krillv1.Augmentation{
+		Aspect: 1, Underwater: 1,
+		WaterAttenuationB: proto.Float64(5), WaterAttenuationG: proto.Float64(5), WaterAttenuationR: proto.Float64(5),
+		WaterBackscatterB: proto.Float64(5), WaterBackscatterG: proto.Float64(5), WaterBackscatterR: proto.Float64(5),
+		WaterVeilingLightB: proto.Float64(0.1), WaterVeilingLightG: proto.Float64(0.5), WaterVeilingLightR: proto.Float64(0.2),
+		WaterDistanceMin: proto.Float64(20), WaterDistanceMax: proto.Float64(30),
+	}
+	img, _ := Augment(solid(8, 8, gray), nil, false, nil, murky, testRand(), nil)
+	want := [3]float64{0.2, 0.5, 0.1}
+	for i, c := range img.Pix {
+		if ch := i % 4; ch != 3 && math.Abs(float64(c)-encodeSRGB(want[ch])*255) > 0.5 {
+			t.Fatalf("pixel channel %d = %d, want B_inf %v", i, c, want)
+		}
+	}
+
+	unset, _ := Augment(solid(8, 8, gray), nil, false, nil, &krillv1.Augmentation{Aspect: 1, Underwater: 1}, testRand(), nil)
+	ours := &krillv1.Augmentation{Aspect: 1, Underwater: 1}
+	fillWater(ours)
+	pool, _ := Augment(solid(8, 8, gray), nil, false, nil, ours, testRand(), nil)
+	if !slices.Equal(unset.Pix, pool.Pix) {
+		t.Error("unset water differs from our pool's")
+	}
+	if pool.Pix[0] >= gray.R {
+		t.Fatalf("our pool's water left red at %d", pool.Pix[0])
+	}
+	// Red has no veiling light, so without attenuation it passes unchanged.
+	ours.WaterAttenuationR = proto.Float64(0)
+	clean, _ := Augment(solid(8, 8, gray), nil, false, nil, ours, testRand(), nil)
+	if clean.Pix[0] != gray.R {
+		t.Errorf("red without attenuation = %d, want %d", clean.Pix[0], gray.R)
 	}
 }
 
@@ -390,10 +427,10 @@ func TestWaterConstantsMatchTheWorker(t *testing.T) {
 		got  []float64
 		want []float64
 	}{
-		{"ATTENUATION", waterAttenuation[:], rgb(values("ATTENUATION", "np.array([", "])"))},
-		{"BACKSCATTER", waterBackscatter[:], rgb(values("BACKSCATTER", "np.array([", "])"))},
-		{"VEILING_LIGHT", waterVeilingLight[:], rgb(values("VEILING_LIGHT", "np.array([", "])"))},
-		{"DISTANCE", waterDistance[:], values("DISTANCE", "(", ")")},
+		{"ATTENUATION", poolWater.attenuation[:], rgb(values("ATTENUATION", "np.array([", "])"))},
+		{"BACKSCATTER", poolWater.backscatter[:], rgb(values("BACKSCATTER", "np.array([", "])"))},
+		{"VEILING_LIGHT", poolWater.veilingLight[:], rgb(values("VEILING_LIGHT", "np.array([", "])"))},
+		{"DISTANCE", poolWater.distance[:], values("DISTANCE", "(", ")")},
 	} {
 		if !slices.Equal(c.got, c.want) {
 			t.Errorf("%s = %v, water.py has %v", c.name, c.got, c.want)
