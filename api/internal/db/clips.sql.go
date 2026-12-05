@@ -25,6 +25,26 @@ func (q *Queries) AddClipFrames(ctx context.Context, id int64) (int64, error) {
 	return video_id, err
 }
 
+const clearClipEmbeddings = `-- name: ClearClipEmbeddings :one
+UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_cleared_at = now()
+WHERE id = $1
+RETURNING video_id, start_frame, frame_count
+`
+
+type ClearClipEmbeddingsRow struct {
+	VideoID    int64 `json:"video_id"`
+	StartFrame int32 `json:"start_frame"`
+	FrameCount int32 `json:"frame_count"`
+}
+
+// Includes clips in the trash, whose embeddings stay in storage too.
+func (q *Queries) ClearClipEmbeddings(ctx context.Context, id int64) (ClearClipEmbeddingsRow, error) {
+	row := q.db.QueryRow(ctx, clearClipEmbeddings, id)
+	var i ClearClipEmbeddingsRow
+	err := row.Scan(&i.VideoID, &i.StartFrame, &i.FrameCount)
+	return i, err
+}
+
 const deleteClip = `-- name: DeleteClip :one
 DELETE FROM clips WHERE id = $1 AND deleted_at IS NOT NULL
 RETURNING video_id, start_frame, frame_count
@@ -44,7 +64,7 @@ func (q *Queries) DeleteClip(ctx context.Context, id int64) (DeleteClipRow, erro
 }
 
 const getClip = `-- name: GetClip :one
-SELECT c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by FROM clips c
+SELECT c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by, c.embeddings_cleared_at FROM clips c
 JOIN videos v ON v.id = c.video_id
 WHERE c.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL
 `
@@ -62,6 +82,7 @@ func (q *Queries) GetClip(ctx context.Context, id int64) (Clip, error) {
 		&i.EmbedModel,
 		&i.DeletedAt,
 		&i.DeletedBy,
+		&i.EmbeddingsClearedAt,
 	)
 	return i, err
 }
@@ -219,18 +240,25 @@ func (q *Queries) RestoreClip(ctx context.Context, id int64) error {
 	return err
 }
 
-const setClipEmbedded = `-- name: SetClipEmbedded :exec
-UPDATE clips SET embedded_at = now(), embed_model = $2 WHERE id = $1
+const setClipEmbedded = `-- name: SetClipEmbedded :execrows
+UPDATE clips SET embedded_at = now(), embed_model = $1
+WHERE id = $2 AND embeddings_cleared_at IS NOT DISTINCT FROM $3::timestamptz
 `
 
 type SetClipEmbeddedParams struct {
-	ID         int64  `json:"id"`
-	EmbedModel string `json:"embed_model"`
+	EmbedModel string             `json:"embed_model"`
+	ID         int64              `json:"id"`
+	ClearedAt  pgtype.Timestamptz `json:"cleared_at"`
 }
 
-func (q *Queries) SetClipEmbedded(ctx context.Context, arg SetClipEmbeddedParams) error {
-	_, err := q.db.Exec(ctx, setClipEmbedded, arg.ID, arg.EmbedModel)
-	return err
+// Does nothing when the clip's embeddings were deleted since @cleared_at,
+// read when the embed job started.
+func (q *Queries) SetClipEmbedded(ctx context.Context, arg SetClipEmbeddedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setClipEmbedded, arg.EmbedModel, arg.ID, arg.ClearedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const subtractClipFrames = `-- name: SubtractClipFrames :one

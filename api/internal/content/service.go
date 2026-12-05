@@ -74,11 +74,14 @@ var kindToProto = map[string]krillv1.ContentJobKind{
 	kindReextract: krillv1.ContentJobKind_CONTENT_JOB_KIND_REEXTRACT,
 	kindEmbed:     krillv1.ContentJobKind_CONTENT_JOB_KIND_EMBED,
 	trash.JobKind: krillv1.ContentJobKind_CONTENT_JOB_KIND_PURGE,
+
+	kindDeleteEmbeddings: krillv1.ContentJobKind_CONTENT_JOB_KIND_DELETE_EMBEDDINGS,
 }
 
 const (
-	kindReextract = "reextract"
-	kindEmbed     = "embed"
+	kindReextract        = "reextract"
+	kindEmbed            = "embed"
+	kindDeleteEmbeddings = "delete_embeddings"
 )
 
 func (s *Service) createJob(ctx context.Context, q *db.Queries, kind, summary string, ids []int64) (*krillv1.ContentJob, error) {
