@@ -18,20 +18,21 @@ func TestWrite(t *testing.T) {
 		Classes: []string{"gate", "bin"},
 		Items: []Item{
 			{Frame: Frame{VideoID: 1, Idx: 7}, Split: "train", Boxes: []ItemBox{{Class: 1, X: 0.1, Y: 0.2, W: 0.4, H: 0.2}}},
+			{Frame: Frame{VideoID: 1, Idx: 7}, Split: "train", Right: true, Boxes: []ItemBox{{Class: 1, X: 0.05, Y: 0.2, W: 0.4, H: 0.2}}},
 			{Frame: Frame{VideoID: 2, Idx: 3}, Split: "val"},
 			{Frame: Frame{VideoID: 3, Idx: 1}, Split: "test"},
 		},
 	}
-	open := func(context.Context, string) (io.ReadCloser, error) {
-		return io.NopCloser(strings.NewReader("jpeg")), nil
+	open := func(_ context.Context, key string) (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader(key)), nil
 	}
 	var buf bytes.Buffer
 	calls := 0
 	if err := Write(context.Background(), &buf, p, Manifest{Name: "test"}, open, func(int, int) { calls++ }); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 3 {
-		t.Errorf("progress calls = %d, want 3", calls)
+	if calls != 4 {
+		t.Errorf("progress calls = %d, want 4", calls)
 	}
 
 	zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
@@ -50,11 +51,13 @@ func TestWrite(t *testing.T) {
 	}
 
 	want := map[string]string{
-		"images/train/v1_f000007.jpg": "jpeg",
-		"labels/train/v1_f000007.txt": "1 0.300000 0.300000 0.400000 0.200000\n",
-		"images/val/v2_f000003.jpg":   "jpeg",
-		"labels/val/v2_f000003.txt":   "",
-		"images/test/v3_f000001.jpg":  "jpeg",
+		"images/train/v1_f000007.jpg":   "videos/1/frames/000007.jpg",
+		"labels/train/v1_f000007.txt":   "1 0.300000 0.300000 0.400000 0.200000\n",
+		"images/train/v1_f000007_r.jpg": "videos/1/right/000007.jpg",
+		"labels/train/v1_f000007_r.txt": "1 0.250000 0.300000 0.400000 0.200000\n",
+		"images/val/v2_f000003.jpg":     "videos/2/frames/000003.jpg",
+		"labels/val/v2_f000003.txt":     "",
+		"images/test/v3_f000001.jpg":    "videos/3/frames/000001.jpg",
 	}
 	for name, content := range want {
 		got, ok := files[name]
@@ -71,6 +74,9 @@ func TestWrite(t *testing.T) {
 	}
 	if !strings.Contains(files["data.yaml"], "nc: 2\nnames:\n  0: gate\n  1: bin\n") {
 		t.Errorf("data.yaml = %q", files["data.yaml"])
+	}
+	if !strings.Contains(files["manifest.json"], `"v1_f000007_r"`) {
+		t.Errorf("manifest missing the right eye: %s", files["manifest.json"])
 	}
 	if !strings.Contains(files["manifest.json"], `"val": [`) {
 		t.Errorf("manifest missing val list: %s", files["manifest.json"])

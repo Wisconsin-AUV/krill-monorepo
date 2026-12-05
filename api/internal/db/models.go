@@ -330,6 +330,27 @@ type Review struct {
 	Resolution pgtype.Text        `json:"resolution"`
 }
 
+type RightEyeBox struct {
+	AnnotationID           int64              `json:"annotation_id"`
+	CameraProfileVersionID int64              `json:"camera_profile_version_id"`
+	LeftX                  float64            `json:"left_x"`
+	LeftY                  float64            `json:"left_y"`
+	LeftWidth              float64            `json:"left_width"`
+	LeftHeight             float64            `json:"left_height"`
+	LeftCorners            []float64          `json:"left_corners"`
+	LeftKeypoints          []float64          `json:"left_keypoints"`
+	X                      pgtype.Float8      `json:"x"`
+	Y                      pgtype.Float8      `json:"y"`
+	Width                  pgtype.Float8      `json:"width"`
+	Height                 pgtype.Float8      `json:"height"`
+	Corners                []float64          `json:"corners"`
+	Keypoints              []float64          `json:"keypoints"`
+	Dropped                string             `json:"dropped"`
+	Disparity              float32            `json:"disparity"`
+	Model                  string             `json:"model"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+}
+
 type Session struct {
 	TokenHash  []byte             `json:"token_hash"`
 	UserID     uuid.UUID          `json:"user_id"`

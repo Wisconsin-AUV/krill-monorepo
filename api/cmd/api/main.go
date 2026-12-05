@@ -213,7 +213,7 @@ func run(logHub *logs.Hub) error {
 	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, ingest.NewWorker(pool, store, embedAtIngest))
-	river.AddWorker(workers, export.NewWorker(pool, store, version))
+	river.AddWorker(workers, export.NewWorker(pool, store, version, tracker.NewStereo(pool, store, dispatcher)))
 	river.AddWorker(workers, distractor.NewWorker(pool, store))
 	river.AddWorker(workers, tracker.NewWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewExemplarWorker(pool, store, dispatcher))
