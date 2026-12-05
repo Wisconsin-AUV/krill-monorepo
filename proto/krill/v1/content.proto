@@ -27,6 +27,12 @@ service ContentService {
   // discard_labels is set.
   rpc ReextractVideos(ReextractVideosRequest) returns (ReextractVideosResponse) {}
   rpc RegenerateEmbeddings(RegenerateEmbeddingsRequest) returns (RegenerateEmbeddingsResponse) {}
+  // PreviewDeleteEmbeddings measures the storage deleting embeddings frees.
+  rpc PreviewDeleteEmbeddings(PreviewDeleteEmbeddingsRequest) returns (PreviewDeleteEmbeddingsResponse) {}
+  // DeleteEmbeddings removes clips' embeddings from storage and marks them
+  // not embedded. Tracking them still works, encoding each frame on the GPU
+  // worker, until they are embedded again.
+  rpc DeleteEmbeddings(DeleteEmbeddingsRequest) returns (DeleteEmbeddingsResponse) {}
   // ReassignClips gives clips to a user, or releases them.
   rpc ReassignClips(ReassignClipsRequest) returns (ReassignClipsResponse) {}
   // ListContentJobs returns the bulk jobs of the last day, newest first.
@@ -212,6 +218,32 @@ message RegenerateEmbeddingsResponse {
   ContentJob job = 2;
 }
 
+message PreviewDeleteEmbeddingsRequest {
+  // Every clip of these videos, including those in the trash.
+  repeated int64 video_ids = 1;
+  repeated int64 clip_ids = 2;
+}
+
+message PreviewDeleteEmbeddingsResponse {
+  int32 clips = 1;
+  // Clips marked embedded, with any model.
+  int32 embedded_clips = 2;
+  // Embeddings in storage. -1 when storage could not be read.
+  int64 size_bytes = 3;
+}
+
+message DeleteEmbeddingsRequest {
+  // Every clip of these videos, including those in the trash.
+  repeated int64 video_ids = 1;
+  repeated int64 clip_ids = 2;
+}
+
+message DeleteEmbeddingsResponse {
+  int32 clips = 1;
+  // Unset when the selection has no clips.
+  ContentJob job = 2;
+}
+
 message ReassignClipsRequest {
   repeated int64 clip_ids = 1;
   // Empty releases the clips.
@@ -227,6 +259,7 @@ enum ContentJobKind {
   CONTENT_JOB_KIND_REEXTRACT = 1;
   CONTENT_JOB_KIND_EMBED = 2;
   CONTENT_JOB_KIND_PURGE = 3;
+  CONTENT_JOB_KIND_DELETE_EMBEDDINGS = 4;
 }
 
 message ContentJob {

@@ -16,7 +16,7 @@ import type { Message, UnknownEnum } from "@bufbuild/protobuf";
  * Describes the file krill/v1/content.proto.
  */
 export const file_krill_v1_content: GenFile = /*@__PURE__*/
-  fileDesc("ChZrcmlsbC92MS9jb250ZW50LnByb3RvEghrcmlsbC52MSKSAwoJVHJhc2hJdGVtEiEKBGtpbmQYASABKA4yEy5rcmlsbC52MS5UcmFzaEtpbmQSCgoCaWQYAiABKAMSEAoIdmlkZW9faWQYAyABKAMSEgoKdmlkZW9fbmFtZRgEIAEoCRISCgpjbGlwX2luZGV4GAUgASgFEi4KCmRlbGV0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiUKCmRlbGV0ZWRfYnkYByABKAsyES5rcmlsbC52MS5Qcm9maWxlEiwKCHB1cmdlX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpzaXplX2J5dGVzGAkgASgDEhMKC2ZyYW1lX2NvdW50GAogASgFEhIKCmNsaXBfY291bnQYCyABKAUSGwoTbGFiZWxlZF9mcmFtZV9jb3VudBgMIAEoBRITCgt0cmFja19jb3VudBgNIAEoBRIRCglib3hfY291bnQYDiABKAUSFQoNdGh1bWJuYWlsX3VybBgPIAEoCSISChBMaXN0VHJhc2hSZXF1ZXN0Ik8KEUxpc3RUcmFzaFJlc3BvbnNlEiIKBWl0ZW1zGAEgAygLMhMua3JpbGwudjEuVHJhc2hJdGVtEhYKDnJldGVudGlvbl9kYXlzGAIgASgFIjoKE1Jlc3RvcmVUcmFzaFJlcXVlc3QSEQoJdmlkZW9faWRzGAEgAygDEhAKCGNsaXBfaWRzGAIgAygDIjUKFFJlc3RvcmVUcmFzaFJlc3BvbnNlEg4KBnZpZGVvcxgBIAEoBRINCgVjbGlwcxgCIAEoBSI4ChFQdXJnZVRyYXNoUmVxdWVzdBIRCgl2aWRlb19pZHMYASADKAMSEAoIY2xpcF9pZHMYAiADKAMiVgoSUHVyZ2VUcmFzaFJlc3BvbnNlEg4KBnZpZGVvcxgBIAEoBRINCgVjbGlwcxgCIAEoBRIhCgNqb2IYAyABKAsyFC5rcmlsbC52MS5Db250ZW50Sm9iIhMKEUVtcHR5VHJhc2hSZXF1ZXN0IlYKEkVtcHR5VHJhc2hSZXNwb25zZRIOCgZ2aWRlb3MYASABKAUSDQoFY2xpcHMYAiABKAUSIQoDam9iGAMgASgLMhQua3JpbGwudjEuQ29udGVudEpvYiLbAgoMQ29udGVudFZpZGVvEgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSJQoGc3RhdHVzGAMgASgOMhUua3JpbGwudjEuVmlkZW9TdGF0dXMSDQoFZXJyb3IYBCABKAkSFwoPaW5nZXN0X3Byb2dyZXNzGAUgASgCEhMKC2V4dHJhY3RfZnBzGAYgASgBEgsKA2ZwcxgHIAEoARITCgtmcmFtZV9jb3VudBgIIAEoBRISCgpjbGlwX2NvdW50GAkgASgFEhsKE2VtYmVkZGVkX2NsaXBfY291bnQYCiABKAUSGgoSY3VycmVudF9jbGlwX2NvdW50GAsgASgFEhsKE2xhYmVsZWRfZnJhbWVfY291bnQYDCABKAUSEQoJYm94X2NvdW50GA0gASgFEi4KCmNyZWF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhoKGExpc3RDb250ZW50VmlkZW9zUmVxdWVzdCJaChlMaXN0Q29udGVudFZpZGVvc1Jlc3BvbnNlEiYKBnZpZGVvcxgBIAMoCzIWLmtyaWxsLnYxLkNvbnRlbnRWaWRlbxIVCg1jdXJyZW50X21vZGVsGAIgASgJIpgCCgtDb250ZW50Q2xpcBIKCgJpZBgBIAEoAxIQCgh2aWRlb19pZBgCIAEoAxISCgp2aWRlb19uYW1lGAMgASgJEg0KBWluZGV4GAQgASgFEhMKC2ZyYW1lX2NvdW50GAUgASgFEhsKE2xhYmVsZWRfZnJhbWVfY291bnQYBiABKAUSEQoJYm94X2NvdW50GAcgASgFEiMKCGNsYWltYW50GAggASgLMhEua3JpbGwudjEuUHJvZmlsZRIzCg9jbGFpbV9hY3RpdmVfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGNsYWltX2FjdGl2ZRgKIAEoCBITCgtlbWJlZF9tb2RlbBgLIAEoCSJAChdMaXN0Q29udGVudENsaXBzUmVxdWVzdBIQCgh2aWRlb19pZBgBIAEoAxITCgtjbGFpbWFudF9pZBgCIAEoCSJqChhMaXN0Q29udGVudENsaXBzUmVzcG9uc2USJAoFY2xpcHMYASADKAsyFS5rcmlsbC52MS5Db250ZW50Q2xpcBIRCgl0cnVuY2F0ZWQYAiABKAgSFQoNY3VycmVudF9tb2RlbBgDIAEoCSKNAgoPUmVleHRyYWN0SW1wYWN0EhAKCHZpZGVvX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSJQoGc3RhdHVzGAMgASgOMhUua3JpbGwudjEuVmlkZW9TdGF0dXMSEwoLZXh0cmFjdF9mcHMYBCABKAESGwoTbGFiZWxlZF9mcmFtZV9jb3VudBgFIAEoBRITCgt0cmFja19jb3VudBgGIAEoBRIRCglib3hfY291bnQYByABKAUSGAoQZ29sZF9mcmFtZV9jb3VudBgIIAEoBRIZChFvcGVuX3Jldmlld19jb3VudBgJIAEoBRITCgtjbGFpbV9jb3VudBgKIAEoBRIPCgdibG9ja2VkGAsgASgJIiwKF1ByZXZpZXdSZWV4dHJhY3RSZXF1ZXN0EhEKCXZpZGVvX2lkcxgBIAMoAyJFChhQcmV2aWV3UmVleHRyYWN0UmVzcG9uc2USKQoGdmlkZW9zGAEgAygLMhkua3JpbGwudjEuUmVleHRyYWN0SW1wYWN0Im0KFlJlZXh0cmFjdFZpZGVvc1JlcXVlc3QSEQoJdmlkZW9faWRzGAEgAygDEhgKC2V4dHJhY3RfZnBzGAIgASgBSACIAQESFgoOZGlzY2FyZF9sYWJlbHMYAyABKAhCDgoMX2V4dHJhY3RfZnBzIjwKF1JlZXh0cmFjdFZpZGVvc1Jlc3BvbnNlEiEKA2pvYhgBIAEoCzIULmtyaWxsLnYxLkNvbnRlbnRKb2IiVgobUmVnZW5lcmF0ZUVtYmVkZGluZ3NSZXF1ZXN0EhEKCXZpZGVvX2lkcxgBIAMoAxIQCghjbGlwX2lkcxgCIAMoAxISCgpvbmx5X3N0YWxlGAMgASgIIlAKHFJlZ2VuZXJhdGVFbWJlZGRpbmdzUmVzcG9uc2USDQoFY2xpcHMYASABKAUSIQoDam9iGAIgASgLMhQua3JpbGwudjEuQ29udGVudEpvYiI5ChRSZWFzc2lnbkNsaXBzUmVxdWVzdBIQCghjbGlwX2lkcxgBIAMoAxIPCgd1c2VyX2lkGAIgASgJIiYKFVJlYXNzaWduQ2xpcHNSZXNwb25zZRINCgVjbGlwcxgBIAEoBSLmAQoKQ29udGVudEpvYhIKCgJpZBgBIAEoAxImCgRraW5kGAIgASgOMhgua3JpbGwudjEuQ29udGVudEpvYktpbmQSDwoHc3VtbWFyeRgDIAEoCRIlCgpjcmVhdGVkX2J5GAQgASgLMhEua3JpbGwudjEuUHJvZmlsZRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgV0b3RhbBgGIAEoBRIMCgRkb25lGAcgASgFEg4KBmZhaWxlZBgIIAEoBRIPCgdydW5uaW5nGAkgASgFIhgKFkxpc3RDb250ZW50Sm9ic1JlcXVlc3QiPQoXTGlzdENvbnRlbnRKb2JzUmVzcG9uc2USIgoEam9icxgBIAMoCzIULmtyaWxsLnYxLkNvbnRlbnRKb2IqUgoJVHJhc2hLaW5kEhoKFlRSQVNIX0tJTkRfVU5TUEVDSUZJRUQQABIUChBUUkFTSF9LSU5EX1ZJREVPEAESEwoPVFJBU0hfS0lORF9DTElQEAIqigEKDkNvbnRlbnRKb2JLaW5kEiAKHENPTlRFTlRfSk9CX0tJTkRfVU5TUEVDSUZJRUQQABIeChpDT05URU5UX0pPQl9LSU5EX1JFRVhUUkFDVBABEhoKFkNPTlRFTlRfSk9CX0tJTkRfRU1CRUQQAhIaChZDT05URU5UX0pPQl9LSU5EX1BVUkdFEAMyygcKDkNvbnRlbnRTZXJ2aWNlEkYKCUxpc3RUcmFzaBIaLmtyaWxsLnYxLkxpc3RUcmFzaFJlcXVlc3QaGy5rcmlsbC52MS5MaXN0VHJhc2hSZXNwb25zZSIAEk8KDFJlc3RvcmVUcmFzaBIdLmtyaWxsLnYxLlJlc3RvcmVUcmFzaFJlcXVlc3QaHi5rcmlsbC52MS5SZXN0b3JlVHJhc2hSZXNwb25zZSIAEkkKClB1cmdlVHJhc2gSGy5rcmlsbC52MS5QdXJnZVRyYXNoUmVxdWVzdBocLmtyaWxsLnYxLlB1cmdlVHJhc2hSZXNwb25zZSIAEkkKCkVtcHR5VHJhc2gSGy5rcmlsbC52MS5FbXB0eVRyYXNoUmVxdWVzdBocLmtyaWxsLnYxLkVtcHR5VHJhc2hSZXNwb25zZSIAEl4KEUxpc3RDb250ZW50VmlkZW9zEiIua3JpbGwudjEuTGlzdENvbnRlbnRWaWRlb3NSZXF1ZXN0GiMua3JpbGwudjEuTGlzdENvbnRlbnRWaWRlb3NSZXNwb25zZSIAElsKEExpc3RDb250ZW50Q2xpcHMSIS5rcmlsbC52MS5MaXN0Q29udGVudENsaXBzUmVxdWVzdBoiLmtyaWxsLnYxLkxpc3RDb250ZW50Q2xpcHNSZXNwb25zZSIAElsKEFByZXZpZXdSZWV4dHJhY3QSIS5rcmlsbC52MS5QcmV2aWV3UmVleHRyYWN0UmVxdWVzdBoiLmtyaWxsLnYxLlByZXZpZXdSZWV4dHJhY3RSZXNwb25zZSIAElgKD1JlZXh0cmFjdFZpZGVvcxIgLmtyaWxsLnYxLlJlZXh0cmFjdFZpZGVvc1JlcXVlc3QaIS5rcmlsbC52MS5SZWV4dHJhY3RWaWRlb3NSZXNwb25zZSIAEmcKFFJlZ2VuZXJhdGVFbWJlZGRpbmdzEiUua3JpbGwudjEuUmVnZW5lcmF0ZUVtYmVkZGluZ3NSZXF1ZXN0GiYua3JpbGwudjEuUmVnZW5lcmF0ZUVtYmVkZGluZ3NSZXNwb25zZSIAElIKDVJlYXNzaWduQ2xpcHMSHi5rcmlsbC52MS5SZWFzc2lnbkNsaXBzUmVxdWVzdBofLmtyaWxsLnYxLlJlYXNzaWduQ2xpcHNSZXNwb25zZSIAElgKD0xpc3RDb250ZW50Sm9icxIgLmtyaWxsLnYxLkxpc3RDb250ZW50Sm9ic1JlcXVlc3QaIS5rcmlsbC52MS5MaXN0Q29udGVudEpvYnNSZXNwb25zZSIAQo0BCgxjb20ua3JpbGwudjFCDENvbnRlbnRQcm90b1ABWi5naXRodWIuY29tL3dhdXYva3JpbGwvYXBpL2dlbi9rcmlsbC92MTtrcmlsbHYxogIDS1hYqgIIS3JpbGwuVjHKAghLcmlsbFxWMeICFEtyaWxsXFYxXEdQQk1ldGFkYXRh6gIJS3JpbGw6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_krill_v1_stats, file_krill_v1_video]);
+  fileDesc("ChZrcmlsbC92MS9jb250ZW50LnByb3RvEghrcmlsbC52MSKSAwoJVHJhc2hJdGVtEiEKBGtpbmQYASABKA4yEy5rcmlsbC52MS5UcmFzaEtpbmQSCgoCaWQYAiABKAMSEAoIdmlkZW9faWQYAyABKAMSEgoKdmlkZW9fbmFtZRgEIAEoCRISCgpjbGlwX2luZGV4GAUgASgFEi4KCmRlbGV0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiUKCmRlbGV0ZWRfYnkYByABKAsyES5rcmlsbC52MS5Qcm9maWxlEiwKCHB1cmdlX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpzaXplX2J5dGVzGAkgASgDEhMKC2ZyYW1lX2NvdW50GAogASgFEhIKCmNsaXBfY291bnQYCyABKAUSGwoTbGFiZWxlZF9mcmFtZV9jb3VudBgMIAEoBRITCgt0cmFja19jb3VudBgNIAEoBRIRCglib3hfY291bnQYDiABKAUSFQoNdGh1bWJuYWlsX3VybBgPIAEoCSISChBMaXN0VHJhc2hSZXF1ZXN0Ik8KEUxpc3RUcmFzaFJlc3BvbnNlEiIKBWl0ZW1zGAEgAygLMhMua3JpbGwudjEuVHJhc2hJdGVtEhYKDnJldGVudGlvbl9kYXlzGAIgASgFIjoKE1Jlc3RvcmVUcmFzaFJlcXVlc3QSEQoJdmlkZW9faWRzGAEgAygDEhAKCGNsaXBfaWRzGAIgAygDIjUKFFJlc3RvcmVUcmFzaFJlc3BvbnNlEg4KBnZpZGVvcxgBIAEoBRINCgVjbGlwcxgCIAEoBSI4ChFQdXJnZVRyYXNoUmVxdWVzdBIRCgl2aWRlb19pZHMYASADKAMSEAoIY2xpcF9pZHMYAiADKAMiVgoSUHVyZ2VUcmFzaFJlc3BvbnNlEg4KBnZpZGVvcxgBIAEoBRINCgVjbGlwcxgCIAEoBRIhCgNqb2IYAyABKAsyFC5rcmlsbC52MS5Db250ZW50Sm9iIhMKEUVtcHR5VHJhc2hSZXF1ZXN0IlYKEkVtcHR5VHJhc2hSZXNwb25zZRIOCgZ2aWRlb3MYASABKAUSDQoFY2xpcHMYAiABKAUSIQoDam9iGAMgASgLMhQua3JpbGwudjEuQ29udGVudEpvYiLbAgoMQ29udGVudFZpZGVvEgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSJQoGc3RhdHVzGAMgASgOMhUua3JpbGwudjEuVmlkZW9TdGF0dXMSDQoFZXJyb3IYBCABKAkSFwoPaW5nZXN0X3Byb2dyZXNzGAUgASgCEhMKC2V4dHJhY3RfZnBzGAYgASgBEgsKA2ZwcxgHIAEoARITCgtmcmFtZV9jb3VudBgIIAEoBRISCgpjbGlwX2NvdW50GAkgASgFEhsKE2VtYmVkZGVkX2NsaXBfY291bnQYCiABKAUSGgoSY3VycmVudF9jbGlwX2NvdW50GAsgASgFEhsKE2xhYmVsZWRfZnJhbWVfY291bnQYDCABKAUSEQoJYm94X2NvdW50GA0gASgFEi4KCmNyZWF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhoKGExpc3RDb250ZW50VmlkZW9zUmVxdWVzdCJaChlMaXN0Q29udGVudFZpZGVvc1Jlc3BvbnNlEiYKBnZpZGVvcxgBIAMoCzIWLmtyaWxsLnYxLkNvbnRlbnRWaWRlbxIVCg1jdXJyZW50X21vZGVsGAIgASgJIpgCCgtDb250ZW50Q2xpcBIKCgJpZBgBIAEoAxIQCgh2aWRlb19pZBgCIAEoAxISCgp2aWRlb19uYW1lGAMgASgJEg0KBWluZGV4GAQgASgFEhMKC2ZyYW1lX2NvdW50GAUgASgFEhsKE2xhYmVsZWRfZnJhbWVfY291bnQYBiABKAUSEQoJYm94X2NvdW50GAcgASgFEiMKCGNsYWltYW50GAggASgLMhEua3JpbGwudjEuUHJvZmlsZRIzCg9jbGFpbV9hY3RpdmVfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGNsYWltX2FjdGl2ZRgKIAEoCBITCgtlbWJlZF9tb2RlbBgLIAEoCSJAChdMaXN0Q29udGVudENsaXBzUmVxdWVzdBIQCgh2aWRlb19pZBgBIAEoAxITCgtjbGFpbWFudF9pZBgCIAEoCSJqChhMaXN0Q29udGVudENsaXBzUmVzcG9uc2USJAoFY2xpcHMYASADKAsyFS5rcmlsbC52MS5Db250ZW50Q2xpcBIRCgl0cnVuY2F0ZWQYAiABKAgSFQoNY3VycmVudF9tb2RlbBgDIAEoCSKNAgoPUmVleHRyYWN0SW1wYWN0EhAKCHZpZGVvX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSJQoGc3RhdHVzGAMgASgOMhUua3JpbGwudjEuVmlkZW9TdGF0dXMSEwoLZXh0cmFjdF9mcHMYBCABKAESGwoTbGFiZWxlZF9mcmFtZV9jb3VudBgFIAEoBRITCgt0cmFja19jb3VudBgGIAEoBRIRCglib3hfY291bnQYByABKAUSGAoQZ29sZF9mcmFtZV9jb3VudBgIIAEoBRIZChFvcGVuX3Jldmlld19jb3VudBgJIAEoBRITCgtjbGFpbV9jb3VudBgKIAEoBRIPCgdibG9ja2VkGAsgASgJIiwKF1ByZXZpZXdSZWV4dHJhY3RSZXF1ZXN0EhEKCXZpZGVvX2lkcxgBIAMoAyJFChhQcmV2aWV3UmVleHRyYWN0UmVzcG9uc2USKQoGdmlkZW9zGAEgAygLMhkua3JpbGwudjEuUmVleHRyYWN0SW1wYWN0Im0KFlJlZXh0cmFjdFZpZGVvc1JlcXVlc3QSEQoJdmlkZW9faWRzGAEgAygDEhgKC2V4dHJhY3RfZnBzGAIgASgBSACIAQESFgoOZGlzY2FyZF9sYWJlbHMYAyABKAhCDgoMX2V4dHJhY3RfZnBzIjwKF1JlZXh0cmFjdFZpZGVvc1Jlc3BvbnNlEiEKA2pvYhgBIAEoCzIULmtyaWxsLnYxLkNvbnRlbnRKb2IiVgobUmVnZW5lcmF0ZUVtYmVkZGluZ3NSZXF1ZXN0EhEKCXZpZGVvX2lkcxgBIAMoAxIQCghjbGlwX2lkcxgCIAMoAxISCgpvbmx5X3N0YWxlGAMgASgIIlAKHFJlZ2VuZXJhdGVFbWJlZGRpbmdzUmVzcG9uc2USDQoFY2xpcHMYASABKAUSIQoDam9iGAIgASgLMhQua3JpbGwudjEuQ29udGVudEpvYiJFCh5QcmV2aWV3RGVsZXRlRW1iZWRkaW5nc1JlcXVlc3QSEQoJdmlkZW9faWRzGAEgAygDEhAKCGNsaXBfaWRzGAIgAygDIlwKH1ByZXZpZXdEZWxldGVFbWJlZGRpbmdzUmVzcG9uc2USDQoFY2xpcHMYASABKAUSFgoOZW1iZWRkZWRfY2xpcHMYAiABKAUSEgoKc2l6ZV9ieXRlcxgDIAEoAyI+ChdEZWxldGVFbWJlZGRpbmdzUmVxdWVzdBIRCgl2aWRlb19pZHMYASADKAMSEAoIY2xpcF9pZHMYAiADKAMiTAoYRGVsZXRlRW1iZWRkaW5nc1Jlc3BvbnNlEg0KBWNsaXBzGAEgASgFEiEKA2pvYhgCIAEoCzIULmtyaWxsLnYxLkNvbnRlbnRKb2IiOQoUUmVhc3NpZ25DbGlwc1JlcXVlc3QSEAoIY2xpcF9pZHMYASADKAMSDwoHdXNlcl9pZBgCIAEoCSImChVSZWFzc2lnbkNsaXBzUmVzcG9uc2USDQoFY2xpcHMYASABKAUi5gEKCkNvbnRlbnRKb2ISCgoCaWQYASABKAMSJgoEa2luZBgCIAEoDjIYLmtyaWxsLnYxLkNvbnRlbnRKb2JLaW5kEg8KB3N1bW1hcnkYAyABKAkSJQoKY3JlYXRlZF9ieRgEIAEoCzIRLmtyaWxsLnYxLlByb2ZpbGUSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFdG90YWwYBiABKAUSDAoEZG9uZRgHIAEoBRIOCgZmYWlsZWQYCCABKAUSDwoHcnVubmluZxgJIAEoBSIYChZMaXN0Q29udGVudEpvYnNSZXF1ZXN0Ij0KF0xpc3RDb250ZW50Sm9ic1Jlc3BvbnNlEiIKBGpvYnMYASADKAsyFC5rcmlsbC52MS5Db250ZW50Sm9iKlIKCVRyYXNoS2luZBIaChZUUkFTSF9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQVFJBU0hfS0lORF9WSURFTxABEhMKD1RSQVNIX0tJTkRfQ0xJUBACKrIBCg5Db250ZW50Sm9iS2luZBIgChxDT05URU5UX0pPQl9LSU5EX1VOU1BFQ0lGSUVEEAASHgoaQ09OVEVOVF9KT0JfS0lORF9SRUVYVFJBQ1QQARIaChZDT05URU5UX0pPQl9LSU5EX0VNQkVEEAISGgoWQ09OVEVOVF9KT0JfS0lORF9QVVJHRRADEiYKIkNPTlRFTlRfSk9CX0tJTkRfREVMRVRFX0VNQkVERElOR1MQBDKZCQoOQ29udGVudFNlcnZpY2USRgoJTGlzdFRyYXNoEhoua3JpbGwudjEuTGlzdFRyYXNoUmVxdWVzdBobLmtyaWxsLnYxLkxpc3RUcmFzaFJlc3BvbnNlIgASTwoMUmVzdG9yZVRyYXNoEh0ua3JpbGwudjEuUmVzdG9yZVRyYXNoUmVxdWVzdBoeLmtyaWxsLnYxLlJlc3RvcmVUcmFzaFJlc3BvbnNlIgASSQoKUHVyZ2VUcmFzaBIbLmtyaWxsLnYxLlB1cmdlVHJhc2hSZXF1ZXN0Ghwua3JpbGwudjEuUHVyZ2VUcmFzaFJlc3BvbnNlIgASSQoKRW1wdHlUcmFzaBIbLmtyaWxsLnYxLkVtcHR5VHJhc2hSZXF1ZXN0Ghwua3JpbGwudjEuRW1wdHlUcmFzaFJlc3BvbnNlIgASXgoRTGlzdENvbnRlbnRWaWRlb3MSIi5rcmlsbC52MS5MaXN0Q29udGVudFZpZGVvc1JlcXVlc3QaIy5rcmlsbC52MS5MaXN0Q29udGVudFZpZGVvc1Jlc3BvbnNlIgASWwoQTGlzdENvbnRlbnRDbGlwcxIhLmtyaWxsLnYxLkxpc3RDb250ZW50Q2xpcHNSZXF1ZXN0GiIua3JpbGwudjEuTGlzdENvbnRlbnRDbGlwc1Jlc3BvbnNlIgASWwoQUHJldmlld1JlZXh0cmFjdBIhLmtyaWxsLnYxLlByZXZpZXdSZWV4dHJhY3RSZXF1ZXN0GiIua3JpbGwudjEuUHJldmlld1JlZXh0cmFjdFJlc3BvbnNlIgASWAoPUmVleHRyYWN0VmlkZW9zEiAua3JpbGwudjEuUmVleHRyYWN0VmlkZW9zUmVxdWVzdBohLmtyaWxsLnYxLlJlZXh0cmFjdFZpZGVvc1Jlc3BvbnNlIgASZwoUUmVnZW5lcmF0ZUVtYmVkZGluZ3MSJS5rcmlsbC52MS5SZWdlbmVyYXRlRW1iZWRkaW5nc1JlcXVlc3QaJi5rcmlsbC52MS5SZWdlbmVyYXRlRW1iZWRkaW5nc1Jlc3BvbnNlIgAScAoXUHJldmlld0RlbGV0ZUVtYmVkZGluZ3MSKC5rcmlsbC52MS5QcmV2aWV3RGVsZXRlRW1iZWRkaW5nc1JlcXVlc3QaKS5rcmlsbC52MS5QcmV2aWV3RGVsZXRlRW1iZWRkaW5nc1Jlc3BvbnNlIgASWwoQRGVsZXRlRW1iZWRkaW5ncxIhLmtyaWxsLnYxLkRlbGV0ZUVtYmVkZGluZ3NSZXF1ZXN0GiIua3JpbGwudjEuRGVsZXRlRW1iZWRkaW5nc1Jlc3BvbnNlIgASUgoNUmVhc3NpZ25DbGlwcxIeLmtyaWxsLnYxLlJlYXNzaWduQ2xpcHNSZXF1ZXN0Gh8ua3JpbGwudjEuUmVhc3NpZ25DbGlwc1Jlc3BvbnNlIgASWAoPTGlzdENvbnRlbnRKb2JzEiAua3JpbGwudjEuTGlzdENvbnRlbnRKb2JzUmVxdWVzdBohLmtyaWxsLnYxLkxpc3RDb250ZW50Sm9ic1Jlc3BvbnNlIgBCjQEKDGNvbS5rcmlsbC52MUIMQ29udGVudFByb3RvUAFaLmdpdGh1Yi5jb20vd2F1di9rcmlsbC9hcGkvZ2VuL2tyaWxsL3YxO2tyaWxsdjGiAgNLWFiqAghLcmlsbC5WMcoCCEtyaWxsXFYx4gIUS3JpbGxcVjFcR1BCTWV0YWRhdGHqAglLcmlsbDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_krill_v1_stats, file_krill_v1_video]);
 
 /**
  * @generated from message krill.v1.TrashItem
@@ -752,6 +752,109 @@ export const RegenerateEmbeddingsResponseSchema: GenMessage<RegenerateEmbeddings
   messageDesc(file_krill_v1_content, 21);
 
 /**
+ * @generated from message krill.v1.PreviewDeleteEmbeddingsRequest
+ */
+export type PreviewDeleteEmbeddingsRequest = Message<"krill.v1.PreviewDeleteEmbeddingsRequest"> & {
+  /**
+   * Every clip of these videos, including those in the trash.
+   *
+   * @generated from field: repeated int64 video_ids = 1;
+   */
+  videoIds: bigint[];
+
+  /**
+   * @generated from field: repeated int64 clip_ids = 2;
+   */
+  clipIds: bigint[];
+};
+
+/**
+ * Describes the message krill.v1.PreviewDeleteEmbeddingsRequest.
+ * Use `create(PreviewDeleteEmbeddingsRequestSchema)` to create a new message.
+ */
+export const PreviewDeleteEmbeddingsRequestSchema: GenMessage<PreviewDeleteEmbeddingsRequest> = /*@__PURE__*/
+  messageDesc(file_krill_v1_content, 22);
+
+/**
+ * @generated from message krill.v1.PreviewDeleteEmbeddingsResponse
+ */
+export type PreviewDeleteEmbeddingsResponse = Message<"krill.v1.PreviewDeleteEmbeddingsResponse"> & {
+  /**
+   * @generated from field: int32 clips = 1;
+   */
+  clips: number;
+
+  /**
+   * Clips marked embedded, with any model.
+   *
+   * @generated from field: int32 embedded_clips = 2;
+   */
+  embeddedClips: number;
+
+  /**
+   * Embeddings in storage. -1 when storage could not be read.
+   *
+   * @generated from field: int64 size_bytes = 3;
+   */
+  sizeBytes: bigint;
+};
+
+/**
+ * Describes the message krill.v1.PreviewDeleteEmbeddingsResponse.
+ * Use `create(PreviewDeleteEmbeddingsResponseSchema)` to create a new message.
+ */
+export const PreviewDeleteEmbeddingsResponseSchema: GenMessage<PreviewDeleteEmbeddingsResponse> = /*@__PURE__*/
+  messageDesc(file_krill_v1_content, 23);
+
+/**
+ * @generated from message krill.v1.DeleteEmbeddingsRequest
+ */
+export type DeleteEmbeddingsRequest = Message<"krill.v1.DeleteEmbeddingsRequest"> & {
+  /**
+   * Every clip of these videos, including those in the trash.
+   *
+   * @generated from field: repeated int64 video_ids = 1;
+   */
+  videoIds: bigint[];
+
+  /**
+   * @generated from field: repeated int64 clip_ids = 2;
+   */
+  clipIds: bigint[];
+};
+
+/**
+ * Describes the message krill.v1.DeleteEmbeddingsRequest.
+ * Use `create(DeleteEmbeddingsRequestSchema)` to create a new message.
+ */
+export const DeleteEmbeddingsRequestSchema: GenMessage<DeleteEmbeddingsRequest> = /*@__PURE__*/
+  messageDesc(file_krill_v1_content, 24);
+
+/**
+ * @generated from message krill.v1.DeleteEmbeddingsResponse
+ */
+export type DeleteEmbeddingsResponse = Message<"krill.v1.DeleteEmbeddingsResponse"> & {
+  /**
+   * @generated from field: int32 clips = 1;
+   */
+  clips: number;
+
+  /**
+   * Unset when the selection has no clips.
+   *
+   * @generated from field: krill.v1.ContentJob job = 2;
+   */
+  job?: ContentJob | undefined;
+};
+
+/**
+ * Describes the message krill.v1.DeleteEmbeddingsResponse.
+ * Use `create(DeleteEmbeddingsResponseSchema)` to create a new message.
+ */
+export const DeleteEmbeddingsResponseSchema: GenMessage<DeleteEmbeddingsResponse> = /*@__PURE__*/
+  messageDesc(file_krill_v1_content, 25);
+
+/**
  * @generated from message krill.v1.ReassignClipsRequest
  */
 export type ReassignClipsRequest = Message<"krill.v1.ReassignClipsRequest"> & {
@@ -773,7 +876,7 @@ export type ReassignClipsRequest = Message<"krill.v1.ReassignClipsRequest"> & {
  * Use `create(ReassignClipsRequestSchema)` to create a new message.
  */
 export const ReassignClipsRequestSchema: GenMessage<ReassignClipsRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_content, 22);
+  messageDesc(file_krill_v1_content, 26);
 
 /**
  * @generated from message krill.v1.ReassignClipsResponse
@@ -790,7 +893,7 @@ export type ReassignClipsResponse = Message<"krill.v1.ReassignClipsResponse"> & 
  * Use `create(ReassignClipsResponseSchema)` to create a new message.
  */
 export const ReassignClipsResponseSchema: GenMessage<ReassignClipsResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_content, 23);
+  messageDesc(file_krill_v1_content, 27);
 
 /**
  * @generated from message krill.v1.ContentJob
@@ -849,7 +952,7 @@ export type ContentJob = Message<"krill.v1.ContentJob"> & {
  * Use `create(ContentJobSchema)` to create a new message.
  */
 export const ContentJobSchema: GenMessage<ContentJob> = /*@__PURE__*/
-  messageDesc(file_krill_v1_content, 24);
+  messageDesc(file_krill_v1_content, 28);
 
 /**
  * @generated from message krill.v1.ListContentJobsRequest
@@ -862,7 +965,7 @@ export type ListContentJobsRequest = Message<"krill.v1.ListContentJobsRequest"> 
  * Use `create(ListContentJobsRequestSchema)` to create a new message.
  */
 export const ListContentJobsRequestSchema: GenMessage<ListContentJobsRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_content, 25);
+  messageDesc(file_krill_v1_content, 29);
 
 /**
  * @generated from message krill.v1.ListContentJobsResponse
@@ -879,7 +982,7 @@ export type ListContentJobsResponse = Message<"krill.v1.ListContentJobsResponse"
  * Use `create(ListContentJobsResponseSchema)` to create a new message.
  */
 export const ListContentJobsResponseSchema: GenMessage<ListContentJobsResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_content, 26);
+  messageDesc(file_krill_v1_content, 30);
 
 /**
  * @generated from enum krill.v1.TrashKind
@@ -935,6 +1038,11 @@ export const ContentJobKind = {
    * @generated from enum value: CONTENT_JOB_KIND_PURGE = 3;
    */
   PURGE: 3,
+
+  /**
+   * @generated from enum value: CONTENT_JOB_KIND_DELETE_EMBEDDINGS = 4;
+   */
+  DELETE_EMBEDDINGS: 4,
 } as const;
 
 /**
@@ -1038,6 +1146,28 @@ export const ContentService: GenService<{
     methodKind: "unary";
     input: typeof RegenerateEmbeddingsRequestSchema;
     output: typeof RegenerateEmbeddingsResponseSchema;
+  },
+  /**
+   * PreviewDeleteEmbeddings measures the storage deleting embeddings frees.
+   *
+   * @generated from rpc krill.v1.ContentService.PreviewDeleteEmbeddings
+   */
+  previewDeleteEmbeddings: {
+    methodKind: "unary";
+    input: typeof PreviewDeleteEmbeddingsRequestSchema;
+    output: typeof PreviewDeleteEmbeddingsResponseSchema;
+  },
+  /**
+   * DeleteEmbeddings removes clips' embeddings from storage and marks them
+   * not embedded. Tracking them still works, encoding each frame on the GPU
+   * worker, until they are embedded again.
+   *
+   * @generated from rpc krill.v1.ContentService.DeleteEmbeddings
+   */
+  deleteEmbeddings: {
+    methodKind: "unary";
+    input: typeof DeleteEmbeddingsRequestSchema;
+    output: typeof DeleteEmbeddingsResponseSchema;
   },
   /**
    * ReassignClips gives clips to a user, or releases them.

@@ -24,6 +24,7 @@ class ContentJobKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CONTENT_JOB_KIND_REEXTRACT: _ClassVar[ContentJobKind]
     CONTENT_JOB_KIND_EMBED: _ClassVar[ContentJobKind]
     CONTENT_JOB_KIND_PURGE: _ClassVar[ContentJobKind]
+    CONTENT_JOB_KIND_DELETE_EMBEDDINGS: _ClassVar[ContentJobKind]
 TRASH_KIND_UNSPECIFIED: TrashKind
 TRASH_KIND_VIDEO: TrashKind
 TRASH_KIND_CLIP: TrashKind
@@ -31,6 +32,7 @@ CONTENT_JOB_KIND_UNSPECIFIED: ContentJobKind
 CONTENT_JOB_KIND_REEXTRACT: ContentJobKind
 CONTENT_JOB_KIND_EMBED: ContentJobKind
 CONTENT_JOB_KIND_PURGE: ContentJobKind
+CONTENT_JOB_KIND_DELETE_EMBEDDINGS: ContentJobKind
 
 class TrashItem(_message.Message):
     __slots__ = ("kind", "id", "video_id", "video_name", "clip_index", "deleted_at", "deleted_by", "purge_at", "size_bytes", "frame_count", "clip_count", "labeled_frame_count", "track_count", "box_count", "thumbnail_url")
@@ -279,6 +281,40 @@ class RegenerateEmbeddingsRequest(_message.Message):
     def __init__(self, video_ids: _Optional[_Iterable[int]] = ..., clip_ids: _Optional[_Iterable[int]] = ..., only_stale: _Optional[bool] = ...) -> None: ...
 
 class RegenerateEmbeddingsResponse(_message.Message):
+    __slots__ = ("clips", "job")
+    CLIPS_FIELD_NUMBER: _ClassVar[int]
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    clips: int
+    job: ContentJob
+    def __init__(self, clips: _Optional[int] = ..., job: _Optional[_Union[ContentJob, _Mapping]] = ...) -> None: ...
+
+class PreviewDeleteEmbeddingsRequest(_message.Message):
+    __slots__ = ("video_ids", "clip_ids")
+    VIDEO_IDS_FIELD_NUMBER: _ClassVar[int]
+    CLIP_IDS_FIELD_NUMBER: _ClassVar[int]
+    video_ids: _containers.RepeatedScalarFieldContainer[int]
+    clip_ids: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, video_ids: _Optional[_Iterable[int]] = ..., clip_ids: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class PreviewDeleteEmbeddingsResponse(_message.Message):
+    __slots__ = ("clips", "embedded_clips", "size_bytes")
+    CLIPS_FIELD_NUMBER: _ClassVar[int]
+    EMBEDDED_CLIPS_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    clips: int
+    embedded_clips: int
+    size_bytes: int
+    def __init__(self, clips: _Optional[int] = ..., embedded_clips: _Optional[int] = ..., size_bytes: _Optional[int] = ...) -> None: ...
+
+class DeleteEmbeddingsRequest(_message.Message):
+    __slots__ = ("video_ids", "clip_ids")
+    VIDEO_IDS_FIELD_NUMBER: _ClassVar[int]
+    CLIP_IDS_FIELD_NUMBER: _ClassVar[int]
+    video_ids: _containers.RepeatedScalarFieldContainer[int]
+    clip_ids: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, video_ids: _Optional[_Iterable[int]] = ..., clip_ids: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class DeleteEmbeddingsResponse(_message.Message):
     __slots__ = ("clips", "job")
     CLIPS_FIELD_NUMBER: _ClassVar[int]
     JOB_FIELD_NUMBER: _ClassVar[int]
