@@ -20,12 +20,13 @@ T = TypeVar("T")
 R = TypeVar("R")
 
 
-def decode_frame(data: bytes) -> Frame:
+def decode_frame(data: bytes, max_side: int | None = MAX_SIDE) -> Frame:
+    """An RGB frame, shrunk to max_side unless that's None."""
     bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if bgr is None:
         raise ValueError("frame is not a valid image")
     h, w = bgr.shape[:2]
-    scale = MAX_SIDE / max(h, w)
+    scale = 1.0 if max_side is None else max_side / max(h, w)
     if scale < 1:
         bgr = cv2.resize(bgr, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
     return np.asarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), dtype=np.uint8)
