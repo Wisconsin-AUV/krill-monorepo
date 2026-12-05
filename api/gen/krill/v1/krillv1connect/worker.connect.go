@@ -47,6 +47,9 @@ const (
 	// WorkerServiceReportOrientProcedure is the fully-qualified name of the WorkerService's
 	// ReportOrient RPC.
 	WorkerServiceReportOrientProcedure = "/krill.v1.WorkerService/ReportOrient"
+	// WorkerServiceReportStereoProcedure is the fully-qualified name of the WorkerService's
+	// ReportStereo RPC.
+	WorkerServiceReportStereoProcedure = "/krill.v1.WorkerService/ReportStereo"
 	// WorkerServiceFailTaskProcedure is the fully-qualified name of the WorkerService's FailTask RPC.
 	WorkerServiceFailTaskProcedure = "/krill.v1.WorkerService/FailTask"
 	// WorkerServiceHeartbeatProcedure is the fully-qualified name of the WorkerService's Heartbeat RPC.
@@ -69,6 +72,9 @@ type WorkerServiceClient interface {
 	// ReportOrient saves rotated boxes for an orient task in batches, with done
 	// set on the last one.
 	ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error)
+	// ReportStereo saves what a stereo task found in batches, with done set on
+	// the last one.
+	ReportStereo(context.Context, *v1.ReportStereoRequest) (*v1.ReportStereoResponse, error)
 	FailTask(context.Context, *v1.FailTaskRequest) (*v1.FailTaskResponse, error)
 	// Heartbeat reports the worker's state every few seconds for the admin
 	// panel. A worker that stops sending them shows as offline.
@@ -116,6 +122,12 @@ func NewWorkerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(workerServiceMethods.ByName("ReportOrient")),
 			connect.WithClientOptions(opts...),
 		),
+		reportStereo: connect.NewClient[v1.ReportStereoRequest, v1.ReportStereoResponse](
+			httpClient,
+			baseURL+WorkerServiceReportStereoProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("ReportStereo")),
+			connect.WithClientOptions(opts...),
+		),
 		failTask: connect.NewClient[v1.FailTaskRequest, v1.FailTaskResponse](
 			httpClient,
 			baseURL+WorkerServiceFailTaskProcedure,
@@ -138,6 +150,7 @@ type workerServiceClient struct {
 	reportExemplars *connect.Client[v1.ReportExemplarsRequest, v1.ReportExemplarsResponse]
 	reportEmbed     *connect.Client[v1.ReportEmbedRequest, v1.ReportEmbedResponse]
 	reportOrient    *connect.Client[v1.ReportOrientRequest, v1.ReportOrientResponse]
+	reportStereo    *connect.Client[v1.ReportStereoRequest, v1.ReportStereoResponse]
 	failTask        *connect.Client[v1.FailTaskRequest, v1.FailTaskResponse]
 	heartbeat       *connect.Client[v1.HeartbeatRequest, v1.HeartbeatResponse]
 }
@@ -187,6 +200,15 @@ func (c *workerServiceClient) ReportOrient(ctx context.Context, req *v1.ReportOr
 	return nil, err
 }
 
+// ReportStereo calls krill.v1.WorkerService.ReportStereo.
+func (c *workerServiceClient) ReportStereo(ctx context.Context, req *v1.ReportStereoRequest) (*v1.ReportStereoResponse, error) {
+	response, err := c.reportStereo.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // FailTask calls krill.v1.WorkerService.FailTask.
 func (c *workerServiceClient) FailTask(ctx context.Context, req *v1.FailTaskRequest) (*v1.FailTaskResponse, error) {
 	response, err := c.failTask.CallUnary(ctx, connect.NewRequest(req))
@@ -221,6 +243,9 @@ type WorkerServiceHandler interface {
 	// ReportOrient saves rotated boxes for an orient task in batches, with done
 	// set on the last one.
 	ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error)
+	// ReportStereo saves what a stereo task found in batches, with done set on
+	// the last one.
+	ReportStereo(context.Context, *v1.ReportStereoRequest) (*v1.ReportStereoResponse, error)
 	FailTask(context.Context, *v1.FailTaskRequest) (*v1.FailTaskResponse, error)
 	// Heartbeat reports the worker's state every few seconds for the admin
 	// panel. A worker that stops sending them shows as offline.
@@ -264,6 +289,12 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(workerServiceMethods.ByName("ReportOrient")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workerServiceReportStereoHandler := connect.NewUnaryHandlerSimple(
+		WorkerServiceReportStereoProcedure,
+		svc.ReportStereo,
+		connect.WithSchema(workerServiceMethods.ByName("ReportStereo")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workerServiceFailTaskHandler := connect.NewUnaryHandlerSimple(
 		WorkerServiceFailTaskProcedure,
 		svc.FailTask,
@@ -288,6 +319,8 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 			workerServiceReportEmbedHandler.ServeHTTP(w, r)
 		case WorkerServiceReportOrientProcedure:
 			workerServiceReportOrientHandler.ServeHTTP(w, r)
+		case WorkerServiceReportStereoProcedure:
+			workerServiceReportStereoHandler.ServeHTTP(w, r)
 		case WorkerServiceFailTaskProcedure:
 			workerServiceFailTaskHandler.ServeHTTP(w, r)
 		case WorkerServiceHeartbeatProcedure:
@@ -319,6 +352,10 @@ func (UnimplementedWorkerServiceHandler) ReportEmbed(context.Context, *v1.Report
 
 func (UnimplementedWorkerServiceHandler) ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.WorkerService.ReportOrient is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) ReportStereo(context.Context, *v1.ReportStereoRequest) (*v1.ReportStereoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.WorkerService.ReportStereo is not implemented"))
 }
 
 func (UnimplementedWorkerServiceHandler) FailTask(context.Context, *v1.FailTaskRequest) (*v1.FailTaskResponse, error) {
