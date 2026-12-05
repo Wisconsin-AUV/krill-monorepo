@@ -324,7 +324,8 @@ func run(logHub *logs.Hub) error {
 	mux.Handle(krillv1connect.NewStorageServiceHandler(storagescan.NewService(pool, jobs), rpcOpts))
 	mux.Handle(krillv1connect.NewDatabaseServiceHandler(backup.NewService(pool, store, jobs, liveConfig), rpcOpts))
 	mux.Handle(krillv1connect.NewLogServiceHandler(logs.NewService(logHub), rpcOpts))
-	mux.Handle(krillv1connect.NewContentServiceHandler(content.NewService(pool, store, jobs, nodes, trashRetention), rpcOpts))
+	mux.Handle(krillv1connect.NewContentServiceHandler(content.NewService(pool, store, jobs, nodes, trashRetention).
+		WithModel(func() string { return live.Load().cfg.SamModel }), rpcOpts))
 	mux.Handle(krillv1connect.NewPipelineServiceHandler(pipeline.NewService(pipe), rpcOpts))
 	mux.Handle(krillv1connect.NewPipelineWorkerServiceHandler(pipeline.NewWorkerService(pipe), rpcOpts))
 	mux.Handle(krillv1connect.NewDistractorServiceHandler(distractor.NewService(pool, store, jobs), rpcOpts))

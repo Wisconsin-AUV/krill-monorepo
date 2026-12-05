@@ -29,10 +29,20 @@ UPDATE clips SET embedded_at = now(), embed_model = @embed_model
 WHERE id = @id AND embeddings_cleared_at IS NOT DISTINCT FROM sqlc.narg(cleared_at)::timestamptz;
 
 -- name: ClearClipEmbeddings :one
--- Includes clips in the trash, whose embeddings stay in storage too.
+-- Includes clips in the trash, whose embeddings stay in storage too. With
+-- @keep set, only a clip embedded with none of those models is cleared.
 UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_cleared_at = now()
-WHERE id = $1
+WHERE id = @id
+    AND (sqlc.narg(keep)::text[] IS NULL OR (embedded_at IS NOT NULL AND embed_model <> ALL(sqlc.narg(keep)::text[])))
 RETURNING video_id, start_frame, frame_count;
+
+-- name: ListOldModelClips :many
+-- Clips embedded with none of the models in @keep, including those in the
+-- trash or in a trashed video, whose embeddings stay in storage too.
+SELECT id, video_id, start_frame, frame_count, embed_model
+FROM clips
+WHERE embedded_at IS NOT NULL AND embed_model <> ALL(@keep::text[])
+ORDER BY video_id, start_frame;
 
 -- name: SubtractClipFrames :one
 -- Locks the video row before touching its clips, so two clips trashed or

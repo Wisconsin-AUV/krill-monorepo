@@ -27,8 +27,9 @@ type Querier interface {
 	CancelTrainingRun(ctx context.Context, id int64) (int64, error)
 	// Takes the clip unless someone else claimed it and is still active.
 	ClaimClip(ctx context.Context, arg ClaimClipParams) (int64, error)
-	// Includes clips in the trash, whose embeddings stay in storage too.
-	ClearClipEmbeddings(ctx context.Context, id int64) (ClearClipEmbeddingsRow, error)
+	// Includes clips in the trash, whose embeddings stay in storage too. With
+	// @keep set, only a clip embedded with none of those models is cleared.
+	ClearClipEmbeddings(ctx context.Context, arg ClearClipEmbeddingsParams) (ClearClipEmbeddingsRow, error)
 	ClearEmptyFrame(ctx context.Context, id int64) error
 	ClearPassword(ctx context.Context, id uuid.UUID) error
 	ClearTrackKeypoints(ctx context.Context, trackID int64) error
@@ -301,6 +302,9 @@ type Querier interface {
 	ListLiveClipIDs(ctx context.Context, videoID int64) ([]int64, error)
 	ListModelTrialBoxes(ctx context.Context, trialID int64) ([]ListModelTrialBoxesRow, error)
 	ListModelTrials(ctx context.Context, arg ListModelTrialsParams) ([]ListModelTrialsRow, error)
+	// Clips embedded with none of the models in @keep, including those in the
+	// trash or in a trashed video, whose embeddings stay in storage too.
+	ListOldModelClips(ctx context.Context, keep []string) ([]ListOldModelClipsRow, error)
 	ListOpenClips(ctx context.Context, userID uuid.UUID) ([]ListOpenClipsRow, error)
 	ListOpenReviews(ctx context.Context, reason pgtype.Text) ([]ListOpenReviewsRow, error)
 	// Held-out videos are never pre-labeled, so their test metrics stay honest.
