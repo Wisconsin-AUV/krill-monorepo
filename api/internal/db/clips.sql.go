@@ -29,12 +29,14 @@ const clearClipEmbeddings = `-- name: ClearClipEmbeddings :one
 UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_used_at = NULL, embeddings_cleared_at = now()
 WHERE id = $1
     AND ($2::text[] IS NULL OR (embedded_at IS NOT NULL AND embed_model <> ALL($2::text[])))
+    AND ($3::timestamptz IS NULL OR embeddings_used_at < $3)
 RETURNING video_id, start_frame, frame_count
 `
 
 type ClearClipEmbeddingsParams struct {
-	ID   int64    `json:"id"`
-	Keep []string `json:"keep"`
+	ID         int64              `json:"id"`
+	Keep       []string           `json:"keep"`
+	UsedBefore pgtype.Timestamptz `json:"used_before"`
 }
 
 type ClearClipEmbeddingsRow struct {
@@ -44,9 +46,10 @@ type ClearClipEmbeddingsRow struct {
 }
 
 // Includes clips in the trash, whose embeddings stay in storage too. With
-// @keep set, only a clip embedded with none of those models is cleared.
+// @keep set, only a clip embedded with none of those models is cleared, and
+// with @used_before set, only one whose embeddings were last used before it.
 func (q *Queries) ClearClipEmbeddings(ctx context.Context, arg ClearClipEmbeddingsParams) (ClearClipEmbeddingsRow, error) {
-	row := q.db.QueryRow(ctx, clearClipEmbeddings, arg.ID, arg.Keep)
+	row := q.db.QueryRow(ctx, clearClipEmbeddings, arg.ID, arg.Keep, arg.UsedBefore)
 	var i ClearClipEmbeddingsRow
 	err := row.Scan(&i.VideoID, &i.StartFrame, &i.FrameCount)
 	return i, err
@@ -202,6 +205,49 @@ func (q *Queries) ListOldModelClips(ctx context.Context, keep []string) ([]ListO
 			&i.StartFrame,
 			&i.FrameCount,
 			&i.EmbedModel,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnusedClips = `-- name: ListUnusedClips :many
+SELECT id, video_id, start_frame, frame_count, embeddings_used_at
+FROM clips
+WHERE embedded_at IS NOT NULL AND embeddings_used_at < $1
+ORDER BY embeddings_used_at, id
+`
+
+type ListUnusedClipsRow struct {
+	ID               int64              `json:"id"`
+	VideoID          int64              `json:"video_id"`
+	StartFrame       int32              `json:"start_frame"`
+	FrameCount       int32              `json:"frame_count"`
+	EmbeddingsUsedAt pgtype.Timestamptz `json:"embeddings_used_at"`
+}
+
+// Embedded clips whose embeddings were last used before @used_before, least
+// recently used first, including those in the trash or in a trashed video.
+func (q *Queries) ListUnusedClips(ctx context.Context, usedBefore pgtype.Timestamptz) ([]ListUnusedClipsRow, error) {
+	rows, err := q.db.Query(ctx, listUnusedClips, usedBefore)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUnusedClipsRow
+	for rows.Next() {
+		var i ListUnusedClipsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VideoID,
+			&i.StartFrame,
+			&i.FrameCount,
+			&i.EmbeddingsUsedAt,
 		); err != nil {
 			return nil, err
 		}

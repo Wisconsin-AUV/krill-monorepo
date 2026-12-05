@@ -28,7 +28,8 @@ type Querier interface {
 	// Takes the clip unless someone else claimed it and is still active.
 	ClaimClip(ctx context.Context, arg ClaimClipParams) (int64, error)
 	// Includes clips in the trash, whose embeddings stay in storage too. With
-	// @keep set, only a clip embedded with none of those models is cleared.
+	// @keep set, only a clip embedded with none of those models is cleared, and
+	// with @used_before set, only one whose embeddings were last used before it.
 	ClearClipEmbeddings(ctx context.Context, arg ClearClipEmbeddingsParams) (ClearClipEmbeddingsRow, error)
 	ClearEmptyFrame(ctx context.Context, id int64) error
 	ClearPassword(ctx context.Context, id uuid.UUID) error
@@ -343,6 +344,9 @@ type Querier interface {
 	ListUnlabeledClipFrames(ctx context.Context, clipID int64) ([]ListUnlabeledClipFramesRow, error)
 	ListUnposedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnposedBoxesRow, error)
 	ListUnrotatedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnrotatedBoxesRow, error)
+	// Embedded clips whose embeddings were last used before @used_before, least
+	// recently used first, including those in the trash or in a trashed video.
+	ListUnusedClips(ctx context.Context, usedBefore pgtype.Timestamptz) ([]ListUnusedClipsRow, error)
 	ListUsers(ctx context.Context) ([]User, error)
 	ListUsersByID(ctx context.Context, ids []uuid.UUID) ([]User, error)
 	ListVerifiedKeypoints(ctx context.Context, trackID int64) ([]ListVerifiedKeypointsRow, error)

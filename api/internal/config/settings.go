@@ -127,6 +127,14 @@ var Settings = []Setting{
 		Default:     "true",
 	},
 	{
+		Key:         "KRILL_EMBED_RETENTION_DAYS",
+		Group:       "GPU worker",
+		Label:       "Keep embeddings for days",
+		Description: "A clip's embeddings are deleted once tracking hasn't used them for this many days. 0 keeps them. Embeddings from a SAM model no worker runs are deleted daily either way.",
+		Kind:        KindInt,
+		Default:     "30",
+	},
+	{
 		Key:         "KRILL_GOLD_REVIEW_THRESHOLD",
 		Group:       "Gold review",
 		Label:       "Score threshold",

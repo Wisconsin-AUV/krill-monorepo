@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -85,18 +86,31 @@ func embedQueued(ctx context.Context, conn db.DBTX, clipID int64) (bool, error) 
 // OldModelClips lists the clips embedded with none of the models in keep,
 // including those in the trash, and leaving out those EmbedQueued returns.
 func OldModelClips(ctx context.Context, conn db.DBTX, keep []string) ([]db.ListOldModelClipsRow, error) {
+	rows, _, err := oldModelClips(ctx, conn, keep)
+	return rows, err
+}
+
+// oldModelClips is OldModelClips, also counting the clips it left out.
+func oldModelClips(ctx context.Context, conn db.DBTX, keep []string) ([]db.ListOldModelClipsRow, int, error) {
 	if len(keep) == 0 {
-		return nil, ErrNoModel
+		return nil, 0, ErrNoModel
 	}
 	rows, err := db.New(conn).ListOldModelClips(ctx, keep)
 	if err != nil {
-		return nil, fmt.Errorf("list old-model clips: %w", err)
+		return nil, 0, fmt.Errorf("list old-model clips: %w", err)
 	}
+	return notQueued(ctx, conn, rows, func(r db.ListOldModelClipsRow) int64 { return r.ID })
+}
+
+// notQueued leaves out the rows of clips EmbedQueued returns, counting them.
+func notQueued[T any](ctx context.Context, conn db.DBTX, rows []T, clipID func(T) int64) ([]T, int, error) {
 	busy, err := EmbedQueued(ctx, conn)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return slices.DeleteFunc(rows, func(r db.ListOldModelClipsRow) bool { return busy[r.ID] }), nil
+	n := len(rows)
+	rows = slices.DeleteFunc(rows, func(r T) bool { return busy[clipID(r)] })
+	return rows, n - len(rows), nil
 }
 
 // ClearOldModel is Clear for a clip embedded with none of the models in keep
@@ -106,7 +120,7 @@ func ClearOldModel(ctx context.Context, conn Beginner, store Objects, clipID int
 	if len(keep) == 0 {
 		return 0, false, ErrNoModel
 	}
-	return clearClip(ctx, conn, store, clipID, keep)
+	return clearClip(ctx, conn, store, clipID, only{keep: keep})
 }
 
 // Conn is a pool: *pgxpool.Pool.
@@ -119,15 +133,20 @@ type Conn interface {
 type Freed struct {
 	Clips int
 	Bytes int64
+	// Skipped counts the clips the cleanup would have cleared but left alone,
+	// because an embed job was queued or running, or because they were used
+	// or embedded again while it ran.
+	Skipped int
 }
 
 // ClearOldModels deletes the embeddings of every clip embedded with none of
 // the models in keep, one clip at a time with ClearOldModel, so clips with an
 // embed job queued or running keep theirs. Pass keep from CurrentModels. It
-// returns what it freed before any error. Call it outside a transaction.
+// logs each clip it clears and returns what it freed before any error. Call
+// it outside a transaction.
 func ClearOldModels(ctx context.Context, conn Conn, store Objects, keep []string) (Freed, error) {
-	var out Freed
-	clips, err := OldModelClips(ctx, conn, keep)
+	clips, skipped, err := oldModelClips(ctx, conn, keep)
+	out := Freed{Skipped: skipped}
 	if err != nil {
 		return out, err
 	}
@@ -136,10 +155,13 @@ func ClearOldModels(ctx context.Context, conn Conn, store Objects, keep []string
 		if err != nil {
 			return out, err
 		}
-		if cleared {
-			out.Clips++
-			out.Bytes += freed
+		if !cleared {
+			out.Skipped++
+			continue
 		}
+		out.Clips++
+		out.Bytes += freed
+		slog.InfoContext(ctx, "deleted old-model clip embeddings", "clip_id", c.ID, "bytes", freed, "model", c.EmbedModel)
 	}
 	return out, nil
 }
