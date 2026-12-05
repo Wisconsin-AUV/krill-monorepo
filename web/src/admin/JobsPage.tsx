@@ -49,6 +49,7 @@ const jobKinds: Record<string, string> = {
   ingest: 'Ingest',
   distractor: 'Distractor',
   embed: 'Embedding',
+  depth: 'Depth',
   track: 'Tracking',
   exemplar: 'Similar objects',
   export: 'Export',

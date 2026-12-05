@@ -33,8 +33,9 @@ import { invalidateService } from '@/lib/queryClient'
 
 const defaultIndex = '1.333'
 const maxConfBytes = 64 << 10
+const maxMaskBytes = 1 << 20
 
-function correction(s: CameraProfileSettings | undefined) {
+function correction(s: CameraProfileSettings | undefined, housingMask: Uint8Array) {
   const parts = [s?.rectify ? 'Rectified' : 'Not rectified']
   if (s?.snell) {
     parts.push(`Snell n ${s.snell.refractiveIndex}`)
@@ -43,6 +44,7 @@ function correction(s: CameraProfileSettings | undefined) {
   } else {
     parts.push('in air')
   }
+  if (housingMask.length > 0) parts.push('housing mask')
   return parts.join(' · ')
 }
 
@@ -90,6 +92,11 @@ function ProfileDialog({
   const [centerX, setCenterX] = useState(snell?.centerX !== undefined ? String(snell.centerX) : '')
   const [centerY, setCenterY] = useState(snell?.centerY !== undefined ? String(snell.centerY) : '')
   const input = useRef<HTMLInputElement>(null)
+  const [mask, setMask] = useState<{ name: string; bytes: Uint8Array } | null>(null)
+  const [removeMask, setRemoveMask] = useState(false)
+  const [maskError, setMaskError] = useState('')
+  const maskInput = useRef<HTMLInputElement>(null)
+  const hasMask = mask !== null || (!removeMask && (profile?.housingMask.length ?? 0) > 0)
   const save = useMutation(CameraService.method.saveCameraProfile, {
     onSuccess: async () => {
       await invalidateService(CameraService)
@@ -107,8 +114,21 @@ function ProfileDialog({
     setFile({ name: f.name, text: await f.text() })
   }
 
+  async function pickMask(f: File | undefined) {
+    if (!f) return
+    if (f.size > maxMaskBytes) {
+      setMaskError('The housing mask must be at most 1 MB')
+      return
+    }
+    setMaskError('')
+    setRemoveMask(false)
+    setMask({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })
+  }
+
   function submit() {
     save.mutate({
+      housingMask: mask?.bytes ?? new Uint8Array(),
+      removeHousingMask: removeMask && mask === null,
       serial: serial.trim(),
       conf: file?.text ?? '',
       confFilename: file?.name ?? '',
@@ -246,6 +266,45 @@ function ProfileDialog({
                 longest view the raw frame covers without empty edges.
               </Text>
             )}
+            <Field>
+              <Label>Housing mask</Label>
+              <Description>
+                A PNG the size of a raw side-by-side frame, left eye then right as the camera
+                records them, that is white wherever the housing covers the view. Depth there is
+                marked invalid. Leave it out if the housing never shows.
+              </Description>
+              <div data-slot="control" className="flex items-center gap-3">
+                <Button outline onClick={() => maskInput.current?.click()}>
+                  <DocumentArrowUpIcon data-slot="icon" />
+                  {hasMask ? 'Replace mask' : 'Choose mask'}
+                </Button>
+                {hasMask && (
+                  <Button
+                    plain
+                    onClick={() => {
+                      setMask(null)
+                      setRemoveMask(true)
+                    }}
+                  >
+                    Remove
+                  </Button>
+                )}
+                <span className="min-w-0 truncate text-sm/6 text-zinc-500 dark:text-zinc-400">
+                  {mask?.name ?? (hasMask ? 'Current mask' : 'No mask')}
+                </span>
+                <input
+                  ref={maskInput}
+                  type="file"
+                  accept="image/png"
+                  hidden
+                  onChange={(e) => {
+                    void pickMask(e.target.files?.[0])
+                    e.target.value = ''
+                  }}
+                />
+              </div>
+              {maskError && <Text className="mt-2 text-red-600!">{maskError}</Text>}
+            </Field>
           </FieldGroup>
           {profile && profile.videoCount > 0 && (
             <Text className="mt-6">
@@ -341,7 +400,7 @@ export function CamerasPage() {
                   <div className="text-xs/5 text-zinc-500 dark:text-zinc-400">{p.confFilename}</div>
                 </TableCell>
                 <TableCell className="text-zinc-500 dark:text-zinc-400">
-                  {correction(p.settings)}
+                  {correction(p.settings, p.housingMask)}
                 </TableCell>
                 <TableCell className="text-zinc-500 dark:text-zinc-400">
                   <ul>
