@@ -183,6 +183,8 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
               onChange={setAugmentation}
               omit={['mosaic']}
               className="sm:grid-cols-2"
+              dataset={options}
+              previewClassName="grid-cols-2"
             />
           )}
           <Fieldset>

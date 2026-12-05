@@ -73,7 +73,7 @@ func Load(ctx context.Context, q *db.Queries, o *krillv1.ExportOptions) (Plan, e
 		if err != nil {
 			return Plan{}, err
 		}
-		types[i] = LabelType{ID: t.ID, Name: t.Name, Attributes: attrs, Oriented: t.Oriented, Pose: pose}
+		types[i] = LabelType{ID: t.ID, Name: t.Name, Color: t.Color, Attributes: attrs, Oriented: t.Oriented, Pose: pose}
 	}
 
 	videoRows, err := q.ListExportVideos(ctx, ids)

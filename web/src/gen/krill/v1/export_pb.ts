@@ -6,13 +6,15 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Box } from "./annotation_pb";
+import { file_krill_v1_annotation } from "./annotation_pb";
 import type { Message, UnknownEnum } from "@bufbuild/protobuf";
 
 /**
  * Describes the file krill/v1/export.proto.
  */
 export const file_krill_v1_export: GenFile = /*@__PURE__*/
-  fileDesc("ChVrcmlsbC92MS9leHBvcnQucHJvdG8SCGtyaWxsLnYxIrcBCg1FeHBvcnRPcHRpb25zEhQKDHZhbF9mcmFjdGlvbhgBIAEoAhIOCgZzdHJpZGUYAiABKAUSDQoFZGVkdXAYAyABKAgSFgoOZGVkdXBfZGlzdGFuY2UYBCABKAUSEQoJdmlkZW9faWRzGAUgAygDEhgKEGF1Z21lbnRlZF9jb3BpZXMYBiABKAUSLAoMYXVnbWVudGF0aW9uGAcgASgLMhYua3JpbGwudjEuQXVnbWVudGF0aW9uIpsCCgxBdWdtZW50YXRpb24SDwoHZGVncmVlcxgBIAEoAhIRCgl0cmFuc2xhdGUYAiABKAISDQoFc2NhbGUYAyABKAISDQoFc2hlYXIYBCABKAISEwoLcGVyc3BlY3RpdmUYBSABKAISDQoFaHN2X2gYBiABKAISDQoFaHN2X3MYByABKAISDQoFaHN2X3YYCCABKAISDgoGZmxpcGxyGAkgASgCEg4KBmZsaXB1ZBgKIAEoAhIOCgZtb3NhaWMYCyABKAISDgoGYXNwZWN0GAwgASgCEhIKCnVuZGVyd2F0ZXIYDSABKAISDwoHc2hhZG93cxgOIAEoAhINCgVub2lzZRgPIAEoAhITCgtkaXN0cmFjdG9ycxgQIAEoAiKHAQoQRXhwb3J0Q2xhc3NTdGF0cxIKCgJpZBgBIAEoBRIMCgRuYW1lGAIgASgJEhMKC3RyYWluX2JveGVzGAMgASgFEhEKCXZhbF9ib3hlcxgEIAEoBRINCgVjbGlwcxgFIAEoBRIOCgZ2aWRlb3MYBiABKAUSEgoKdGVzdF9ib3hlcxgHIAEoBSJwChBFeHBvcnRWaWRlb1N0YXRzEhAKCHZpZGVvX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDQoFc3BsaXQYAyABKAkSDgoGcGlubmVkGAQgASgIEg4KBmltYWdlcxgFIAEoBRINCgVib3hlcxgGIAEoBSK8AwoLRXhwb3J0U3RhdHMSFAoMdHJhaW5faW1hZ2VzGAEgASgFEhIKCnZhbF9pbWFnZXMYAiABKAUSEwoLdHJhaW5fYm94ZXMYAyABKAUSEQoJdmFsX2JveGVzGAQgASgFEhcKD25lZ2F0aXZlX2ltYWdlcxgFIAEoBRIYChB1bmxhYmVsZWRfZnJhbWVzGAYgASgFEhkKEWluY29tcGxldGVfZnJhbWVzGAcgASgFEhkKEXVudmVyaWZpZWRfZnJhbWVzGAggASgFEhYKDnN0cmlkZV9za2lwcGVkGAkgASgFEhkKEWR1cGxpY2F0ZV9za2lwcGVkGAogASgFEisKB2NsYXNzZXMYCyADKAsyGi5rcmlsbC52MS5FeHBvcnRDbGFzc1N0YXRzEioKBnZpZGVvcxgMIAMoCzIaLmtyaWxsLnYxLkV4cG9ydFZpZGVvU3RhdHMSEwoLdGVzdF9pbWFnZXMYDSABKAUSEgoKdGVzdF9ib3hlcxgOIAEoBRIQCghvcmllbnRlZBgPIAEoCBIYChBhdWdtZW50ZWRfaW1hZ2VzGBAgASgFEhEKCWtleXBvaW50cxgRIAEoBSLGAgoGRXhwb3J0EgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSJgoGc3RhdHVzGAMgASgOMhYua3JpbGwudjEuRXhwb3J0U3RhdHVzEg0KBWVycm9yGAQgASgJEhAKCHByb2dyZXNzGAUgASgCEigKB29wdGlvbnMYBiABKAsyFy5rcmlsbC52MS5FeHBvcnRPcHRpb25zEiQKBXN0YXRzGAcgASgLMhUua3JpbGwudjEuRXhwb3J0U3RhdHMSEgoKc2l6ZV9ieXRlcxgIIAEoAxIUCgxkb3dubG9hZF91cmwYCSABKAkSLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkAKFFByZXZpZXdFeHBvcnRSZXF1ZXN0EigKB29wdGlvbnMYASABKAsyFy5rcmlsbC52MS5FeHBvcnRPcHRpb25zIj0KFVByZXZpZXdFeHBvcnRSZXNwb25zZRIkCgVzdGF0cxgBIAEoCzIVLmtyaWxsLnYxLkV4cG9ydFN0YXRzIk0KE0NyZWF0ZUV4cG9ydFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIoCgdvcHRpb25zGAIgASgLMhcua3JpbGwudjEuRXhwb3J0T3B0aW9ucyI4ChRDcmVhdGVFeHBvcnRSZXNwb25zZRIgCgZleHBvcnQYASABKAsyEC5rcmlsbC52MS5FeHBvcnQiFAoSTGlzdEV4cG9ydHNSZXF1ZXN0IjgKE0xpc3RFeHBvcnRzUmVzcG9uc2USIQoHZXhwb3J0cxgBIAMoCzIQLmtyaWxsLnYxLkV4cG9ydCIhChNEZWxldGVFeHBvcnRSZXF1ZXN0EgoKAmlkGAEgASgDIhYKFERlbGV0ZUV4cG9ydFJlc3BvbnNlIhoKGEdldEV4cG9ydERlZmF1bHRzUmVxdWVzdCJFChlHZXRFeHBvcnREZWZhdWx0c1Jlc3BvbnNlEigKB29wdGlvbnMYASABKAsyFy5rcmlsbC52MS5FeHBvcnRPcHRpb25zKpUBCgxFeHBvcnRTdGF0dXMSHQoZRVhQT1JUX1NUQVRVU19VTlNQRUNJRklFRBAAEhgKFEVYUE9SVF9TVEFUVVNfUVVFVUVEEAESGQoVRVhQT1JUX1NUQVRVU19SVU5OSU5HEAISFwoTRVhQT1JUX1NUQVRVU19SRUFEWRADEhgKFEVYUE9SVF9TVEFUVVNfRkFJTEVEEAQyswMKDUV4cG9ydFNlcnZpY2USUgoNUHJldmlld0V4cG9ydBIeLmtyaWxsLnYxLlByZXZpZXdFeHBvcnRSZXF1ZXN0Gh8ua3JpbGwudjEuUHJldmlld0V4cG9ydFJlc3BvbnNlIgASTwoMQ3JlYXRlRXhwb3J0Eh0ua3JpbGwudjEuQ3JlYXRlRXhwb3J0UmVxdWVzdBoeLmtyaWxsLnYxLkNyZWF0ZUV4cG9ydFJlc3BvbnNlIgASTAoLTGlzdEV4cG9ydHMSHC5rcmlsbC52MS5MaXN0RXhwb3J0c1JlcXVlc3QaHS5rcmlsbC52MS5MaXN0RXhwb3J0c1Jlc3BvbnNlIgASTwoMRGVsZXRlRXhwb3J0Eh0ua3JpbGwudjEuRGVsZXRlRXhwb3J0UmVxdWVzdBoeLmtyaWxsLnYxLkRlbGV0ZUV4cG9ydFJlc3BvbnNlIgASXgoRR2V0RXhwb3J0RGVmYXVsdHMSIi5rcmlsbC52MS5HZXRFeHBvcnREZWZhdWx0c1JlcXVlc3QaIy5rcmlsbC52MS5HZXRFeHBvcnREZWZhdWx0c1Jlc3BvbnNlIgBCjAEKDGNvbS5rcmlsbC52MUILRXhwb3J0UHJvdG9QAVouZ2l0aHViLmNvbS93YXV2L2tyaWxsL2FwaS9nZW4va3JpbGwvdjE7a3JpbGx2MaICA0tYWKoCCEtyaWxsLlYxygIIS3JpbGxcVjHiAhRLcmlsbFxWMVxHUEJNZXRhZGF0YeoCCUtyaWxsOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChVrcmlsbC92MS9leHBvcnQucHJvdG8SCGtyaWxsLnYxIrcBCg1FeHBvcnRPcHRpb25zEhQKDHZhbF9mcmFjdGlvbhgBIAEoAhIOCgZzdHJpZGUYAiABKAUSDQoFZGVkdXAYAyABKAgSFgoOZGVkdXBfZGlzdGFuY2UYBCABKAUSEQoJdmlkZW9faWRzGAUgAygDEhgKEGF1Z21lbnRlZF9jb3BpZXMYBiABKAUSLAoMYXVnbWVudGF0aW9uGAcgASgLMhYua3JpbGwudjEuQXVnbWVudGF0aW9uIpsCCgxBdWdtZW50YXRpb24SDwoHZGVncmVlcxgBIAEoAhIRCgl0cmFuc2xhdGUYAiABKAISDQoFc2NhbGUYAyABKAISDQoFc2hlYXIYBCABKAISEwoLcGVyc3BlY3RpdmUYBSABKAISDQoFaHN2X2gYBiABKAISDQoFaHN2X3MYByABKAISDQoFaHN2X3YYCCABKAISDgoGZmxpcGxyGAkgASgCEg4KBmZsaXB1ZBgKIAEoAhIOCgZtb3NhaWMYCyABKAISDgoGYXNwZWN0GAwgASgCEhIKCnVuZGVyd2F0ZXIYDSABKAISDwoHc2hhZG93cxgOIAEoAhINCgVub2lzZRgPIAEoAhITCgtkaXN0cmFjdG9ycxgQIAEoAiKHAQoQRXhwb3J0Q2xhc3NTdGF0cxIKCgJpZBgBIAEoBRIMCgRuYW1lGAIgASgJEhMKC3RyYWluX2JveGVzGAMgASgFEhEKCXZhbF9ib3hlcxgEIAEoBRINCgVjbGlwcxgFIAEoBRIOCgZ2aWRlb3MYBiABKAUSEgoKdGVzdF9ib3hlcxgHIAEoBSJwChBFeHBvcnRWaWRlb1N0YXRzEhAKCHZpZGVvX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDQoFc3BsaXQYAyABKAkSDgoGcGlubmVkGAQgASgIEg4KBmltYWdlcxgFIAEoBRINCgVib3hlcxgGIAEoBSK8AwoLRXhwb3J0U3RhdHMSFAoMdHJhaW5faW1hZ2VzGAEgASgFEhIKCnZhbF9pbWFnZXMYAiABKAUSEwoLdHJhaW5fYm94ZXMYAyABKAUSEQoJdmFsX2JveGVzGAQgASgFEhcKD25lZ2F0aXZlX2ltYWdlcxgFIAEoBRIYChB1bmxhYmVsZWRfZnJhbWVzGAYgASgFEhkKEWluY29tcGxldGVfZnJhbWVzGAcgASgFEhkKEXVudmVyaWZpZWRfZnJhbWVzGAggASgFEhYKDnN0cmlkZV9za2lwcGVkGAkgASgFEhkKEWR1cGxpY2F0ZV9za2lwcGVkGAogASgFEisKB2NsYXNzZXMYCyADKAsyGi5rcmlsbC52MS5FeHBvcnRDbGFzc1N0YXRzEioKBnZpZGVvcxgMIAMoCzIaLmtyaWxsLnYxLkV4cG9ydFZpZGVvU3RhdHMSEwoLdGVzdF9pbWFnZXMYDSABKAUSEgoKdGVzdF9ib3hlcxgOIAEoBRIQCghvcmllbnRlZBgPIAEoCBIYChBhdWdtZW50ZWRfaW1hZ2VzGBAgASgFEhEKCWtleXBvaW50cxgRIAEoBSLGAgoGRXhwb3J0EgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSJgoGc3RhdHVzGAMgASgOMhYua3JpbGwudjEuRXhwb3J0U3RhdHVzEg0KBWVycm9yGAQgASgJEhAKCHByb2dyZXNzGAUgASgCEigKB29wdGlvbnMYBiABKAsyFy5rcmlsbC52MS5FeHBvcnRPcHRpb25zEiQKBXN0YXRzGAcgASgLMhUua3JpbGwudjEuRXhwb3J0U3RhdHMSEgoKc2l6ZV9ieXRlcxgIIAEoAxIUCgxkb3dubG9hZF91cmwYCSABKAkSLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkAKFFByZXZpZXdFeHBvcnRSZXF1ZXN0EigKB29wdGlvbnMYASABKAsyFy5rcmlsbC52MS5FeHBvcnRPcHRpb25zIj0KFVByZXZpZXdFeHBvcnRSZXNwb25zZRIkCgVzdGF0cxgBIAEoCzIVLmtyaWxsLnYxLkV4cG9ydFN0YXRzIk0KE0NyZWF0ZUV4cG9ydFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIoCgdvcHRpb25zGAIgASgLMhcua3JpbGwudjEuRXhwb3J0T3B0aW9ucyI4ChRDcmVhdGVFeHBvcnRSZXNwb25zZRIgCgZleHBvcnQYASABKAsyEC5rcmlsbC52MS5FeHBvcnQiFAoSTGlzdEV4cG9ydHNSZXF1ZXN0IjgKE0xpc3RFeHBvcnRzUmVzcG9uc2USIQoHZXhwb3J0cxgBIAMoCzIQLmtyaWxsLnYxLkV4cG9ydCIhChNEZWxldGVFeHBvcnRSZXF1ZXN0EgoKAmlkGAEgASgDIhYKFERlbGV0ZUV4cG9ydFJlc3BvbnNlIhoKGEdldEV4cG9ydERlZmF1bHRzUmVxdWVzdCJFChlHZXRFeHBvcnREZWZhdWx0c1Jlc3BvbnNlEigKB29wdGlvbnMYASABKAsyFy5rcmlsbC52MS5FeHBvcnRPcHRpb25zImgKGlByZXZpZXdBdWdtZW50YXRpb25SZXF1ZXN0EigKB29wdGlvbnMYASABKAsyFy5rcmlsbC52MS5FeHBvcnRPcHRpb25zEhEKCWZyYW1lX2lkcxgCIAMoAxINCgVjb3VudBgDIAEoBSJNCgxBdWdtZW50ZWRCb3gSEgoKY2xhc3NfbmFtZRgBIAEoCRINCgVjb2xvchgCIAEoCRIaCgNib3gYAyABKAsyDS5rcmlsbC52MS5Cb3gilAEKD0F1Z21lbnRlZFNhbXBsZRIQCghmcmFtZV9pZBgBIAEoAxIQCgh2aWRlb19pZBgCIAEoAxISCgp2aWRlb19uYW1lGAMgASgJEhMKC2ZyYW1lX2luZGV4GAQgASgFEg0KBWltYWdlGAUgASgMEiUKBWJveGVzGAYgAygLMhYua3JpbGwudjEuQXVnbWVudGVkQm94IkkKG1ByZXZpZXdBdWdtZW50YXRpb25SZXNwb25zZRIqCgdzYW1wbGVzGAEgAygLMhkua3JpbGwudjEuQXVnbWVudGVkU2FtcGxlKpUBCgxFeHBvcnRTdGF0dXMSHQoZRVhQT1JUX1NUQVRVU19VTlNQRUNJRklFRBAAEhgKFEVYUE9SVF9TVEFUVVNfUVVFVUVEEAESGQoVRVhQT1JUX1NUQVRVU19SVU5OSU5HEAISFwoTRVhQT1JUX1NUQVRVU19SRUFEWRADEhgKFEVYUE9SVF9TVEFUVVNfRkFJTEVEEAQymQQKDUV4cG9ydFNlcnZpY2USUgoNUHJldmlld0V4cG9ydBIeLmtyaWxsLnYxLlByZXZpZXdFeHBvcnRSZXF1ZXN0Gh8ua3JpbGwudjEuUHJldmlld0V4cG9ydFJlc3BvbnNlIgASTwoMQ3JlYXRlRXhwb3J0Eh0ua3JpbGwudjEuQ3JlYXRlRXhwb3J0UmVxdWVzdBoeLmtyaWxsLnYxLkNyZWF0ZUV4cG9ydFJlc3BvbnNlIgASTAoLTGlzdEV4cG9ydHMSHC5rcmlsbC52MS5MaXN0RXhwb3J0c1JlcXVlc3QaHS5rcmlsbC52MS5MaXN0RXhwb3J0c1Jlc3BvbnNlIgASTwoMRGVsZXRlRXhwb3J0Eh0ua3JpbGwudjEuRGVsZXRlRXhwb3J0UmVxdWVzdBoeLmtyaWxsLnYxLkRlbGV0ZUV4cG9ydFJlc3BvbnNlIgASXgoRR2V0RXhwb3J0RGVmYXVsdHMSIi5rcmlsbC52MS5HZXRFeHBvcnREZWZhdWx0c1JlcXVlc3QaIy5rcmlsbC52MS5HZXRFeHBvcnREZWZhdWx0c1Jlc3BvbnNlIgASZAoTUHJldmlld0F1Z21lbnRhdGlvbhIkLmtyaWxsLnYxLlByZXZpZXdBdWdtZW50YXRpb25SZXF1ZXN0GiUua3JpbGwudjEuUHJldmlld0F1Z21lbnRhdGlvblJlc3BvbnNlIgBCjAEKDGNvbS5rcmlsbC52MUILRXhwb3J0UHJvdG9QAVouZ2l0aHViLmNvbS93YXV2L2tyaWxsL2FwaS9nZW4va3JpbGwvdjE7a3JpbGx2MaICA0tYWKoCCEtyaWxsLlYxygIIS3JpbGxcVjHiAhRLcmlsbFxWMVxHUEJNZXRhZGF0YeoCCUtyaWxsOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_krill_v1_annotation]);
 
 /**
  * @generated from message krill.v1.ExportOptions
@@ -637,6 +639,141 @@ export const GetExportDefaultsResponseSchema: GenMessage<GetExportDefaultsRespon
   messageDesc(file_krill_v1_export, 15);
 
 /**
+ * @generated from message krill.v1.PreviewAugmentationRequest
+ */
+export type PreviewAugmentationRequest = Message<"krill.v1.PreviewAugmentationRequest"> & {
+  /**
+   * Picks the train frames, as an export with these options would split
+   * them, and gives the augmentation. augmented_copies is ignored.
+   *
+   * @generated from field: krill.v1.ExportOptions options = 1;
+   */
+  options?: ExportOptions | undefined;
+
+  /**
+   * Frames to augment again, so settings can be compared on the same images.
+   * Ones no longer in train are replaced by random train frames.
+   *
+   * @generated from field: repeated int64 frame_ids = 2;
+   */
+  frameIds: bigint[];
+
+  /**
+   * How many frames, from 1 to 12.
+   *
+   * @generated from field: int32 count = 3;
+   */
+  count: number;
+};
+
+/**
+ * Describes the message krill.v1.PreviewAugmentationRequest.
+ * Use `create(PreviewAugmentationRequestSchema)` to create a new message.
+ */
+export const PreviewAugmentationRequestSchema: GenMessage<PreviewAugmentationRequest> = /*@__PURE__*/
+  messageDesc(file_krill_v1_export, 16);
+
+/**
+ * @generated from message krill.v1.AugmentedBox
+ */
+export type AugmentedBox = Message<"krill.v1.AugmentedBox"> & {
+  /**
+   * As the export names the class.
+   *
+   * @generated from field: string class_name = 1;
+   */
+  className: string;
+
+  /**
+   * The label type's color.
+   *
+   * @generated from field: string color = 2;
+   */
+  color: string;
+
+  /**
+   * Where the augmentation moved the box. Corners are set when the export is
+   * oriented, and keypoints when it has any.
+   *
+   * @generated from field: krill.v1.Box box = 3;
+   */
+  box?: Box | undefined;
+};
+
+/**
+ * Describes the message krill.v1.AugmentedBox.
+ * Use `create(AugmentedBoxSchema)` to create a new message.
+ */
+export const AugmentedBoxSchema: GenMessage<AugmentedBox> = /*@__PURE__*/
+  messageDesc(file_krill_v1_export, 17);
+
+/**
+ * @generated from message krill.v1.AugmentedSample
+ */
+export type AugmentedSample = Message<"krill.v1.AugmentedSample"> & {
+  /**
+   * @generated from field: int64 frame_id = 1;
+   */
+  frameId: bigint;
+
+  /**
+   * @generated from field: int64 video_id = 2;
+   */
+  videoId: bigint;
+
+  /**
+   * @generated from field: string video_name = 3;
+   */
+  videoName: string;
+
+  /**
+   * 0-based.
+   *
+   * @generated from field: int32 frame_index = 4;
+   */
+  frameIndex: number;
+
+  /**
+   * The augmented frame as a JPEG, shrunk to at most 1280 pixels on its long
+   * side.
+   *
+   * @generated from field: bytes image = 5;
+   */
+  image: Uint8Array;
+
+  /**
+   * @generated from field: repeated krill.v1.AugmentedBox boxes = 6;
+   */
+  boxes: AugmentedBox[];
+};
+
+/**
+ * Describes the message krill.v1.AugmentedSample.
+ * Use `create(AugmentedSampleSchema)` to create a new message.
+ */
+export const AugmentedSampleSchema: GenMessage<AugmentedSample> = /*@__PURE__*/
+  messageDesc(file_krill_v1_export, 18);
+
+/**
+ * @generated from message krill.v1.PreviewAugmentationResponse
+ */
+export type PreviewAugmentationResponse = Message<"krill.v1.PreviewAugmentationResponse"> & {
+  /**
+   * Fewer than asked for when there are fewer train frames.
+   *
+   * @generated from field: repeated krill.v1.AugmentedSample samples = 1;
+   */
+  samples: AugmentedSample[];
+};
+
+/**
+ * Describes the message krill.v1.PreviewAugmentationResponse.
+ * Use `create(PreviewAugmentationResponseSchema)` to create a new message.
+ */
+export const PreviewAugmentationResponseSchema: GenMessage<PreviewAugmentationResponse> = /*@__PURE__*/
+  messageDesc(file_krill_v1_export, 19);
+
+/**
  * @generated from enum krill.v1.ExportStatus
  */
 export const ExportStatus = {
@@ -727,6 +864,17 @@ export const ExportService: GenService<{
     methodKind: "unary";
     input: typeof GetExportDefaultsRequestSchema;
     output: typeof GetExportDefaultsResponseSchema;
+  },
+  /**
+   * PreviewAugmentation augments a few random train frames the way an export
+   * writes its augmented copies, without saving anything.
+   *
+   * @generated from rpc krill.v1.ExportService.PreviewAugmentation
+   */
+  previewAugmentation: {
+    methodKind: "unary";
+    input: typeof PreviewAugmentationRequestSchema;
+    output: typeof PreviewAugmentationResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_krill_v1_export, 0);
