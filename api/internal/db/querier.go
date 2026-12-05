@@ -369,6 +369,10 @@ type Querier interface {
 	// Returns the session's active user. A session not seen for five minutes is
 	// marked seen in the same statement, so most requests don't write.
 	LookupSession(ctx context.Context, arg LookupSessionParams) (User, error)
+	// Writes at most once an hour per clip, since every tracking click sends the
+	// embeddings. The first use after embedding always counts, so a fresh
+	// clip's first read shows.
+	MarkClipEmbeddingsUsed(ctx context.Context, id int64) (int64, error)
 	MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error)
 	MergeGoldAttempts(ctx context.Context, arg MergeGoldAttemptsParams) (int64, error)
 	// Rewrites the copied boxes the same way as MergeTracks, so the key keeps

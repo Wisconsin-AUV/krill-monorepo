@@ -25,13 +25,26 @@ WHERE c.id = $1;
 -- name: SetClipEmbedded :execrows
 -- Does nothing when the clip's embeddings were deleted since @cleared_at,
 -- read when the embed job started.
-UPDATE clips SET embedded_at = now(), embed_model = @embed_model
+UPDATE clips SET embedded_at = now(), embeddings_used_at = now(), embed_model = @embed_model
 WHERE id = @id AND embeddings_cleared_at IS NOT DISTINCT FROM sqlc.narg(cleared_at)::timestamptz;
+
+-- name: MarkClipEmbeddingsUsed :execrows
+-- Writes at most once an hour per clip, since every tracking click sends the
+-- embeddings. The first use after embedding always counts, so a fresh
+-- clip's first read shows.
+UPDATE clips SET embeddings_used_at = now()
+WHERE id = $1
+    AND embedded_at IS NOT NULL
+    AND (
+        embeddings_used_at IS NULL
+        OR embeddings_used_at <= embedded_at
+        OR embeddings_used_at < now() - interval '1 hour'
+    );
 
 -- name: ClearClipEmbeddings :one
 -- Includes clips in the trash, whose embeddings stay in storage too. With
 -- @keep set, only a clip embedded with none of those models is cleared.
-UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_cleared_at = now()
+UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_used_at = NULL, embeddings_cleared_at = now()
 WHERE id = @id
     AND (sqlc.narg(keep)::text[] IS NULL OR (embedded_at IS NOT NULL AND embed_model <> ALL(sqlc.narg(keep)::text[])))
 RETURNING video_id, start_frame, frame_count;
