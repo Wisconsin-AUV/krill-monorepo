@@ -48,6 +48,9 @@ const (
 	// ExportServiceGetExportDefaultsProcedure is the fully-qualified name of the ExportService's
 	// GetExportDefaults RPC.
 	ExportServiceGetExportDefaultsProcedure = "/krill.v1.ExportService/GetExportDefaults"
+	// ExportServicePreviewAugmentationProcedure is the fully-qualified name of the ExportService's
+	// PreviewAugmentation RPC.
+	ExportServicePreviewAugmentationProcedure = "/krill.v1.ExportService/PreviewAugmentation"
 )
 
 // ExportServiceClient is a client for the krill.v1.ExportService service.
@@ -59,6 +62,9 @@ type ExportServiceClient interface {
 	DeleteExport(context.Context, *v1.DeleteExportRequest) (*v1.DeleteExportResponse, error)
 	// GetExportDefaults returns the options set in the admin panel.
 	GetExportDefaults(context.Context, *v1.GetExportDefaultsRequest) (*v1.GetExportDefaultsResponse, error)
+	// PreviewAugmentation augments a few random train frames the way an export
+	// writes its augmented copies, without saving anything.
+	PreviewAugmentation(context.Context, *v1.PreviewAugmentationRequest) (*v1.PreviewAugmentationResponse, error)
 }
 
 // NewExportServiceClient constructs a client for the krill.v1.ExportService service. By default, it
@@ -102,16 +108,23 @@ func NewExportServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(exportServiceMethods.ByName("GetExportDefaults")),
 			connect.WithClientOptions(opts...),
 		),
+		previewAugmentation: connect.NewClient[v1.PreviewAugmentationRequest, v1.PreviewAugmentationResponse](
+			httpClient,
+			baseURL+ExportServicePreviewAugmentationProcedure,
+			connect.WithSchema(exportServiceMethods.ByName("PreviewAugmentation")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // exportServiceClient implements ExportServiceClient.
 type exportServiceClient struct {
-	previewExport     *connect.Client[v1.PreviewExportRequest, v1.PreviewExportResponse]
-	createExport      *connect.Client[v1.CreateExportRequest, v1.CreateExportResponse]
-	listExports       *connect.Client[v1.ListExportsRequest, v1.ListExportsResponse]
-	deleteExport      *connect.Client[v1.DeleteExportRequest, v1.DeleteExportResponse]
-	getExportDefaults *connect.Client[v1.GetExportDefaultsRequest, v1.GetExportDefaultsResponse]
+	previewExport       *connect.Client[v1.PreviewExportRequest, v1.PreviewExportResponse]
+	createExport        *connect.Client[v1.CreateExportRequest, v1.CreateExportResponse]
+	listExports         *connect.Client[v1.ListExportsRequest, v1.ListExportsResponse]
+	deleteExport        *connect.Client[v1.DeleteExportRequest, v1.DeleteExportResponse]
+	getExportDefaults   *connect.Client[v1.GetExportDefaultsRequest, v1.GetExportDefaultsResponse]
+	previewAugmentation *connect.Client[v1.PreviewAugmentationRequest, v1.PreviewAugmentationResponse]
 }
 
 // PreviewExport calls krill.v1.ExportService.PreviewExport.
@@ -159,6 +172,15 @@ func (c *exportServiceClient) GetExportDefaults(ctx context.Context, req *v1.Get
 	return nil, err
 }
 
+// PreviewAugmentation calls krill.v1.ExportService.PreviewAugmentation.
+func (c *exportServiceClient) PreviewAugmentation(ctx context.Context, req *v1.PreviewAugmentationRequest) (*v1.PreviewAugmentationResponse, error) {
+	response, err := c.previewAugmentation.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ExportServiceHandler is an implementation of the krill.v1.ExportService service.
 type ExportServiceHandler interface {
 	// PreviewExport plans an export without writing anything.
@@ -168,6 +190,9 @@ type ExportServiceHandler interface {
 	DeleteExport(context.Context, *v1.DeleteExportRequest) (*v1.DeleteExportResponse, error)
 	// GetExportDefaults returns the options set in the admin panel.
 	GetExportDefaults(context.Context, *v1.GetExportDefaultsRequest) (*v1.GetExportDefaultsResponse, error)
+	// PreviewAugmentation augments a few random train frames the way an export
+	// writes its augmented copies, without saving anything.
+	PreviewAugmentation(context.Context, *v1.PreviewAugmentationRequest) (*v1.PreviewAugmentationResponse, error)
 }
 
 // NewExportServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -207,6 +232,12 @@ func NewExportServiceHandler(svc ExportServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(exportServiceMethods.ByName("GetExportDefaults")),
 		connect.WithHandlerOptions(opts...),
 	)
+	exportServicePreviewAugmentationHandler := connect.NewUnaryHandlerSimple(
+		ExportServicePreviewAugmentationProcedure,
+		svc.PreviewAugmentation,
+		connect.WithSchema(exportServiceMethods.ByName("PreviewAugmentation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/krill.v1.ExportService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ExportServicePreviewExportProcedure:
@@ -219,6 +250,8 @@ func NewExportServiceHandler(svc ExportServiceHandler, opts ...connect.HandlerOp
 			exportServiceDeleteExportHandler.ServeHTTP(w, r)
 		case ExportServiceGetExportDefaultsProcedure:
 			exportServiceGetExportDefaultsHandler.ServeHTTP(w, r)
+		case ExportServicePreviewAugmentationProcedure:
+			exportServicePreviewAugmentationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -246,4 +279,8 @@ func (UnimplementedExportServiceHandler) DeleteExport(context.Context, *v1.Delet
 
 func (UnimplementedExportServiceHandler) GetExportDefaults(context.Context, *v1.GetExportDefaultsRequest) (*v1.GetExportDefaultsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.ExportService.GetExportDefaults is not implemented"))
+}
+
+func (UnimplementedExportServiceHandler) PreviewAugmentation(context.Context, *v1.PreviewAugmentationRequest) (*v1.PreviewAugmentationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.ExportService.PreviewAugmentation is not implemented"))
 }
