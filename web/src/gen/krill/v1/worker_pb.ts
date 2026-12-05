@@ -22,7 +22,7 @@ import type { Message, UnknownEnum } from "@bufbuild/protobuf";
  * Describes the file krill/v1/worker.proto.
  */
 export const file_krill_v1_worker: GenFile = /*@__PURE__*/
-  fileDesc("ChVrcmlsbC92MS93b3JrZXIucHJvdG8SCGtyaWxsLnYxIhEKD05leHRUYXNrUmVxdWVzdCLgAgoQTmV4dFRhc2tSZXNwb25zZRIkCgV0cmFjaxgBIAEoCzITLmtyaWxsLnYxLlRyYWNrVGFza0gAEioKCGV4ZW1wbGFyGAIgASgLMhYua3JpbGwudjEuRXhlbXBsYXJUYXNrSAASJAoFZW1iZWQYAyABKAsyEy5rcmlsbC52MS5FbWJlZFRhc2tIABImCgZvcmllbnQYBCABKAsyFC5rcmlsbC52MS5PcmllbnRUYXNrSAASJAoFdHJhaW4YCiABKAsyEy5rcmlsbC52MS5UcmFpblRhc2tIABIqCghwcmVsYWJlbBgLIAEoCzIWLmtyaWxsLnYxLlByZWxhYmVsVGFza0gAEigKB3ByZXZpZXcYDCABKAsyFS5rcmlsbC52MS5QcmV2aWV3VGFza0gAEigKB2luc3BlY3QYDSABKAsyFS5rcmlsbC52MS5JbnNwZWN0VGFza0gAQgYKBHRhc2siYgoJVGFza0ZyYW1lEgoKAmlkGAEgASgDEgsKA3VybBgCIAEoCRIVCg1lbWJlZGRpbmdfdXJsGAMgASgJEiUKCWtleXBvaW50cxgEIAMoCzISLmtyaWxsLnYxLktleXBvaW50ItoCCglUcmFja1Rhc2sSCgoCaWQYASABKAMSIwoGZnJhbWVzGAIgAygLMhMua3JpbGwudjEuVGFza0ZyYW1lEiAKBXBvaW50GAMgASgLMg8ua3JpbGwudjEuUG9pbnRIABIcCgNib3gYBCABKAsyDS5rcmlsbC52MS5Cb3hIABIXCg9lbWJlZGRpbmdfbW9kZWwYBSABKAkSEAoIb3JpZW50ZWQYBiABKAgSFQoNcmVmZXJlbmNlX3VybBgHIAEoCRIWCg5rZXlwb2ludF9jb3VudBgIIAEoBRIlCgVxdWFkcxgJIAMoCzIWLmtyaWxsLnYxLktleXBvaW50UXVhZBIiCgRmaWxsGAogASgLMhQua3JpbGwudjEuUXVhZFByb21wdBItCg5sYWJlbGVkX2JlZm9yZRgLIAMoCzIVLmtyaWxsLnYxLktleXBvaW50U2V0QggKBnByb21wdCI0CgtLZXlwb2ludFNldBIlCglrZXlwb2ludHMYASADKAsyEi5rcmlsbC52MS5LZXlwb2ludCI9CglFbWJlZFRhc2sSCgoCaWQYASABKAMSJAoGZnJhbWVzGAIgAygLMhQua3JpbGwudjEuRW1iZWRGcmFtZSI5CgpFbWJlZEZyYW1lEgoKAmlkGAEgASgDEgsKA3VybBgCIAEoCRISCgp1cGxvYWRfdXJsGAMgASgJIloKDEV4ZW1wbGFyVGFzaxIKCgJpZBgBIAEoAxIiCgVmcmFtZRgCIAEoCzITLmtyaWxsLnYxLlRhc2tGcmFtZRIaCgNib3gYAyABKAsyDS5rcmlsbC52MS5Cb3gilQEKCk9yaWVudFRhc2sSCgoCaWQYASABKAMSJQoGZnJhbWVzGAIgAygLMhUua3JpbGwudjEuT3JpZW50RnJhbWUSFQoNcmVmZXJlbmNlX3VybBgDIAEoCRIWCg5rZXlwb2ludF9jb3VudBgEIAEoBRIlCgVxdWFkcxgFIAMoCzIWLmtyaWxsLnYxLktleXBvaW50UXVhZCJVCgtPcmllbnRGcmFtZRIiCgVmcmFtZRgBIAEoCzITLmtyaWxsLnYxLlRhc2tGcmFtZRIiCgVib3hlcxgCIAMoCzITLmtyaWxsLnYxLk9yaWVudEJveCI+CglPcmllbnRCb3gSFQoNYW5ub3RhdGlvbl9pZBgBIAEoAxIaCgNib3gYAiABKAsyDS5rcmlsbC52MS5Cb3giWAoTUmVwb3J0T3JpZW50UmVxdWVzdBIPCgd0YXNrX2lkGAEgASgDEiIKBWJveGVzGAIgAygLMhMua3JpbGwudjEuT3JpZW50Qm94EgwKBGRvbmUYAyABKAgiFgoUUmVwb3J0T3JpZW50UmVzcG9uc2UiOgoKVHJhY2tlZEJveBIQCghmcmFtZV9pZBgBIAEoAxIaCgNib3gYAiABKAsyDS5rcmlsbC52MS5Cb3giZwoSUmVwb3J0VHJhY2tSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAMSDQoFbW9kZWwYAiABKAkSIwoFYm94ZXMYAyADKAsyFC5rcmlsbC52MS5UcmFja2VkQm94EgwKBGRvbmUYBCABKAgiFQoTUmVwb3J0VHJhY2tSZXNwb25zZSJWChZSZXBvcnRFeGVtcGxhcnNSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAMSDQoFbW9kZWwYAiABKAkSHAoFYm94ZXMYAyADKAsyDS5rcmlsbC52MS5Cb3giGQoXUmVwb3J0RXhlbXBsYXJzUmVzcG9uc2UiNAoSUmVwb3J0RW1iZWRSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAMSDQoFbW9kZWwYAiABKAkiFQoTUmVwb3J0RW1iZWRSZXNwb25zZSIxCg9GYWlsVGFza1JlcXVlc3QSDwoHdGFza19pZBgBIAEoAxINCgVlcnJvchgCIAEoCSISChBGYWlsVGFza1Jlc3BvbnNlIoMEChBIZWFydGJlYXRSZXF1ZXN0EhMKC2luc3RhbmNlX2lkGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSDQoFbW9kZWwYBCABKAkSEwoLYWNjZWxlcmF0b3IYBSABKAkSLgoKc3RhcnRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIQoEaG9zdBgHIAEoCzITLmtyaWxsLnYxLkhvc3RTdGF0cxIgCgRncHVzGAggAygLMhIua3JpbGwudjEuR3B1U3RhdHMSDwoHdGFza19pZBgJIAEoAxIhCgRsb2dzGBQgAygLMhMua3JpbGwudjEuTG9nUmVjb3JkEi0KC21vZGVsX3N0YXRlGB4gASgOMhgua3JpbGwudjEuTW9kZWxMb2FkU3RhdGUSEwoLbW9kZWxfZXJyb3IYHyABKAkSJAocbW9kZWxfbWVtb3J5X2FsbG9jYXRlZF9ieXRlcxggIAEoBBIjChttb2RlbF9tZW1vcnlfcmVzZXJ2ZWRfYnl0ZXMYISABKAQSFAoMcGlubmVkX21vZGVsGCIgASgJEhUKDWNhY2hlZF9tb2RlbHMYIyADKAkSEgoKY29tbWFuZF9pZBgkIAEoBBIaChJzdXBwb3J0c19leGVtcGxhcnMYJSABKAgiZAoRSGVhcnRiZWF0UmVzcG9uc2USDQoFbW9kZWwYHiABKAkSKAoHY29tbWFuZBgfIAEoCzIXLmtyaWxsLnYxLldvcmtlckNvbW1hbmQSFgoOY2FuY2VsX3Rhc2tfaWQYICABKAMiQwoNV29ya2VyQ29tbWFuZBIKCgJpZBgBIAEoBBImCgZhY3Rpb24YAiABKA4yFi5rcmlsbC52MS5Xb3JrZXJBY3Rpb24qpwEKDk1vZGVsTG9hZFN0YXRlEiAKHE1PREVMX0xPQURfU1RBVEVfVU5TUEVDSUZJRUQQABIdChlNT0RFTF9MT0FEX1NUQVRFX1VOTE9BREVEEAESHAoYTU9ERUxfTE9BRF9TVEFURV9MT0FESU5HEAISGgoWTU9ERUxfTE9BRF9TVEFURV9SRUFEWRADEhoKFk1PREVMX0xPQURfU1RBVEVfRVJST1IQBCpiCgxXb3JrZXJBY3Rpb24SHQoZV09SS0VSX0FDVElPTl9VTlNQRUNJRklFRBAAEhkKFVdPUktFUl9BQ1RJT05fV0FSTV9VUBABEhgKFFdPUktFUl9BQ1RJT05fVU5MT0FEEAIyqAQKDVdvcmtlclNlcnZpY2USQwoITmV4dFRhc2sSGS5rcmlsbC52MS5OZXh0VGFza1JlcXVlc3QaGi5rcmlsbC52MS5OZXh0VGFza1Jlc3BvbnNlIgASTAoLUmVwb3J0VHJhY2sSHC5rcmlsbC52MS5SZXBvcnRUcmFja1JlcXVlc3QaHS5rcmlsbC52MS5SZXBvcnRUcmFja1Jlc3BvbnNlIgASWAoPUmVwb3J0RXhlbXBsYXJzEiAua3JpbGwudjEuUmVwb3J0RXhlbXBsYXJzUmVxdWVzdBohLmtyaWxsLnYxLlJlcG9ydEV4ZW1wbGFyc1Jlc3BvbnNlIgASTAoLUmVwb3J0RW1iZWQSHC5rcmlsbC52MS5SZXBvcnRFbWJlZFJlcXVlc3QaHS5rcmlsbC52MS5SZXBvcnRFbWJlZFJlc3BvbnNlIgASTwoMUmVwb3J0T3JpZW50Eh0ua3JpbGwudjEuUmVwb3J0T3JpZW50UmVxdWVzdBoeLmtyaWxsLnYxLlJlcG9ydE9yaWVudFJlc3BvbnNlIgASQwoIRmFpbFRhc2sSGS5rcmlsbC52MS5GYWlsVGFza1JlcXVlc3QaGi5rcmlsbC52MS5GYWlsVGFza1Jlc3BvbnNlIgASRgoJSGVhcnRiZWF0Ehoua3JpbGwudjEuSGVhcnRiZWF0UmVxdWVzdBobLmtyaWxsLnYxLkhlYXJ0YmVhdFJlc3BvbnNlIgBCjAEKDGNvbS5rcmlsbC52MUILV29ya2VyUHJvdG9QAVouZ2l0aHViLmNvbS93YXV2L2tyaWxsL2FwaS9nZW4va3JpbGwvdjE7a3JpbGx2MaICA0tYWKoCCEtyaWxsLlYxygIIS3JpbGxcVjHiAhRLcmlsbFxWMVxHUEJNZXRhZGF0YeoCCUtyaWxsOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_krill_v1_annotation, file_krill_v1_label, file_krill_v1_log, file_krill_v1_pipeline, file_krill_v1_system]);
+  fileDesc("ChVrcmlsbC92MS93b3JrZXIucHJvdG8SCGtyaWxsLnYxIhEKD05leHRUYXNrUmVxdWVzdCLgAgoQTmV4dFRhc2tSZXNwb25zZRIkCgV0cmFjaxgBIAEoCzITLmtyaWxsLnYxLlRyYWNrVGFza0gAEioKCGV4ZW1wbGFyGAIgASgLMhYua3JpbGwudjEuRXhlbXBsYXJUYXNrSAASJAoFZW1iZWQYAyABKAsyEy5rcmlsbC52MS5FbWJlZFRhc2tIABImCgZvcmllbnQYBCABKAsyFC5rcmlsbC52MS5PcmllbnRUYXNrSAASJAoFdHJhaW4YCiABKAsyEy5rcmlsbC52MS5UcmFpblRhc2tIABIqCghwcmVsYWJlbBgLIAEoCzIWLmtyaWxsLnYxLlByZWxhYmVsVGFza0gAEigKB3ByZXZpZXcYDCABKAsyFS5rcmlsbC52MS5QcmV2aWV3VGFza0gAEigKB2luc3BlY3QYDSABKAsyFS5rcmlsbC52MS5JbnNwZWN0VGFza0gAQgYKBHRhc2siYgoJVGFza0ZyYW1lEgoKAmlkGAEgASgDEgsKA3VybBgCIAEoCRIVCg1lbWJlZGRpbmdfdXJsGAMgASgJEiUKCWtleXBvaW50cxgEIAMoCzISLmtyaWxsLnYxLktleXBvaW50ItoCCglUcmFja1Rhc2sSCgoCaWQYASABKAMSIwoGZnJhbWVzGAIgAygLMhMua3JpbGwudjEuVGFza0ZyYW1lEiAKBXBvaW50GAMgASgLMg8ua3JpbGwudjEuUG9pbnRIABIcCgNib3gYBCABKAsyDS5rcmlsbC52MS5Cb3hIABIXCg9lbWJlZGRpbmdfbW9kZWwYBSABKAkSEAoIb3JpZW50ZWQYBiABKAgSFQoNcmVmZXJlbmNlX3VybBgHIAEoCRIWCg5rZXlwb2ludF9jb3VudBgIIAEoBRIlCgVxdWFkcxgJIAMoCzIWLmtyaWxsLnYxLktleXBvaW50UXVhZBIiCgRmaWxsGAogASgLMhQua3JpbGwudjEuUXVhZFByb21wdBItCg5sYWJlbGVkX2JlZm9yZRgLIAMoCzIVLmtyaWxsLnYxLktleXBvaW50U2V0QggKBnByb21wdCI0CgtLZXlwb2ludFNldBIlCglrZXlwb2ludHMYASADKAsyEi5rcmlsbC52MS5LZXlwb2ludCI9CglFbWJlZFRhc2sSCgoCaWQYASABKAMSJAoGZnJhbWVzGAIgAygLMhQua3JpbGwudjEuRW1iZWRGcmFtZSI5CgpFbWJlZEZyYW1lEgoKAmlkGAEgASgDEgsKA3VybBgCIAEoCRISCgp1cGxvYWRfdXJsGAMgASgJIloKDEV4ZW1wbGFyVGFzaxIKCgJpZBgBIAEoAxIiCgVmcmFtZRgCIAEoCzITLmtyaWxsLnYxLlRhc2tGcmFtZRIaCgNib3gYAyABKAsyDS5rcmlsbC52MS5Cb3gilQEKCk9yaWVudFRhc2sSCgoCaWQYASABKAMSJQoGZnJhbWVzGAIgAygLMhUua3JpbGwudjEuT3JpZW50RnJhbWUSFQoNcmVmZXJlbmNlX3VybBgDIAEoCRIWCg5rZXlwb2ludF9jb3VudBgEIAEoBRIlCgVxdWFkcxgFIAMoCzIWLmtyaWxsLnYxLktleXBvaW50UXVhZCJ5CgtPcmllbnRGcmFtZRIiCgVmcmFtZRgBIAEoCzITLmtyaWxsLnYxLlRhc2tGcmFtZRIiCgVib3hlcxgCIAMoCzITLmtyaWxsLnYxLk9yaWVudEJveBIiCgdncmF2aXR5GAMgASgLMhEua3JpbGwudjEuR3Jhdml0eSJaCgdHcmF2aXR5EgkKAXgYASABKAESCQoBeRgCIAEoARIJCgF6GAMgASgBEgoKAmZ4GAQgASgBEgoKAmZ5GAUgASgBEgoKAmN4GAYgASgBEgoKAmN5GAcgASgBIj4KCU9yaWVudEJveBIVCg1hbm5vdGF0aW9uX2lkGAEgASgDEhoKA2JveBgCIAEoCzINLmtyaWxsLnYxLkJveCJYChNSZXBvcnRPcmllbnRSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAMSIgoFYm94ZXMYAiADKAsyEy5rcmlsbC52MS5PcmllbnRCb3gSDAoEZG9uZRgDIAEoCCIWChRSZXBvcnRPcmllbnRSZXNwb25zZSI6CgpUcmFja2VkQm94EhAKCGZyYW1lX2lkGAEgASgDEhoKA2JveBgCIAEoCzINLmtyaWxsLnYxLkJveCJnChJSZXBvcnRUcmFja1JlcXVlc3QSDwoHdGFza19pZBgBIAEoAxINCgVtb2RlbBgCIAEoCRIjCgVib3hlcxgDIAMoCzIULmtyaWxsLnYxLlRyYWNrZWRCb3gSDAoEZG9uZRgEIAEoCCIVChNSZXBvcnRUcmFja1Jlc3BvbnNlIlYKFlJlcG9ydEV4ZW1wbGFyc1JlcXVlc3QSDwoHdGFza19pZBgBIAEoAxINCgVtb2RlbBgCIAEoCRIcCgVib3hlcxgDIAMoCzINLmtyaWxsLnYxLkJveCIZChdSZXBvcnRFeGVtcGxhcnNSZXNwb25zZSI0ChJSZXBvcnRFbWJlZFJlcXVlc3QSDwoHdGFza19pZBgBIAEoAxINCgVtb2RlbBgCIAEoCSIVChNSZXBvcnRFbWJlZFJlc3BvbnNlIjEKD0ZhaWxUYXNrUmVxdWVzdBIPCgd0YXNrX2lkGAEgASgDEg0KBWVycm9yGAIgASgJIhIKEEZhaWxUYXNrUmVzcG9uc2UigwQKEEhlYXJ0YmVhdFJlcXVlc3QSEwoLaW5zdGFuY2VfaWQYASABKAkSEAoIaG9zdG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRINCgVtb2RlbBgEIAEoCRITCgthY2NlbGVyYXRvchgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIhCgRob3N0GAcgASgLMhMua3JpbGwudjEuSG9zdFN0YXRzEiAKBGdwdXMYCCADKAsyEi5rcmlsbC52MS5HcHVTdGF0cxIPCgd0YXNrX2lkGAkgASgDEiEKBGxvZ3MYFCADKAsyEy5rcmlsbC52MS5Mb2dSZWNvcmQSLQoLbW9kZWxfc3RhdGUYHiABKA4yGC5rcmlsbC52MS5Nb2RlbExvYWRTdGF0ZRITCgttb2RlbF9lcnJvchgfIAEoCRIkChxtb2RlbF9tZW1vcnlfYWxsb2NhdGVkX2J5dGVzGCAgASgEEiMKG21vZGVsX21lbW9yeV9yZXNlcnZlZF9ieXRlcxghIAEoBBIUCgxwaW5uZWRfbW9kZWwYIiABKAkSFQoNY2FjaGVkX21vZGVscxgjIAMoCRISCgpjb21tYW5kX2lkGCQgASgEEhoKEnN1cHBvcnRzX2V4ZW1wbGFycxglIAEoCCJkChFIZWFydGJlYXRSZXNwb25zZRINCgVtb2RlbBgeIAEoCRIoCgdjb21tYW5kGB8gASgLMhcua3JpbGwudjEuV29ya2VyQ29tbWFuZBIWCg5jYW5jZWxfdGFza19pZBggIAEoAyJDCg1Xb3JrZXJDb21tYW5kEgoKAmlkGAEgASgEEiYKBmFjdGlvbhgCIAEoDjIWLmtyaWxsLnYxLldvcmtlckFjdGlvbiqnAQoOTW9kZWxMb2FkU3RhdGUSIAocTU9ERUxfTE9BRF9TVEFURV9VTlNQRUNJRklFRBAAEh0KGU1PREVMX0xPQURfU1RBVEVfVU5MT0FERUQQARIcChhNT0RFTF9MT0FEX1NUQVRFX0xPQURJTkcQAhIaChZNT0RFTF9MT0FEX1NUQVRFX1JFQURZEAMSGgoWTU9ERUxfTE9BRF9TVEFURV9FUlJPUhAEKmIKDFdvcmtlckFjdGlvbhIdChlXT1JLRVJfQUNUSU9OX1VOU1BFQ0lGSUVEEAASGQoVV09SS0VSX0FDVElPTl9XQVJNX1VQEAESGAoUV09SS0VSX0FDVElPTl9VTkxPQUQQAjKoBAoNV29ya2VyU2VydmljZRJDCghOZXh0VGFzaxIZLmtyaWxsLnYxLk5leHRUYXNrUmVxdWVzdBoaLmtyaWxsLnYxLk5leHRUYXNrUmVzcG9uc2UiABJMCgtSZXBvcnRUcmFjaxIcLmtyaWxsLnYxLlJlcG9ydFRyYWNrUmVxdWVzdBodLmtyaWxsLnYxLlJlcG9ydFRyYWNrUmVzcG9uc2UiABJYCg9SZXBvcnRFeGVtcGxhcnMSIC5rcmlsbC52MS5SZXBvcnRFeGVtcGxhcnNSZXF1ZXN0GiEua3JpbGwudjEuUmVwb3J0RXhlbXBsYXJzUmVzcG9uc2UiABJMCgtSZXBvcnRFbWJlZBIcLmtyaWxsLnYxLlJlcG9ydEVtYmVkUmVxdWVzdBodLmtyaWxsLnYxLlJlcG9ydEVtYmVkUmVzcG9uc2UiABJPCgxSZXBvcnRPcmllbnQSHS5rcmlsbC52MS5SZXBvcnRPcmllbnRSZXF1ZXN0Gh4ua3JpbGwudjEuUmVwb3J0T3JpZW50UmVzcG9uc2UiABJDCghGYWlsVGFzaxIZLmtyaWxsLnYxLkZhaWxUYXNrUmVxdWVzdBoaLmtyaWxsLnYxLkZhaWxUYXNrUmVzcG9uc2UiABJGCglIZWFydGJlYXQSGi5rcmlsbC52MS5IZWFydGJlYXRSZXF1ZXN0Ghsua3JpbGwudjEuSGVhcnRiZWF0UmVzcG9uc2UiAEKMAQoMY29tLmtyaWxsLnYxQgtXb3JrZXJQcm90b1ABWi5naXRodWIuY29tL3dhdXYva3JpbGwvYXBpL2dlbi9rcmlsbC92MTtrcmlsbHYxogIDS1hYqgIIS3JpbGwuVjHKAghLcmlsbFxWMeICFEtyaWxsXFYxXEdQQk1ldGFkYXRh6gIJS3JpbGw6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_krill_v1_annotation, file_krill_v1_label, file_krill_v1_log, file_krill_v1_pipeline, file_krill_v1_system]);
 
 /**
  * @generated from message krill.v1.NextTaskRequest
@@ -400,6 +400,14 @@ export type OrientFrame = Message<"krill.v1.OrientFrame"> & {
    * @generated from field: repeated krill.v1.OrientBox boxes = 2;
    */
   boxes: OrientBox[];
+
+  /**
+   * Which way is down when the frame was taken. Unset for frames from
+   * cameras without an accelerometer.
+   *
+   * @generated from field: krill.v1.Gravity gravity = 3;
+   */
+  gravity?: Gravity | undefined;
 };
 
 /**
@@ -408,6 +416,63 @@ export type OrientFrame = Message<"krill.v1.OrientFrame"> & {
  */
 export const OrientFrameSchema: GenMessage<OrientFrame> = /*@__PURE__*/
   messageDesc(file_krill_v1_worker, 9);
+
+/**
+ * Gravity is the direction gravity pulls in a frame's camera, from its
+ * accelerometer, with the pinhole camera that took the frame so it can be
+ * followed into the image.
+ *
+ * @generated from message krill.v1.Gravity
+ */
+export type Gravity = Message<"krill.v1.Gravity"> & {
+  /**
+   * A unit vector in the camera's axes: x to the frame's right, y down it,
+   * and z out through the lens.
+   *
+   * @generated from field: double x = 1;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 2;
+   */
+  y: number;
+
+  /**
+   * @generated from field: double z = 3;
+   */
+  z: number;
+
+  /**
+   * Focal lengths and image center as shares of the frame's width and
+   * height.
+   *
+   * @generated from field: double fx = 4;
+   */
+  fx: number;
+
+  /**
+   * @generated from field: double fy = 5;
+   */
+  fy: number;
+
+  /**
+   * @generated from field: double cx = 6;
+   */
+  cx: number;
+
+  /**
+   * @generated from field: double cy = 7;
+   */
+  cy: number;
+};
+
+/**
+ * Describes the message krill.v1.Gravity.
+ * Use `create(GravitySchema)` to create a new message.
+ */
+export const GravitySchema: GenMessage<Gravity> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 10);
 
 /**
  * @generated from message krill.v1.OrientBox
@@ -429,7 +494,7 @@ export type OrientBox = Message<"krill.v1.OrientBox"> & {
  * Use `create(OrientBoxSchema)` to create a new message.
  */
 export const OrientBoxSchema: GenMessage<OrientBox> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 10);
+  messageDesc(file_krill_v1_worker, 11);
 
 /**
  * @generated from message krill.v1.ReportOrientRequest
@@ -459,7 +524,7 @@ export type ReportOrientRequest = Message<"krill.v1.ReportOrientRequest"> & {
  * Use `create(ReportOrientRequestSchema)` to create a new message.
  */
 export const ReportOrientRequestSchema: GenMessage<ReportOrientRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 11);
+  messageDesc(file_krill_v1_worker, 12);
 
 /**
  * @generated from message krill.v1.ReportOrientResponse
@@ -472,7 +537,7 @@ export type ReportOrientResponse = Message<"krill.v1.ReportOrientResponse"> & {
  * Use `create(ReportOrientResponseSchema)` to create a new message.
  */
 export const ReportOrientResponseSchema: GenMessage<ReportOrientResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 12);
+  messageDesc(file_krill_v1_worker, 13);
 
 /**
  * @generated from message krill.v1.TrackedBox
@@ -494,7 +559,7 @@ export type TrackedBox = Message<"krill.v1.TrackedBox"> & {
  * Use `create(TrackedBoxSchema)` to create a new message.
  */
 export const TrackedBoxSchema: GenMessage<TrackedBox> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 13);
+  messageDesc(file_krill_v1_worker, 14);
 
 /**
  * @generated from message krill.v1.ReportTrackRequest
@@ -528,7 +593,7 @@ export type ReportTrackRequest = Message<"krill.v1.ReportTrackRequest"> & {
  * Use `create(ReportTrackRequestSchema)` to create a new message.
  */
 export const ReportTrackRequestSchema: GenMessage<ReportTrackRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 14);
+  messageDesc(file_krill_v1_worker, 15);
 
 /**
  * @generated from message krill.v1.ReportTrackResponse
@@ -541,7 +606,7 @@ export type ReportTrackResponse = Message<"krill.v1.ReportTrackResponse"> & {
  * Use `create(ReportTrackResponseSchema)` to create a new message.
  */
 export const ReportTrackResponseSchema: GenMessage<ReportTrackResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 15);
+  messageDesc(file_krill_v1_worker, 16);
 
 /**
  * @generated from message krill.v1.ReportExemplarsRequest
@@ -570,7 +635,7 @@ export type ReportExemplarsRequest = Message<"krill.v1.ReportExemplarsRequest"> 
  * Use `create(ReportExemplarsRequestSchema)` to create a new message.
  */
 export const ReportExemplarsRequestSchema: GenMessage<ReportExemplarsRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 16);
+  messageDesc(file_krill_v1_worker, 17);
 
 /**
  * @generated from message krill.v1.ReportExemplarsResponse
@@ -583,7 +648,7 @@ export type ReportExemplarsResponse = Message<"krill.v1.ReportExemplarsResponse"
  * Use `create(ReportExemplarsResponseSchema)` to create a new message.
  */
 export const ReportExemplarsResponseSchema: GenMessage<ReportExemplarsResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 17);
+  messageDesc(file_krill_v1_worker, 18);
 
 /**
  * @generated from message krill.v1.ReportEmbedRequest
@@ -605,7 +670,7 @@ export type ReportEmbedRequest = Message<"krill.v1.ReportEmbedRequest"> & {
  * Use `create(ReportEmbedRequestSchema)` to create a new message.
  */
 export const ReportEmbedRequestSchema: GenMessage<ReportEmbedRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 18);
+  messageDesc(file_krill_v1_worker, 19);
 
 /**
  * @generated from message krill.v1.ReportEmbedResponse
@@ -618,7 +683,7 @@ export type ReportEmbedResponse = Message<"krill.v1.ReportEmbedResponse"> & {
  * Use `create(ReportEmbedResponseSchema)` to create a new message.
  */
 export const ReportEmbedResponseSchema: GenMessage<ReportEmbedResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 19);
+  messageDesc(file_krill_v1_worker, 20);
 
 /**
  * @generated from message krill.v1.FailTaskRequest
@@ -640,7 +705,7 @@ export type FailTaskRequest = Message<"krill.v1.FailTaskRequest"> & {
  * Use `create(FailTaskRequestSchema)` to create a new message.
  */
 export const FailTaskRequestSchema: GenMessage<FailTaskRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 20);
+  messageDesc(file_krill_v1_worker, 21);
 
 /**
  * @generated from message krill.v1.FailTaskResponse
@@ -653,7 +718,7 @@ export type FailTaskResponse = Message<"krill.v1.FailTaskResponse"> & {
  * Use `create(FailTaskResponseSchema)` to create a new message.
  */
 export const FailTaskResponseSchema: GenMessage<FailTaskResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 21);
+  messageDesc(file_krill_v1_worker, 22);
 
 /**
  * @generated from message krill.v1.HeartbeatRequest
@@ -775,7 +840,7 @@ export type HeartbeatRequest = Message<"krill.v1.HeartbeatRequest"> & {
  * Use `create(HeartbeatRequestSchema)` to create a new message.
  */
 export const HeartbeatRequestSchema: GenMessage<HeartbeatRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 22);
+  messageDesc(file_krill_v1_worker, 23);
 
 /**
  * @generated from message krill.v1.HeartbeatResponse
@@ -810,7 +875,7 @@ export type HeartbeatResponse = Message<"krill.v1.HeartbeatResponse"> & {
  * Use `create(HeartbeatResponseSchema)` to create a new message.
  */
 export const HeartbeatResponseSchema: GenMessage<HeartbeatResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 23);
+  messageDesc(file_krill_v1_worker, 24);
 
 /**
  * @generated from message krill.v1.WorkerCommand
@@ -832,7 +897,7 @@ export type WorkerCommand = Message<"krill.v1.WorkerCommand"> & {
  * Use `create(WorkerCommandSchema)` to create a new message.
  */
 export const WorkerCommandSchema: GenMessage<WorkerCommand> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 24);
+  messageDesc(file_krill_v1_worker, 25);
 
 /**
  * @generated from enum krill.v1.ModelLoadState

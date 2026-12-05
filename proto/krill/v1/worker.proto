@@ -133,6 +133,26 @@ message OrientTask {
 message OrientFrame {
   TaskFrame frame = 1;
   repeated OrientBox boxes = 2;
+  // Which way is down when the frame was taken. Unset for frames from
+  // cameras without an accelerometer.
+  Gravity gravity = 3;
+}
+
+// Gravity is the direction gravity pulls in a frame's camera, from its
+// accelerometer, with the pinhole camera that took the frame so it can be
+// followed into the image.
+message Gravity {
+  // A unit vector in the camera's axes: x to the frame's right, y down it,
+  // and z out through the lens.
+  double x = 1;
+  double y = 2;
+  double z = 3;
+  // Focal lengths and image center as shares of the frame's width and
+  // height.
+  double fx = 4;
+  double fy = 5;
+  double cx = 6;
+  double cy = 7;
 }
 
 message OrientBox {
