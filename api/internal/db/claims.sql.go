@@ -148,7 +148,7 @@ func (q *Queries) ListClipProgress(ctx context.Context) ([]ListClipProgressRow, 
 
 const listContentClips = `-- name: ListContentClips :many
 SELECT
-    c.id, c.video_id, v.name AS video_name, c.idx, c.frame_count, c.embedded_at, c.embed_model,
+    c.id, c.video_id, v.name AS video_name, c.idx, c.frame_count, c.embedded_at, c.embed_model, c.embeddings_used_at,
     (SELECT count(*) FROM frames f WHERE f.clip_id = c.id AND f.status <> 'unlabeled')::int AS labeled_frame_count,
     (SELECT count(*) FROM annotations a JOIN tracks t ON t.id = a.track_id WHERE t.clip_id = c.id)::int AS box_count,
     cc.active_at AS claim_active_at,
@@ -181,6 +181,7 @@ type ListContentClipsRow struct {
 	FrameCount        int32              `json:"frame_count"`
 	EmbeddedAt        pgtype.Timestamptz `json:"embedded_at"`
 	EmbedModel        string             `json:"embed_model"`
+	EmbeddingsUsedAt  pgtype.Timestamptz `json:"embeddings_used_at"`
 	LabeledFrameCount int32              `json:"labeled_frame_count"`
 	BoxCount          int32              `json:"box_count"`
 	ClaimActiveAt     pgtype.Timestamptz `json:"claim_active_at"`
@@ -210,6 +211,7 @@ func (q *Queries) ListContentClips(ctx context.Context, arg ListContentClipsPara
 			&i.FrameCount,
 			&i.EmbeddedAt,
 			&i.EmbedModel,
+			&i.EmbeddingsUsedAt,
 			&i.LabeledFrameCount,
 			&i.BoxCount,
 			&i.ClaimActiveAt,
@@ -231,7 +233,7 @@ func (q *Queries) ListContentClips(ctx context.Context, arg ListContentClipsPara
 
 const listOpenClips = `-- name: ListOpenClips :many
 SELECT
-    c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by,
+    c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by, c.embeddings_used_at,
     v.id, v.name, v.filename, v.notes, v.status, v.error, v.ingest_progress, v.split, v.extract_fps, v.width, v.height, v.fps, v.duration_ms, v.frame_count, v.created_at, v.deleted_at, v.deleted_by,
     (SELECT count(*) FROM frames f WHERE f.clip_id = c.id AND f.status <> 'unlabeled')::int AS labeled_frame_count,
     (SELECT count(*) FROM annotations a JOIN tracks t ON t.id = a.track_id WHERE t.clip_id = c.id)::int AS box_count
@@ -272,6 +274,7 @@ func (q *Queries) ListOpenClips(ctx context.Context, userID uuid.UUID) ([]ListOp
 			&i.Clip.EmbedModel,
 			&i.Clip.DeletedAt,
 			&i.Clip.DeletedBy,
+			&i.Clip.EmbeddingsUsedAt,
 			&i.Video.ID,
 			&i.Video.Name,
 			&i.Video.Filename,

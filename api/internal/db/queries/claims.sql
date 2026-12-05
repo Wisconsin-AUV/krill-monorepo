@@ -94,7 +94,7 @@ FOR UPDATE OF cc;
 -- Clips for the admin panel, by video or by who holds them. With neither
 -- filter it lists every claimed clip.
 SELECT
-    c.id, c.video_id, v.name AS video_name, c.idx, c.frame_count, c.embedded_at, c.embed_model,
+    c.id, c.video_id, v.name AS video_name, c.idx, c.frame_count, c.embedded_at, c.embed_model, c.embeddings_used_at,
     (SELECT count(*) FROM frames f WHERE f.clip_id = c.id AND f.status <> 'unlabeled')::int AS labeled_frame_count,
     (SELECT count(*) FROM annotations a JOIN tracks t ON t.id = a.track_id WHERE t.clip_id = c.id)::int AS box_count,
     cc.active_at AS claim_active_at,

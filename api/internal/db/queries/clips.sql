@@ -23,7 +23,20 @@ FROM clips c
 WHERE c.id = $1;
 
 -- name: SetClipEmbedded :exec
-UPDATE clips SET embedded_at = now(), embed_model = $2 WHERE id = $1;
+UPDATE clips SET embedded_at = now(), embeddings_used_at = now(), embed_model = $2 WHERE id = $1;
+
+-- name: MarkClipEmbeddingsUsed :execrows
+-- Writes at most once an hour per clip, since every tracking click sends the
+-- embeddings. The first use after embedding always counts, so a fresh
+-- clip's first read shows.
+UPDATE clips SET embeddings_used_at = now()
+WHERE id = $1
+    AND embedded_at IS NOT NULL
+    AND (
+        embeddings_used_at IS NULL
+        OR embeddings_used_at <= embedded_at
+        OR embeddings_used_at < now() - interval '1 hour'
+    );
 
 -- name: SubtractClipFrames :one
 -- Locks the video row before touching its clips, so two clips trashed or

@@ -116,7 +116,7 @@ func (w *Worker) track(ctx context.Context, id, jobID int64, args annotation.Tra
 			}
 		}
 	}
-	if msg.Frames, err = taskFrames(ctx, w.store, clip, frames); err != nil {
+	if msg.Frames, err = taskFrames(ctx, q, w.store, clip, frames); err != nil {
 		return err
 	}
 	// The prompt frame's keypoints come with the prompt.
@@ -145,8 +145,11 @@ func (w *Worker) track(ctx context.Context, id, jobID int64, args annotation.Tra
 }
 
 // taskFrames presigns frames of clip for the worker, with their embeddings
-// when the clip has them.
-func taskFrames(ctx context.Context, store *storage.Store, clip db.Clip, frames []db.Frame) ([]*krillv1.TaskFrame, error) {
+// when the clip has them, and records that the embeddings were used.
+func taskFrames(ctx context.Context, q *db.Queries, store *storage.Store, clip db.Clip, frames []db.Frame) ([]*krillv1.TaskFrame, error) {
+	if clip.EmbeddedAt.Valid {
+		markEmbeddingsUsed(ctx, q, clip.ID)
+	}
 	out := make([]*krillv1.TaskFrame, len(frames))
 	for i, f := range frames {
 		url, err := store.PresignGetInternal(ctx, storage.FrameKey(clip.VideoID, f.Idx), frameURLExpiry)
@@ -161,6 +164,14 @@ func taskFrames(ctx context.Context, store *storage.Store, clip db.Clip, frames 
 		}
 	}
 	return out, nil
+}
+
+// markEmbeddingsUsed keeps the clip's embeddings from looking unused to
+// cleanup. Tracking still works if the write fails, so it only logs.
+func markEmbeddingsUsed(ctx context.Context, q *db.Queries, clipID int64) {
+	if _, err := q.MarkClipEmbeddingsUsed(ctx, clipID); err != nil {
+		slog.Warn("record embeddings used", "clip_id", clipID, "err", err)
+	}
 }
 
 // referenceURL presigns the label type's reference design, or returns "" when
