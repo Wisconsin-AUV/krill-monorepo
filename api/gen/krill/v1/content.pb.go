@@ -944,9 +944,15 @@ type ContentClip struct {
 	// The claimant worked on it recently enough to keep it.
 	ClaimActive bool `protobuf:"varint,10,opt,name=claim_active,json=claimActive,proto3" json:"claim_active,omitempty"`
 	// Empty when the clip has no embeddings.
-	EmbedModel    string `protobuf:"bytes,11,opt,name=embed_model,json=embedModel,proto3" json:"embed_model,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EmbedModel string `protobuf:"bytes,11,opt,name=embed_model,json=embedModel,proto3" json:"embed_model,omitempty"`
+	// Unset when the clip has no embeddings.
+	EmbeddedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=embedded_at,json=embeddedAt,proto3" json:"embedded_at,omitempty"`
+	// When a tracking task last carried the embeddings, updated at most once an
+	// hour. Equal to embedded_at until one does. Unset when the clip has no
+	// embeddings.
+	EmbeddingsUsedAt *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=embeddings_used_at,json=embeddingsUsedAt,proto3" json:"embeddings_used_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ContentClip) Reset() {
@@ -1054,6 +1060,20 @@ func (x *ContentClip) GetEmbedModel() string {
 		return x.EmbedModel
 	}
 	return ""
+}
+
+func (x *ContentClip) GetEmbeddedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EmbeddedAt
+	}
+	return nil
+}
+
+func (x *ContentClip) GetEmbeddingsUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EmbeddingsUsedAt
+	}
+	return nil
 }
 
 type ListContentClipsRequest struct {
@@ -1967,7 +1987,7 @@ const file_krill_v1_content_proto_rawDesc = "" +
 	"\x18ListContentVideosRequest\"p\n" +
 	"\x19ListContentVideosResponse\x12.\n" +
 	"\x06videos\x18\x01 \x03(\v2\x16.krill.v1.ContentVideoR\x06videos\x12#\n" +
-	"\rcurrent_model\x18\x02 \x01(\tR\fcurrentModel\"\x92\x03\n" +
+	"\rcurrent_model\x18\x02 \x01(\tR\fcurrentModel\"\x99\x04\n" +
 	"\vContentClip\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x19\n" +
 	"\bvideo_id\x18\x02 \x01(\x03R\avideoId\x12\x1d\n" +
@@ -1983,7 +2003,10 @@ const file_krill_v1_content_proto_rawDesc = "" +
 	"\fclaim_active\x18\n" +
 	" \x01(\bR\vclaimActive\x12\x1f\n" +
 	"\vembed_model\x18\v \x01(\tR\n" +
-	"embedModel\"U\n" +
+	"embedModel\x12;\n" +
+	"\vembedded_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"embeddedAt\x12H\n" +
+	"\x12embeddings_used_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x10embeddingsUsedAt\"U\n" +
 	"\x17ListContentClipsRequest\x12\x19\n" +
 	"\bvideo_id\x18\x01 \x01(\x03R\avideoId\x12\x1f\n" +
 	"\vclaimant_id\x18\x02 \x01(\tR\n" +
@@ -2135,42 +2158,44 @@ var file_krill_v1_content_proto_depIdxs = []int32{
 	11, // 9: krill.v1.ListContentVideosResponse.videos:type_name -> krill.v1.ContentVideo
 	30, // 10: krill.v1.ContentClip.claimant:type_name -> krill.v1.Profile
 	29, // 11: krill.v1.ContentClip.claim_active_at:type_name -> google.protobuf.Timestamp
-	14, // 12: krill.v1.ListContentClipsResponse.clips:type_name -> krill.v1.ContentClip
-	31, // 13: krill.v1.ReextractImpact.status:type_name -> krill.v1.VideoStatus
-	17, // 14: krill.v1.PreviewReextractResponse.videos:type_name -> krill.v1.ReextractImpact
-	26, // 15: krill.v1.ReextractVideosResponse.job:type_name -> krill.v1.ContentJob
-	26, // 16: krill.v1.RegenerateEmbeddingsResponse.job:type_name -> krill.v1.ContentJob
-	1,  // 17: krill.v1.ContentJob.kind:type_name -> krill.v1.ContentJobKind
-	30, // 18: krill.v1.ContentJob.created_by:type_name -> krill.v1.Profile
-	29, // 19: krill.v1.ContentJob.created_at:type_name -> google.protobuf.Timestamp
-	26, // 20: krill.v1.ListContentJobsResponse.jobs:type_name -> krill.v1.ContentJob
-	3,  // 21: krill.v1.ContentService.ListTrash:input_type -> krill.v1.ListTrashRequest
-	5,  // 22: krill.v1.ContentService.RestoreTrash:input_type -> krill.v1.RestoreTrashRequest
-	7,  // 23: krill.v1.ContentService.PurgeTrash:input_type -> krill.v1.PurgeTrashRequest
-	9,  // 24: krill.v1.ContentService.EmptyTrash:input_type -> krill.v1.EmptyTrashRequest
-	12, // 25: krill.v1.ContentService.ListContentVideos:input_type -> krill.v1.ListContentVideosRequest
-	15, // 26: krill.v1.ContentService.ListContentClips:input_type -> krill.v1.ListContentClipsRequest
-	18, // 27: krill.v1.ContentService.PreviewReextract:input_type -> krill.v1.PreviewReextractRequest
-	20, // 28: krill.v1.ContentService.ReextractVideos:input_type -> krill.v1.ReextractVideosRequest
-	22, // 29: krill.v1.ContentService.RegenerateEmbeddings:input_type -> krill.v1.RegenerateEmbeddingsRequest
-	24, // 30: krill.v1.ContentService.ReassignClips:input_type -> krill.v1.ReassignClipsRequest
-	27, // 31: krill.v1.ContentService.ListContentJobs:input_type -> krill.v1.ListContentJobsRequest
-	4,  // 32: krill.v1.ContentService.ListTrash:output_type -> krill.v1.ListTrashResponse
-	6,  // 33: krill.v1.ContentService.RestoreTrash:output_type -> krill.v1.RestoreTrashResponse
-	8,  // 34: krill.v1.ContentService.PurgeTrash:output_type -> krill.v1.PurgeTrashResponse
-	10, // 35: krill.v1.ContentService.EmptyTrash:output_type -> krill.v1.EmptyTrashResponse
-	13, // 36: krill.v1.ContentService.ListContentVideos:output_type -> krill.v1.ListContentVideosResponse
-	16, // 37: krill.v1.ContentService.ListContentClips:output_type -> krill.v1.ListContentClipsResponse
-	19, // 38: krill.v1.ContentService.PreviewReextract:output_type -> krill.v1.PreviewReextractResponse
-	21, // 39: krill.v1.ContentService.ReextractVideos:output_type -> krill.v1.ReextractVideosResponse
-	23, // 40: krill.v1.ContentService.RegenerateEmbeddings:output_type -> krill.v1.RegenerateEmbeddingsResponse
-	25, // 41: krill.v1.ContentService.ReassignClips:output_type -> krill.v1.ReassignClipsResponse
-	28, // 42: krill.v1.ContentService.ListContentJobs:output_type -> krill.v1.ListContentJobsResponse
-	32, // [32:43] is the sub-list for method output_type
-	21, // [21:32] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	29, // 12: krill.v1.ContentClip.embedded_at:type_name -> google.protobuf.Timestamp
+	29, // 13: krill.v1.ContentClip.embeddings_used_at:type_name -> google.protobuf.Timestamp
+	14, // 14: krill.v1.ListContentClipsResponse.clips:type_name -> krill.v1.ContentClip
+	31, // 15: krill.v1.ReextractImpact.status:type_name -> krill.v1.VideoStatus
+	17, // 16: krill.v1.PreviewReextractResponse.videos:type_name -> krill.v1.ReextractImpact
+	26, // 17: krill.v1.ReextractVideosResponse.job:type_name -> krill.v1.ContentJob
+	26, // 18: krill.v1.RegenerateEmbeddingsResponse.job:type_name -> krill.v1.ContentJob
+	1,  // 19: krill.v1.ContentJob.kind:type_name -> krill.v1.ContentJobKind
+	30, // 20: krill.v1.ContentJob.created_by:type_name -> krill.v1.Profile
+	29, // 21: krill.v1.ContentJob.created_at:type_name -> google.protobuf.Timestamp
+	26, // 22: krill.v1.ListContentJobsResponse.jobs:type_name -> krill.v1.ContentJob
+	3,  // 23: krill.v1.ContentService.ListTrash:input_type -> krill.v1.ListTrashRequest
+	5,  // 24: krill.v1.ContentService.RestoreTrash:input_type -> krill.v1.RestoreTrashRequest
+	7,  // 25: krill.v1.ContentService.PurgeTrash:input_type -> krill.v1.PurgeTrashRequest
+	9,  // 26: krill.v1.ContentService.EmptyTrash:input_type -> krill.v1.EmptyTrashRequest
+	12, // 27: krill.v1.ContentService.ListContentVideos:input_type -> krill.v1.ListContentVideosRequest
+	15, // 28: krill.v1.ContentService.ListContentClips:input_type -> krill.v1.ListContentClipsRequest
+	18, // 29: krill.v1.ContentService.PreviewReextract:input_type -> krill.v1.PreviewReextractRequest
+	20, // 30: krill.v1.ContentService.ReextractVideos:input_type -> krill.v1.ReextractVideosRequest
+	22, // 31: krill.v1.ContentService.RegenerateEmbeddings:input_type -> krill.v1.RegenerateEmbeddingsRequest
+	24, // 32: krill.v1.ContentService.ReassignClips:input_type -> krill.v1.ReassignClipsRequest
+	27, // 33: krill.v1.ContentService.ListContentJobs:input_type -> krill.v1.ListContentJobsRequest
+	4,  // 34: krill.v1.ContentService.ListTrash:output_type -> krill.v1.ListTrashResponse
+	6,  // 35: krill.v1.ContentService.RestoreTrash:output_type -> krill.v1.RestoreTrashResponse
+	8,  // 36: krill.v1.ContentService.PurgeTrash:output_type -> krill.v1.PurgeTrashResponse
+	10, // 37: krill.v1.ContentService.EmptyTrash:output_type -> krill.v1.EmptyTrashResponse
+	13, // 38: krill.v1.ContentService.ListContentVideos:output_type -> krill.v1.ListContentVideosResponse
+	16, // 39: krill.v1.ContentService.ListContentClips:output_type -> krill.v1.ListContentClipsResponse
+	19, // 40: krill.v1.ContentService.PreviewReextract:output_type -> krill.v1.PreviewReextractResponse
+	21, // 41: krill.v1.ContentService.ReextractVideos:output_type -> krill.v1.ReextractVideosResponse
+	23, // 42: krill.v1.ContentService.RegenerateEmbeddings:output_type -> krill.v1.RegenerateEmbeddingsResponse
+	25, // 43: krill.v1.ContentService.ReassignClips:output_type -> krill.v1.ReassignClipsResponse
+	28, // 44: krill.v1.ContentService.ListContentJobs:output_type -> krill.v1.ListContentJobsResponse
+	34, // [34:45] is the sub-list for method output_type
+	23, // [23:34] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_krill_v1_content_proto_init() }

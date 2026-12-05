@@ -171,7 +171,7 @@ class ListContentVideosResponse(_message.Message):
     def __init__(self, videos: _Optional[_Iterable[_Union[ContentVideo, _Mapping]]] = ..., current_model: _Optional[str] = ...) -> None: ...
 
 class ContentClip(_message.Message):
-    __slots__ = ("id", "video_id", "video_name", "index", "frame_count", "labeled_frame_count", "box_count", "claimant", "claim_active_at", "claim_active", "embed_model")
+    __slots__ = ("id", "video_id", "video_name", "index", "frame_count", "labeled_frame_count", "box_count", "claimant", "claim_active_at", "claim_active", "embed_model", "embedded_at", "embeddings_used_at")
     ID_FIELD_NUMBER: _ClassVar[int]
     VIDEO_ID_FIELD_NUMBER: _ClassVar[int]
     VIDEO_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -183,6 +183,8 @@ class ContentClip(_message.Message):
     CLAIM_ACTIVE_AT_FIELD_NUMBER: _ClassVar[int]
     CLAIM_ACTIVE_FIELD_NUMBER: _ClassVar[int]
     EMBED_MODEL_FIELD_NUMBER: _ClassVar[int]
+    EMBEDDED_AT_FIELD_NUMBER: _ClassVar[int]
+    EMBEDDINGS_USED_AT_FIELD_NUMBER: _ClassVar[int]
     id: int
     video_id: int
     video_name: str
@@ -194,7 +196,9 @@ class ContentClip(_message.Message):
     claim_active_at: _timestamp_pb2.Timestamp
     claim_active: bool
     embed_model: str
-    def __init__(self, id: _Optional[int] = ..., video_id: _Optional[int] = ..., video_name: _Optional[str] = ..., index: _Optional[int] = ..., frame_count: _Optional[int] = ..., labeled_frame_count: _Optional[int] = ..., box_count: _Optional[int] = ..., claimant: _Optional[_Union[_stats_pb2.Profile, _Mapping]] = ..., claim_active_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., claim_active: _Optional[bool] = ..., embed_model: _Optional[str] = ...) -> None: ...
+    embedded_at: _timestamp_pb2.Timestamp
+    embeddings_used_at: _timestamp_pb2.Timestamp
+    def __init__(self, id: _Optional[int] = ..., video_id: _Optional[int] = ..., video_name: _Optional[str] = ..., index: _Optional[int] = ..., frame_count: _Optional[int] = ..., labeled_frame_count: _Optional[int] = ..., box_count: _Optional[int] = ..., claimant: _Optional[_Union[_stats_pb2.Profile, _Mapping]] = ..., claim_active_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., claim_active: _Optional[bool] = ..., embed_model: _Optional[str] = ..., embedded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., embeddings_used_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ListContentClipsRequest(_message.Message):
     __slots__ = ("video_id", "claimant_id")
