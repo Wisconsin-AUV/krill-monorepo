@@ -43,7 +43,7 @@ class ExportOptions(_message.Message):
     def __init__(self, val_fraction: _Optional[float] = ..., stride: _Optional[int] = ..., dedup: _Optional[bool] = ..., dedup_distance: _Optional[int] = ..., video_ids: _Optional[_Iterable[int]] = ..., augmented_copies: _Optional[int] = ..., augmentation: _Optional[_Union[Augmentation, _Mapping]] = ...) -> None: ...
 
 class Augmentation(_message.Message):
-    __slots__ = ("degrees", "translate", "scale", "shear", "perspective", "hsv_h", "hsv_s", "hsv_v", "fliplr", "flipud", "mosaic", "aspect", "underwater", "shadows", "noise", "distractors")
+    __slots__ = ("degrees", "translate", "scale", "shear", "perspective", "hsv_h", "hsv_s", "hsv_v", "fliplr", "flipud", "mosaic", "aspect", "underwater", "shadows", "noise", "distractors", "water_attenuation_b", "water_attenuation_g", "water_attenuation_r", "water_backscatter_b", "water_backscatter_g", "water_backscatter_r", "water_veiling_light_b", "water_veiling_light_g", "water_veiling_light_r", "water_distance_min", "water_distance_max")
     DEGREES_FIELD_NUMBER: _ClassVar[int]
     TRANSLATE_FIELD_NUMBER: _ClassVar[int]
     SCALE_FIELD_NUMBER: _ClassVar[int]
@@ -60,6 +60,17 @@ class Augmentation(_message.Message):
     SHADOWS_FIELD_NUMBER: _ClassVar[int]
     NOISE_FIELD_NUMBER: _ClassVar[int]
     DISTRACTORS_FIELD_NUMBER: _ClassVar[int]
+    WATER_ATTENUATION_B_FIELD_NUMBER: _ClassVar[int]
+    WATER_ATTENUATION_G_FIELD_NUMBER: _ClassVar[int]
+    WATER_ATTENUATION_R_FIELD_NUMBER: _ClassVar[int]
+    WATER_BACKSCATTER_B_FIELD_NUMBER: _ClassVar[int]
+    WATER_BACKSCATTER_G_FIELD_NUMBER: _ClassVar[int]
+    WATER_BACKSCATTER_R_FIELD_NUMBER: _ClassVar[int]
+    WATER_VEILING_LIGHT_B_FIELD_NUMBER: _ClassVar[int]
+    WATER_VEILING_LIGHT_G_FIELD_NUMBER: _ClassVar[int]
+    WATER_VEILING_LIGHT_R_FIELD_NUMBER: _ClassVar[int]
+    WATER_DISTANCE_MIN_FIELD_NUMBER: _ClassVar[int]
+    WATER_DISTANCE_MAX_FIELD_NUMBER: _ClassVar[int]
     degrees: float
     translate: float
     scale: float
@@ -76,7 +87,18 @@ class Augmentation(_message.Message):
     shadows: float
     noise: float
     distractors: float
-    def __init__(self, degrees: _Optional[float] = ..., translate: _Optional[float] = ..., scale: _Optional[float] = ..., shear: _Optional[float] = ..., perspective: _Optional[float] = ..., hsv_h: _Optional[float] = ..., hsv_s: _Optional[float] = ..., hsv_v: _Optional[float] = ..., fliplr: _Optional[float] = ..., flipud: _Optional[float] = ..., mosaic: _Optional[float] = ..., aspect: _Optional[float] = ..., underwater: _Optional[float] = ..., shadows: _Optional[float] = ..., noise: _Optional[float] = ..., distractors: _Optional[float] = ...) -> None: ...
+    water_attenuation_b: float
+    water_attenuation_g: float
+    water_attenuation_r: float
+    water_backscatter_b: float
+    water_backscatter_g: float
+    water_backscatter_r: float
+    water_veiling_light_b: float
+    water_veiling_light_g: float
+    water_veiling_light_r: float
+    water_distance_min: float
+    water_distance_max: float
+    def __init__(self, degrees: _Optional[float] = ..., translate: _Optional[float] = ..., scale: _Optional[float] = ..., shear: _Optional[float] = ..., perspective: _Optional[float] = ..., hsv_h: _Optional[float] = ..., hsv_s: _Optional[float] = ..., hsv_v: _Optional[float] = ..., fliplr: _Optional[float] = ..., flipud: _Optional[float] = ..., mosaic: _Optional[float] = ..., aspect: _Optional[float] = ..., underwater: _Optional[float] = ..., shadows: _Optional[float] = ..., noise: _Optional[float] = ..., distractors: _Optional[float] = ..., water_attenuation_b: _Optional[float] = ..., water_attenuation_g: _Optional[float] = ..., water_attenuation_r: _Optional[float] = ..., water_backscatter_b: _Optional[float] = ..., water_backscatter_g: _Optional[float] = ..., water_backscatter_r: _Optional[float] = ..., water_veiling_light_b: _Optional[float] = ..., water_veiling_light_g: _Optional[float] = ..., water_veiling_light_r: _Optional[float] = ..., water_distance_min: _Optional[float] = ..., water_distance_max: _Optional[float] = ...) -> None: ...
 
 class ExportClassStats(_message.Message):
     __slots__ = ("id", "name", "train_boxes", "val_boxes", "clips", "videos", "test_boxes")
