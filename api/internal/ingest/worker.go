@@ -1,18 +1,20 @@
 package ingest
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image/jpeg"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
 	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"golang.org/x/sync/errgroup"
@@ -94,6 +96,12 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	if err := w.store.RemovePrefix(ctx, storage.EmbeddingsPrefix(id)); err != nil {
 		return fmt.Errorf("clear old embeddings: %w", err)
 	}
+	if err := w.store.RemovePrefix(ctx, storage.RightFramesPrefix(id)); err != nil {
+		return fmt.Errorf("clear old right-eye frames: %w", err)
+	}
+	if err := w.store.Remove(ctx, storage.ZEDKey(id)); err != nil {
+		return fmt.Errorf("clear old ZED sensors: %w", err)
+	}
 
 	tmp, err := os.MkdirTemp("", fmt.Sprintf("krill-ingest-%d-", id))
 	if err != nil {
@@ -105,45 +113,36 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	if err := w.store.Download(ctx, storage.VideoSourceKey(id), src); err != nil {
 		return err
 	}
-	info, err := probe(ctx, src)
-	if err != nil {
-		return err
-	}
-
-	fps := info.FPS
-	extractFPS := 0.0
-	if video.ExtractFps > 0 && video.ExtractFps < info.FPS {
-		fps, extractFPS = video.ExtractFps, video.ExtractFps
-	}
-	expected := max(float64(info.DurationMs)/1000*fps, 1)
 
 	progress := newProgressReporter(ctx, q, id)
 	defer progress.stop()
-	framesDir := filepath.Join(tmp, "frames")
-	if err := os.Mkdir(framesDir, 0o750); err != nil {
-		return fmt.Errorf("create frames dir: %w", err)
+	onExtract := func(f float64) { progress.set(extractFraction * min(f, 1)) }
+	svo2, err := isMCAP(src)
+	if err != nil {
+		return err
 	}
-	err = extractFrames(ctx, src, framesDir, extractFPS, func(n int) {
-		progress.set(extractFraction * min(float64(n)/expected, 1))
-	})
+	var ext *extraction
+	if svo2 {
+		ext, err = extractSVO2(ctx, src, tmp, video.ExtractFps, onExtract)
+	} else {
+		ext, err = extractVideo(ctx, src, tmp, video.ExtractFps, onExtract)
+	}
 	if err != nil {
 		return err
 	}
 
-	files, err := filepath.Glob(filepath.Join(framesDir, "*.jpg"))
-	if err != nil {
-		return fmt.Errorf("list frames: %w", err)
-	}
-	if len(files) == 0 {
-		return errors.New("ffmpeg produced no frames")
-	}
-	sort.Strings(files)
-
-	hashes, width, height, err := w.uploadFrames(ctx, id, files, func(done int) {
-		progress.set(extractFraction + (1-extractFraction)*float64(done)/float64(len(files)))
+	hashes, width, height, err := w.uploadFrames(ctx, id, ext.files, ext.right, func(done int) {
+		progress.set(extractFraction + (1-extractFraction)*float64(done)/float64(len(ext.files)))
 	})
 	if err != nil {
 		return err
+	}
+	var serial pgtype.Text
+	if ext.zed != nil {
+		if err := w.putZED(ctx, id, ext.zed); err != nil {
+			return err
+		}
+		serial = pgtype.Text{String: ext.zed.Serial, Valid: true}
 	}
 	progress.stop()
 
@@ -155,15 +154,15 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	qtx := q.WithTx(tx)
 
 	if err := qtx.SetVideoProbe(ctx, db.SetVideoProbeParams{
-		ID: id, Width: width, Height: height, Fps: fps, DurationMs: info.DurationMs,
+		ID: id, Width: width, Height: height, Fps: ext.fps, DurationMs: ext.durationMs, CameraSerial: serial,
 	}); err != nil {
 		return fmt.Errorf("save probe: %w", err)
 	}
-	clipIDs, err := insertClips(ctx, qtx, id, hashes, fps)
+	clipIDs, err := insertClips(ctx, qtx, id, hashes, ext.timestamps, ext.fps)
 	if err != nil {
 		return err
 	}
-	if err := qtx.FinishIngest(ctx, db.FinishIngestParams{ID: id, FrameCount: int32(len(files))}); err != nil { //nolint:gosec // frame counts fit in int32
+	if err := qtx.FinishIngest(ctx, db.FinishIngestParams{ID: id, FrameCount: int32(len(ext.files))}); err != nil { //nolint:gosec // frame counts fit in int32
 		return fmt.Errorf("finish ingest: %w", err)
 	}
 	if w.embed() {
@@ -178,11 +177,13 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
-	slog.Info("ingest finished", "video_id", id, "frames", len(files), "fps", fps)
+	slog.Info("ingest finished", "video_id", id, "frames", len(ext.files), "fps", ext.fps, "svo2", svo2)
 	return nil
 }
 
-func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uint64, fps float64) ([]int64, error) {
+// timestamps holds each frame's capture time, or is nil when the source
+// doesn't record one.
+func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uint64, timestamps []int64, fps float64) ([]int64, error) {
 	var ids []int64
 	for i, c := range chunkClips(len(hashes), fps) {
 		clipID, err := q.CreateClip(ctx, db.CreateClipParams{
@@ -203,6 +204,9 @@ func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uin
 				Idx:     int32(idx),         //nolint:gosec // frame counts fit in int32
 				Phash:   int64(hashes[idx]), //nolint:gosec // stored bit-for-bit in a bigint
 			}
+			if timestamps != nil {
+				rows[j].TimestampNs = pgtype.Int8{Int64: timestamps[idx], Valid: true}
+			}
 		}
 		if _, err := q.InsertFrames(ctx, rows); err != nil {
 			return nil, fmt.Errorf("insert frames for clip %d: %w", i, err)
@@ -212,7 +216,9 @@ func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uin
 	return ids, nil
 }
 
-func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files []string, onDone func(int)) ([]uint64, int32, int32, error) {
+// uploadFrames uploads files, and right at the same indexes when it isn't
+// nil, returning each of files' dHash and the first one's size.
+func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files, right []string, onDone func(int)) ([]uint64, int32, int32, error) {
 	hashes := make([]uint64, len(files))
 	var width, height int32
 	var done atomic.Int64
@@ -229,18 +235,15 @@ func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files []string
 			if i == 0 {
 				width, height = w2, h2
 			}
-			f, err := os.Open(path) //nolint:gosec // path comes from our own temp dir
-			if err != nil {
-				return fmt.Errorf("open frame: %w", err)
-			}
-			defer func() { _ = f.Close() }()
-			st, err := f.Stat()
-			if err != nil {
-				return fmt.Errorf("stat frame: %w", err)
-			}
 			//nolint:gosec // i is bounded by the frame count
-			if err := w.store.Put(gctx, storage.FrameKey(videoID, int32(i)), f, st.Size(), "image/jpeg"); err != nil {
+			if err := w.putFile(gctx, storage.FrameKey(videoID, int32(i)), path); err != nil {
 				return err
+			}
+			if right != nil {
+				//nolint:gosec // i is bounded by the frame count
+				if err := w.putFile(gctx, storage.RightFrameKey(videoID, int32(i)), right[i]); err != nil {
+					return err
+				}
 			}
 			onDone(int(done.Add(1)))
 			return nil
@@ -250,6 +253,27 @@ func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files []string
 		return nil, 0, 0, err
 	}
 	return hashes, width, height, nil
+}
+
+func (w *Worker) putFile(ctx context.Context, key, path string) error {
+	f, err := os.Open(path) //nolint:gosec // path comes from our own temp dir
+	if err != nil {
+		return fmt.Errorf("open frame: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	if err != nil {
+		return fmt.Errorf("stat frame: %w", err)
+	}
+	return w.store.Put(ctx, key, f, st.Size(), "image/jpeg")
+}
+
+func (w *Worker) putZED(ctx context.Context, videoID int64, rec *zedRecording) error {
+	b, err := json.Marshal(rec.sidecar())
+	if err != nil {
+		return fmt.Errorf("encode ZED sensors: %w", err)
+	}
+	return w.store.Put(ctx, storage.ZEDKey(videoID), bytes.NewReader(b), int64(len(b)), "application/json")
 }
 
 func hashFile(path string) (uint64, int32, int32, error) {

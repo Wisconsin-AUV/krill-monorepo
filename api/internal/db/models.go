@@ -140,14 +140,15 @@ type EmailCode struct {
 }
 
 type Frame struct {
-	ID       int64              `json:"id"`
-	VideoID  int64              `json:"video_id"`
-	ClipID   int64              `json:"clip_id"`
-	Idx      int32              `json:"idx"`
-	Phash    int64              `json:"phash"`
-	Status   string             `json:"status"`
-	StatusBy pgtype.UUID        `json:"status_by"`
-	StatusAt pgtype.Timestamptz `json:"status_at"`
+	ID          int64              `json:"id"`
+	VideoID     int64              `json:"video_id"`
+	ClipID      int64              `json:"clip_id"`
+	Idx         int32              `json:"idx"`
+	Phash       int64              `json:"phash"`
+	Status      string             `json:"status"`
+	StatusBy    pgtype.UUID        `json:"status_by"`
+	StatusAt    pgtype.Timestamptz `json:"status_at"`
+	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
 }
 
 type GoldAttempt struct {
@@ -441,6 +442,7 @@ type Video struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 	DeletedBy      pgtype.UUID        `json:"deleted_by"`
+	CameraSerial   pgtype.Text        `json:"camera_serial"`
 }
 
 type WorkerToken struct {

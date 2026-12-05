@@ -183,7 +183,7 @@ func (q *Queries) DeleteTrack(ctx context.Context, id int64) (int64, error) {
 }
 
 const getFrame = `-- name: GetFrame :one
-SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status, f.status_by, f.status_at FROM frames f
+SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status, f.status_by, f.status_at, f.timestamp_ns FROM frames f
 JOIN clips c ON c.id = f.clip_id
 JOIN videos v ON v.id = c.video_id
 WHERE f.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL
@@ -201,6 +201,7 @@ func (q *Queries) GetFrame(ctx context.Context, id int64) (Frame, error) {
 		&i.Status,
 		&i.StatusBy,
 		&i.StatusAt,
+		&i.TimestampNs,
 	)
 	return i, err
 }

@@ -109,8 +109,8 @@ func (s *Service) ListTrash(ctx context.Context, _ *krillv1.ListTrashRequest) (*
 	return &krillv1.ListTrashResponse{Items: items, RetentionDays: int32(days)}, nil //nolint:gosec // a setting in days
 }
 
-// clipSize adds up the clip's frames and embeddings, whose keys sort by frame
-// index within the video.
+// clipSize adds up the clip's frames, right-eye frames, and embeddings, whose
+// keys sort by frame index within the video.
 func clipSize(ctx context.Context, store *storage.Store, videoID int64, start, count int32) (int64, error) {
 	var total int64
 	for _, r := range []struct {
@@ -118,6 +118,7 @@ func clipSize(ctx context.Context, store *storage.Store, videoID int64, start, c
 		key    func(int64, int32) string
 	}{
 		{storage.FramesPrefix(videoID), storage.FrameKey},
+		{storage.RightFramesPrefix(videoID), storage.RightFrameKey},
 		{storage.EmbeddingsPrefix(videoID), storage.EmbeddingKey},
 	} {
 		after := ""

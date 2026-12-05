@@ -18,6 +18,22 @@ func FrameKey(videoID int64, idx int32) string {
 	return fmt.Sprintf("videos/%d/frames/%06d.jpg", videoID, idx)
 }
 
+// RightFramesPrefix holds the right eye of a stereo video, whose frames are
+// its left eye. RightFrameKey shares FrameKey's indexes.
+func RightFramesPrefix(videoID int64) string {
+	return fmt.Sprintf("videos/%d/right/", videoID)
+}
+
+func RightFrameKey(videoID int64, idx int32) string {
+	return fmt.Sprintf("videos/%d/right/%06d.jpg", videoID, idx)
+}
+
+// ZEDKey holds what a ZED camera recorded beside an SVO2 video's frames: its
+// IMU samples and per-frame image metadata.
+func ZEDKey(videoID int64) string {
+	return fmt.Sprintf("videos/%d/zed.json", videoID)
+}
+
 func EmbeddingsPrefix(videoID int64) string {
 	return fmt.Sprintf("videos/%d/embeddings/", videoID)
 }
