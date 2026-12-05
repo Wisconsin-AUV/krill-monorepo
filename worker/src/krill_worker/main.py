@@ -11,9 +11,9 @@ import cv2
 import numpy as np
 from krill.v1 import annotation_pb2, pipeline_pb2, pipeline_worker_pb2, worker_pb2
 
-from krill_worker import __version__
+from krill_worker import __version__, depth
 from krill_worker.api import Api, ApiError
-from krill_worker.frames import decode_frame, fetch, prefetch, upload
+from krill_worker.frames import decode_frame, decode_full, fetch, prefetch, upload
 from krill_worker.geometry import to_proto
 from krill_worker.heartbeat import Heartbeat
 from krill_worker.keypoints import (
@@ -374,10 +374,63 @@ def run_embed(
     )
 
 
+def run_depth(
+    api: Api,
+    task: worker_pb2.DepthTask,
+    put: Callable[[str, bytes, str], None] = upload,
+    cancelled: Callable[[], bool] = never,
+) -> None:
+    start = time.monotonic()
+    s = task.settings
+    settings = depth.Settings(
+        scale=s.scale,
+        num_disparities=s.num_disparities,
+        block_size=s.block_size,
+        wls_lambda=s.wls_lambda,
+        wls_sigma=s.wls_sigma,
+        min_confidence=s.min_confidence,
+    )
+    housing_left = depth.load_mask(task.housing_left)
+    housing_right = depth.load_mask(task.housing_right)
+    pairs = prefetch(
+        lambda f: (decode_full(fetch(f.left_url)), decode_full(fetch(f.right_url))), task.frames
+    )
+    valid = 0.0
+    with ThreadPoolExecutor(4) as uploads:
+        pending = []
+        for f, (left, right) in zip(task.frames, pairs, strict=True):
+            if cancelled():
+                raise TaskCancelledError
+            mm, flags, _ = depth.compute(
+                left,
+                right,
+                task.focal_length,
+                task.baseline_m,
+                settings,
+                housing_left,
+                housing_right,
+            )
+            valid += float((flags == 0).mean())
+            depth_png, mask_png = depth.encode(mm, flags)
+            pending.append(uploads.submit(put, f.depth_upload_url, depth_png, "image/png"))
+            pending.append(uploads.submit(put, f.mask_upload_url, mask_png, "image/png"))
+        for p in pending:
+            p.result()
+    api.report_depth(worker_pb2.ReportDepthRequest(task_id=task.id))
+    log.info(
+        "depth task %d: %d frames, %.0f%% valid, in %.1fs",
+        task.id,
+        len(task.frames),
+        100 * valid / max(len(task.frames), 1),
+        time.monotonic() - start,
+    )
+
+
 Task = (
     worker_pb2.TrackTask
     | worker_pb2.ExemplarTask
     | worker_pb2.EmbedTask
+    | worker_pb2.DepthTask
     | worker_pb2.OrientTask
     | pipeline_pb2.TrainTask
     | pipeline_pb2.PrelabelTask
@@ -449,6 +502,8 @@ def serve(
                 run_preview(api, res.preview)
             elif kind == "inspect":
                 run_inspect(api, res.inspect)
+            elif kind == "depth":
+                run_depth(api, res.depth, cancelled=heartbeat.cancelled)
             elif kind == "orient" and res.orient.reference_url and not res.orient.keypoint_count:
                 run_orient(api, res.orient, cancelled=heartbeat.cancelled)
             else:
