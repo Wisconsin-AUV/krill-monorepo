@@ -21,6 +21,7 @@ import (
 
 	"github.com/wauv/krill/api/internal/camera"
 	"github.com/wauv/krill/api/internal/db"
+	"github.com/wauv/krill/api/internal/depth"
 	"github.com/wauv/krill/api/internal/storage"
 )
 
@@ -49,10 +50,13 @@ type Worker struct {
 	store *storage.Store
 	// embed queues an EmbedArgs job for each clip once frames are ready.
 	embed func() bool
+	// stereoDepth queues a depth.Args job for a ZED video once its frames
+	// are ready. Otherwise depth waits until something asks for it.
+	stereoDepth func() bool
 }
 
-func NewWorker(pool *pgxpool.Pool, store *storage.Store, embed func() bool) *Worker {
-	return &Worker{pool: pool, store: store, embed: embed}
+func NewWorker(pool *pgxpool.Pool, store *storage.Store, embed, stereoDepth func() bool) *Worker {
+	return &Worker{pool: pool, store: store, embed: embed, stereoDepth: stereoDepth}
 }
 
 func (w *Worker) Timeout(*river.Job[Args]) time.Duration { return 2 * time.Hour }
@@ -105,6 +109,14 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	}
 	if err := w.store.Remove(ctx, storage.CameraKey(id)); err != nil {
 		return fmt.Errorf("clear old camera calibration: %w", err)
+	}
+	for _, prefix := range []string{storage.DepthPrefix(id), storage.DepthMaskPrefix(id)} {
+		if err := w.store.RemovePrefix(ctx, prefix); err != nil {
+			return fmt.Errorf("clear old depth: %w", err)
+		}
+	}
+	if err := w.store.Remove(ctx, storage.DepthInfoKey(id)); err != nil {
+		return fmt.Errorf("clear old depth: %w", err)
 	}
 
 	tmp, err := os.MkdirTemp("", fmt.Sprintf("krill-ingest-%d-", id))
@@ -191,6 +203,11 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 		}
 		if _, err := river.ClientFromContext[pgx.Tx](ctx).InsertManyTx(ctx, tx, jobs); err != nil {
 			return fmt.Errorf("queue embeddings: %w", err)
+		}
+	}
+	if profile != nil && profile.Rectify && w.stereoDepth() {
+		if _, err := river.ClientFromContext[pgx.Tx](ctx).InsertTx(ctx, tx, depth.Args{VideoID: id}, nil); err != nil {
+			return fmt.Errorf("queue depth: %w", err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

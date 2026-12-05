@@ -252,6 +252,18 @@ func (s *Service) ReportExemplars(_ context.Context, req *krillv1.ReportExemplar
 	return &krillv1.ReportExemplarsResponse{}, nil
 }
 
+func (s *Service) ReportDepth(_ context.Context, req *krillv1.ReportDepthRequest) (*krillv1.ReportDepthResponse, error) {
+	t, ok := s.dispatcher.get(req.GetTaskId())
+	if !ok {
+		return nil, errUnknownTask
+	}
+	if t.msg.GetDepth() == nil {
+		return nil, rpc.Invalid("task %d is not a depth task", t.id)
+	}
+	t.finish(nil)
+	return &krillv1.ReportDepthResponse{}, nil
+}
+
 func (s *Service) ReportEmbed(_ context.Context, req *krillv1.ReportEmbedRequest) (*krillv1.ReportEmbedResponse, error) {
 	t, ok := s.dispatcher.get(req.GetTaskId())
 	if !ok {

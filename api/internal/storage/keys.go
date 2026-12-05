@@ -41,6 +41,34 @@ func CameraKey(videoID int64) string {
 	return fmt.Sprintf("videos/%d/camera.json", videoID)
 }
 
+// DepthPrefix holds a stereo video's depth per frame, at DepthKey: a 16-bit
+// grayscale PNG of depth along the left eye's axis in millimetres, 0 where
+// invalid, at a fraction of the frame's size that DepthInfoKey records.
+func DepthPrefix(videoID int64) string {
+	return fmt.Sprintf("videos/%d/depth/", videoID)
+}
+
+func DepthKey(videoID int64, idx int32) string {
+	return fmt.Sprintf("videos/%d/depth/%06d.png", videoID, idx)
+}
+
+// DepthMaskPrefix holds, at DepthMaskKey, an 8-bit grayscale PNG the size of
+// the frame's depth: 0 where depth is valid, otherwise bits saying why not.
+func DepthMaskPrefix(videoID int64) string {
+	return fmt.Sprintf("videos/%d/depth-mask/", videoID)
+}
+
+func DepthMaskKey(videoID int64, idx int32) string {
+	return fmt.Sprintf("videos/%d/depth-mask/%06d.png", videoID, idx)
+}
+
+// DepthInfoKey describes a video's stored depth as depth.Info: its size and
+// scale, the geometry and settings it came from, and the camera profile
+// version.
+func DepthInfoKey(videoID int64) string {
+	return fmt.Sprintf("videos/%d/depth.json", videoID)
+}
+
 func EmbeddingsPrefix(videoID int64) string {
 	return fmt.Sprintf("videos/%d/embeddings/", videoID)
 }
