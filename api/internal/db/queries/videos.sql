@@ -73,7 +73,8 @@ WHERE id = $1;
 
 -- name: SetVideoProbe :exec
 UPDATE videos SET width = $2, height = $3, fps = $4, duration_ms = $5,
-    camera_serial = sqlc.narg(camera_serial)
+    camera_serial = sqlc.narg(camera_serial),
+    camera_profile_version_id = sqlc.narg(camera_profile_version_id)
 WHERE id = $1;
 
 -- name: SetIngestProgress :exec

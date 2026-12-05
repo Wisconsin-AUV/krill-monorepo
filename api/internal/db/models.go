@@ -77,6 +77,22 @@ type BoxEvent struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
+type CameraProfileVersion struct {
+	ID               int64              `json:"id"`
+	Serial           string             `json:"serial"`
+	Version          int32              `json:"version"`
+	Conf             string             `json:"conf"`
+	ConfFilename     string             `json:"conf_filename"`
+	Rectify          bool               `json:"rectify"`
+	Snell            bool               `json:"snell"`
+	RefractiveIndex  float64            `json:"refractive_index"`
+	WaterFocalLength float64            `json:"water_focal_length"`
+	CenterX          pgtype.Float8      `json:"center_x"`
+	CenterY          pgtype.Float8      `json:"center_y"`
+	CreatedBy        pgtype.UUID        `json:"created_by"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+}
+
 type Clip struct {
 	ID         int64              `json:"id"`
 	VideoID    int64              `json:"video_id"`
@@ -425,24 +441,25 @@ type User struct {
 }
 
 type Video struct {
-	ID             int64              `json:"id"`
-	Name           string             `json:"name"`
-	Filename       string             `json:"filename"`
-	Notes          string             `json:"notes"`
-	Status         string             `json:"status"`
-	Error          string             `json:"error"`
-	IngestProgress float32            `json:"ingest_progress"`
-	Split          string             `json:"split"`
-	ExtractFps     float64            `json:"extract_fps"`
-	Width          int32              `json:"width"`
-	Height         int32              `json:"height"`
-	Fps            float64            `json:"fps"`
-	DurationMs     int64              `json:"duration_ms"`
-	FrameCount     int32              `json:"frame_count"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
-	DeletedBy      pgtype.UUID        `json:"deleted_by"`
-	CameraSerial   pgtype.Text        `json:"camera_serial"`
+	ID                     int64              `json:"id"`
+	Name                   string             `json:"name"`
+	Filename               string             `json:"filename"`
+	Notes                  string             `json:"notes"`
+	Status                 string             `json:"status"`
+	Error                  string             `json:"error"`
+	IngestProgress         float32            `json:"ingest_progress"`
+	Split                  string             `json:"split"`
+	ExtractFps             float64            `json:"extract_fps"`
+	Width                  int32              `json:"width"`
+	Height                 int32              `json:"height"`
+	Fps                    float64            `json:"fps"`
+	DurationMs             int64              `json:"duration_ms"`
+	FrameCount             int32              `json:"frame_count"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	DeletedAt              pgtype.Timestamptz `json:"deleted_at"`
+	DeletedBy              pgtype.UUID        `json:"deleted_by"`
+	CameraSerial           pgtype.Text        `json:"camera_serial"`
+	CameraProfileVersionID pgtype.Int8        `json:"camera_profile_version_id"`
 }
 
 type WorkerToken struct {

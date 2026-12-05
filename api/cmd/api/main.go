@@ -29,6 +29,7 @@ import (
 	"github.com/wauv/krill/api/internal/audit"
 	"github.com/wauv/krill/api/internal/auth"
 	"github.com/wauv/krill/api/internal/backup"
+	"github.com/wauv/krill/api/internal/camera"
 	"github.com/wauv/krill/api/internal/clip"
 	"github.com/wauv/krill/api/internal/compute"
 	"github.com/wauv/krill/api/internal/config"
@@ -326,6 +327,7 @@ func run(logHub *logs.Hub) error {
 	mux.Handle(krillv1connect.NewPipelineServiceHandler(pipeline.NewService(pipe), rpcOpts))
 	mux.Handle(krillv1connect.NewPipelineWorkerServiceHandler(pipeline.NewWorkerService(pipe), rpcOpts))
 	mux.Handle(krillv1connect.NewDistractorServiceHandler(distractor.NewService(pool, store, jobs), rpcOpts))
+	mux.Handle(krillv1connect.NewCameraServiceHandler(camera.NewService(pool), rpcOpts))
 	if cfg.WebDir != "" {
 		// No method in the pattern: "GET /" would conflict with the RPC routes.
 		mux.Handle("/", web.Handler(cfg.WebDir))
