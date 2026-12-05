@@ -111,10 +111,11 @@ var policy = map[string]krillv1.Permission{
 	krillv1connect.StatsServiceGetProfileProcedure:     label,
 	krillv1connect.StatsServiceGetDriftStatsProcedure:  label,
 
-	krillv1connect.ExportServicePreviewExportProcedure: manageExports,
-	krillv1connect.ExportServiceCreateExportProcedure:  manageExports,
-	krillv1connect.ExportServiceListExportsProcedure:   manageExports,
-	krillv1connect.ExportServiceDeleteExportProcedure:  manageExports,
+	krillv1connect.ExportServicePreviewExportProcedure:       manageExports,
+	krillv1connect.ExportServiceCreateExportProcedure:        manageExports,
+	krillv1connect.ExportServiceListExportsProcedure:         manageExports,
+	krillv1connect.ExportServiceDeleteExportProcedure:        manageExports,
+	krillv1connect.ExportServicePreviewAugmentationProcedure: manageExports,
 
 	krillv1connect.UserServiceListUsersProcedure:         manageUsers,
 	krillv1connect.UserServiceUpdateUserProcedure:        manageUsers,
