@@ -4,6 +4,10 @@ The object's outline comes from its mask when there is one, else from the
 bright printed paper inside the box. With the printed reference design, the
 outline's quadrilateral is aligned to the design and the design's own corners
 are used, which is far more precise than the thresholded edge.
+
+Where the camera's accelerometer gives which way is down, a print hung
+upright, like a gate's sign, is read from the quarter turn that puts its top
+up, whichever way the camera is rolled.
 """
 
 from collections.abc import Sequence
@@ -13,6 +17,7 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 from cv2.typing import MatLike
+from krill.v1 import worker_pb2
 
 from krill_worker.geometry import Corners, bounds, iou, rotated_rect
 from krill_worker.prelabelers import Frame
@@ -43,6 +48,23 @@ MIN_AREA = 25
 # Pixels at DESIGN_SIDE covering the thin black cut line around a design's
 # edge, which isn't on the print.
 CUT_LINE = 2
+# A print is taken to hang upright when one quarter turn puts its top within
+# 30° of straight up, in every plane its outline can be read as lying in.
+# Seen from far off or nearly head on, a sheet on the floor can also be read
+# as tipped toward the camera, and only the floor reading has no turn
+# pointing up.
+UPRIGHT = float(np.cos(np.radians(30)))
+# A plane whose sheet lands further than this share of the quad's size from
+# its corners, or PLANE_PIXELS, is no reading of it. Corners found on the
+# frame are a few pixels off.
+PLANE_ERROR = 0.04
+PLANE_PIXELS = 2.0
+# Which way is down a print whose top left is at a sheet's corner k, in the
+# sheet's axes: x along its first edge and y down its last, back to corner 0.
+SHEET_DOWN = np.array([[0, 1, 0], [-1, 0, 0], [0, -1, 0], [1, 0, 0]], np.float64)
+# How much better than gravity's turn another must match the design to
+# overrule it, as a sign hung upside down would.
+OVERRULE = 0.04
 
 Points = npt.NDArray[np.float32]
 Gray = npt.NDArray[np.uint8]
@@ -60,6 +82,62 @@ class Reference:
     # Where NCC compares, leaving out the border, where a quad that is a little
     # off samples the floor around the print.
     window: npt.NDArray[np.bool_]
+
+
+@dataclass(frozen=True)
+class Gravity:
+    """Which way gravity pulls in the camera that took a frame."""
+
+    # A unit vector, x to the frame's right, y down it, and z out through
+    # the lens.
+    down: npt.NDArray[np.float64]
+    # The camera's pinhole matrix in the frame's pixels.
+    camera: npt.NDArray[np.float64]
+
+
+def gravity_of(g: worker_pb2.Gravity, shape: Sequence[int]) -> Gravity:
+    h, w = shape[:2]
+    camera = np.array([[g.fx * w, 0, g.cx * w], [0, g.fy * h, g.cy * h], [0, 0, 1]], np.float64)
+    down = np.array([g.x, g.y, g.z], np.float64)
+    return Gravity(down / np.linalg.norm(down), camera)
+
+
+def upright_turn(q: Points, gravity: Gravity, aspect: float = 1.0) -> int | None:
+    """The k for which np.roll(q, -k) starts from the print's top left when
+    it hangs upright, or None when it doesn't, as on the floor, or the
+    outline can't tell.
+
+    q are the print's corners clockwise on screen, and aspect its width over
+    its height.
+    """
+    # Starting from the corner at the screen's top left keeps the sheet's
+    # pose far from a half turn, where its rotation vector is ill-conditioned.
+    first = int(np.argmin(q.sum(axis=1)))
+    corners = np.roll(q, -first, axis=0).astype(np.float64)
+    size = np.sqrt(abs(cv2.contourArea(q.astype(np.float32))))
+    up = -gravity.down
+    turns = []
+    for k in range(4):
+        # The print's top left is at the sheet's corner k, and its sides run
+        # along the sheet's other way on odd turns.
+        w = aspect if k % 2 == 0 else 1 / aspect
+        sheet = np.array([[0, 0, 0], [w, 0, 0], [w, 1, 0], [0, 1, 0]], np.float64)
+        try:
+            n, rotations, _, errors = cv2.solvePnPGeneric(
+                sheet, corners, gravity.camera, np.zeros(5), flags=cv2.SOLVEPNP_IPPE
+            )
+        except cv2.error:
+            return None
+        # Down the print, from its top edge, in the sheet's axes.
+        down = SHEET_DOWN[k]
+        tops = [
+            float(-(cv2.Rodrigues(r)[0] @ down) @ up)
+            for r, e in zip(rotations[:n], np.ravel(errors)[:n], strict=True)
+            if e <= max(PLANE_PIXELS, PLANE_ERROR * size)
+        ]
+        if tops and min(tops) >= UPRIGHT:
+            turns.append((k + first) % 4)
+    return turns[0] if len(turns) == 1 else None
 
 
 def load_reference(data: bytes) -> Reference:
@@ -95,6 +173,7 @@ def fit(
     box: Box,
     mask: Mask | None = None,
     reference: Reference | None = None,
+    gravity: Gravity | None = None,
 ) -> Corners | None:
     """The object's rotated box, or None when no plausible one is found.
 
@@ -105,7 +184,13 @@ def fit(
     outline = mask_outline(mask) if mask is not None else paper_outline(gray, box)
     if outline is None:
         return None
-    points = outline if reference is None else align(gray, quad(outline), reference)
+    if reference is None:
+        points = outline
+    else:
+        q = quad(outline)
+        dh, dw = reference.design.shape
+        up = None if gravity is None else upright_turn(q, gravity, dw / dh)
+        points = align(gray, q, reference, up)
     corners = rotated_rect(points, frame.shape)
     if iou(bounds(corners), box) < MIN_IOU:
         return None
@@ -168,13 +253,14 @@ def ncc(a: Gray, b: Gray, window: npt.NDArray[np.bool_]) -> float:
     return float((x * y).sum() / (np.sqrt((x * x).sum() * (y * y).sum()) + 1e-9))
 
 
-def align(gray: Gray, q: Points, ref: Reference) -> Points:
+def align(gray: Gray, q: Points, ref: Reference, up: int | None = None) -> Points:
     """The design's corners in the frame, found by trying it at each quarter
-    turn on the quad and refining the best with ECC. Falls back to the quad."""
+    turn on the quad and refining the best with ECC. Falls back to the quad.
+
+    up is the turn gravity puts the print's top at, which is refined unless
+    another turn matches clearly better."""
     dh, dw = ref.design.shape
-    best = -np.inf
-    homography = np.eye(3)
-    start = q
+    scores, homographies = [], []
     for k in range(4):
         rolled = np.roll(q, -k, axis=0)
         h = np.asarray(cv2.getPerspectiveTransform(ref.corners, rolled), dtype=np.float64)
@@ -183,9 +269,12 @@ def align(gray: Gray, q: Points, ref: Reference) -> Points:
         except np.linalg.LinAlgError:
             return q
         rect = cv2.warpPerspective(gray, inverse, (dw, dh), flags=cv2.INTER_LINEAR)
-        score = ncc(np.asarray(rect, dtype=np.uint8), ref.design, ref.window)
-        if score > best:
-            best, homography, start = score, h, rolled
+        scores.append(ncc(np.asarray(rect, dtype=np.uint8), ref.design, ref.window))
+        homographies.append(h)
+    k = int(np.argmax(scores))
+    if up is not None and scores[up] >= scores[k] - OVERRULE:
+        k = up
+    homography, start = homographies[k], np.roll(q, -k, axis=0)
     warp = (homography / homography[2, 2]).astype(np.float32)
     criteria = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, ECC_ITERATIONS, ECC_EPS)
     image = cv2.GaussianBlur(gray, (3, 3), 0).astype(np.float32)

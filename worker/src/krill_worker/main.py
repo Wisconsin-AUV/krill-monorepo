@@ -28,7 +28,7 @@ from krill_worker.keypoints import (
 from krill_worker.keypoints import to_proto as keypoints_proto
 from krill_worker.logs import LogBuffer
 from krill_worker.models import ModelLoadError, Models
-from krill_worker.orient import fit, load_reference
+from krill_worker.orient import fit, gravity_of, load_reference
 from krill_worker.pipeline import YoloModels, run_inspect, run_prelabel, run_preview
 from krill_worker.prelabelers import Frame
 from krill_worker.prelabelers.plugins import PLUGINS
@@ -239,6 +239,7 @@ def run_orient(
         if cancelled():
             raise TaskCancelledError
         boxes = [(b.box.x, b.box.y, b.box.width, b.box.height) for b in f.boxes]
+        gravity = gravity_of(f.gravity, frame.shape) if f.HasField("gravity") else None
         masks: list[Mask | None] = (
             tracker.segment(frame, [BoxPrompt(b) for b in boxes])
             if tracker is not None and reference is None
@@ -248,7 +249,7 @@ def run_orient(
             total += 1
             if reference is None and mask is None:
                 continue
-            corners = fit(frame, box, mask, reference)
+            corners = fit(frame, box, mask, reference, gravity)
             if corners is not None:
                 batch.append(
                     worker_pb2.OrientBox(annotation_id=b.annotation_id, box=to_proto(box, corners))
@@ -294,6 +295,7 @@ def run_fit_keypoints(
             raise TaskCancelledError
         gray = np.asarray(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), np.uint8)
         boxes = [(b.box.x, b.box.y, b.box.width, b.box.height) for b in f.boxes]
+        gravity = gravity_of(f.gravity, frame.shape) if f.HasField("gravity") else None
         embedding = tracker.features(frame)
         masks = tracker.segment(frame, [BoxPrompt(b) for b in boxes], embedding)
         segment = segmenter(tracker, frame, embedding)
@@ -301,7 +303,7 @@ def run_fit_keypoints(
             total += 1
             if mask is None or not mask.any():
                 continue
-            fit_print = find_print(frame, gray, mask, design, None, segment)
+            fit_print = find_print(frame, gray, mask, design, None, segment, gravity)
             if fit_print is None:
                 continue
             corners, visibility = fit_print
