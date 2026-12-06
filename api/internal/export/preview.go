@@ -35,7 +35,11 @@ type Sample struct {
 // with boxes before negatives.
 func Preview(ctx context.Context, p Plan, keep []int64, n int, open Opener, r *rand.Rand) ([]Sample, error) {
 	items := pickTrain(p.Items, keep, n, r)
-	aug := newAugmenter(ctx, p, r, open)
+	focal, err := focalLengths(ctx, p.Videos, open)
+	if err != nil {
+		return nil, err
+	}
+	aug := newAugmenter(ctx, p, r, open, focal)
 	out := make([]Sample, len(items))
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(min(runtime.GOMAXPROCS(0), maxAugmentWorkers))
@@ -50,7 +54,7 @@ func Preview(ctx context.Context, p Plan, keep []int64, n int, open Opener, r *r
 			if err != nil {
 				return err
 			}
-			img, boxes := aug.apply(base, it.Boxes, fr)
+			img, boxes := aug.apply(base, it, fr)
 			w, h := img.Rect.Dx(), img.Rect.Dy()
 			if k := previewSide / float64(max(w, h)); k < 1 {
 				img = resize(img, max(1, int(math.Round(float64(w)*k))), max(1, int(math.Round(float64(h)*k))), xdraw.BiLinear)

@@ -232,7 +232,7 @@ func (q *Queries) ListContentClips(ctx context.Context, arg ListContentClipsPara
 const listOpenClips = `-- name: ListOpenClips :many
 SELECT
     c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by,
-    v.id, v.name, v.filename, v.notes, v.status, v.error, v.ingest_progress, v.split, v.extract_fps, v.width, v.height, v.fps, v.duration_ms, v.frame_count, v.created_at, v.deleted_at, v.deleted_by,
+    v.id, v.name, v.filename, v.notes, v.status, v.error, v.ingest_progress, v.split, v.extract_fps, v.width, v.height, v.fps, v.duration_ms, v.frame_count, v.created_at, v.deleted_at, v.deleted_by, v.field_of_view,
     (SELECT count(*) FROM frames f WHERE f.clip_id = c.id AND f.status <> 'unlabeled')::int AS labeled_frame_count,
     (SELECT count(*) FROM annotations a JOIN tracks t ON t.id = a.track_id WHERE t.clip_id = c.id)::int AS box_count
 FROM clip_claims cc
@@ -289,6 +289,7 @@ func (q *Queries) ListOpenClips(ctx context.Context, userID uuid.UUID) ([]ListOp
 			&i.Video.CreatedAt,
 			&i.Video.DeletedAt,
 			&i.Video.DeletedBy,
+			&i.Video.FieldOfView,
 			&i.LabeledFrameCount,
 			&i.BoxCount,
 		); err != nil {

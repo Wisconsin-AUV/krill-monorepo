@@ -37,6 +37,11 @@ type Manifest struct {
 	ValFiles   []string        `json:"val"`
 	TestFiles  []string        `json:"test,omitempty"`
 	TestVideos []int64         `json:"test_videos,omitempty"`
+	// ClassSizes, in meters with 0 unknown, and the focal lengths of each
+	// video's frames as a share of their width tell training how far away
+	// objects are, as they do for augmented copies.
+	ClassSizes   []float64         `json:"class_sizes,omitempty"`
+	FocalLengths map[int64]float64 `json:"focal_lengths,omitempty"`
 }
 
 // jpegQuality is what augmented copies are encoded at.
@@ -141,10 +146,14 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 		return nil
 	}
 
+	focal, err := focalLengths(ctx, p.Videos, open)
+	if err != nil {
+		return err
+	}
 	total := len(p.Items)
 	var aug *augmenter
 	if p.Copies > 0 {
-		aug = newAugmenter(ctx, p, manifestRand(m), open)
+		aug = newAugmenter(ctx, p, manifestRand(m), open, focal)
 		for _, it := range p.Items {
 			if isTrain(it) {
 				total += p.Copies
@@ -182,7 +191,7 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 		if aug == nil || !isTrain(it) {
 			continue
 		}
-		copies, err := aug.copies(jpg, it.Boxes)
+		copies, err := aug.copies(jpg, it)
 		if err != nil {
 			return fmt.Errorf("augment image %s: %w", name, err)
 		}
@@ -205,7 +214,7 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 		return fmt.Errorf("write data.yaml: %w", err)
 	}
 
-	m.Classes = p.Classes
+	m.Classes, m.ClassSizes, m.FocalLengths = p.Classes, p.ClassSizes, focal
 	switch {
 	case p.Keypoints > 0:
 		m.Task = "pose"
@@ -255,6 +264,9 @@ type augmenter struct {
 	oriented bool
 	flipIdx  []int
 	pick     func(*rand.Rand) *image.RGBA
+	sizes    []float64
+	// focal is each video's focal length as a share of its frames' width.
+	focal map[int64]float64
 }
 
 // maxAugmentWorkers bounds how many copies are made at once, each holding a
@@ -268,13 +280,15 @@ func manifestRand(m Manifest) *rand.Rand {
 	return rand.New(rand.NewPCG(h.Sum64(), uint64(m.CreatedAt.UnixNano()))) //nolint:gosec // variety, not secrecy
 }
 
-func newAugmenter(ctx context.Context, p Plan, rng *rand.Rand, open Opener) *augmenter {
+func newAugmenter(ctx context.Context, p Plan, rng *rand.Rand, open Opener, focal map[int64]float64) *augmenter {
 	a := &augmenter{
 		rng:      rng,
 		opts:     p.Augmentation,
 		n:        p.Copies,
 		oriented: p.Oriented,
 		flipIdx:  p.FlipIdx,
+		sizes:    p.ClassSizes,
+		focal:    focal,
 	}
 	if len(p.Distractors) > 0 && p.Augmentation.GetDistractors() > 0 {
 		a.pick = newDistractorLibrary(ctx, p.Distractors, open).pick
@@ -296,7 +310,7 @@ func decodeFrame(jpg []byte) (*image.RGBA, error) {
 	return toRGBA(src), nil
 }
 
-func (a *augmenter) copies(jpg []byte, boxes []ItemBox) ([]augmented, error) {
+func (a *augmenter) copies(jpg []byte, it Item) ([]augmented, error) {
 	base, err := decodeFrame(jpg)
 	if err != nil {
 		return nil, err
@@ -308,7 +322,7 @@ func (a *augmenter) copies(jpg []byte, boxes []ItemBox) ([]augmented, error) {
 		r := a.fork()
 		g.Go(func() error {
 			var err error
-			out[k], err = a.augment(base, boxes, r)
+			out[k], err = a.augment(base, it, r)
 			return err
 		})
 	}
@@ -318,14 +332,15 @@ func (a *augmenter) copies(jpg []byte, boxes []ItemBox) ([]augmented, error) {
 	return out, nil
 }
 
-// apply varies a copy of base, leaving base as it is.
-func (a *augmenter) apply(base *image.RGBA, boxes []ItemBox, r *rand.Rand) (*image.RGBA, []ItemBox) {
+// apply varies a copy of base, it's decoded frame, leaving base as it is.
+func (a *augmenter) apply(base *image.RGBA, it Item, r *rand.Rand) (*image.RGBA, []ItemBox) {
 	img := &image.RGBA{Pix: slices.Clone(base.Pix), Stride: base.Stride, Rect: base.Rect}
-	return Augment(img, boxes, a.oriented, a.flipIdx, a.opts, r, a.pick)
+	sight := Sight{Sizes: a.sizes, Focal: a.focal[it.Frame.VideoID]}
+	return Augment(img, it.Boxes, sight, a.oriented, a.flipIdx, a.opts, r, a.pick)
 }
 
-func (a *augmenter) augment(base *image.RGBA, boxes []ItemBox, r *rand.Rand) (augmented, error) {
-	img, bs := a.apply(base, boxes, r)
+func (a *augmenter) augment(base *image.RGBA, it Item, r *rand.Rand) (augmented, error) {
+	img, bs := a.apply(base, it, r)
 	jpg, err := encodeJPEG(img)
 	if err != nil {
 		return augmented{}, err

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
@@ -36,6 +38,8 @@ const (
 	uploadExpiry      = 15 * time.Minute
 	// Matches the clip page's frame URLs so a long session keeps working.
 	urlExpiry = 12 * time.Hour
+	// maxSize is in meters, longer than any prop a sub would need to find.
+	maxSize = 100
 )
 
 var exampleName = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -68,6 +72,7 @@ func toProto(lt db.LabelType, tracks, boxes int32) (*krillv1.LabelType, error) {
 		TrackCount:  tracks,
 		BoxCount:    boxes,
 		Oriented:    lt.Oriented,
+		Size:        lt.Size.Float64,
 	}
 	pose, err := ParsePose(lt)
 	if err != nil {
@@ -92,6 +97,7 @@ type typeInput struct {
 	name, title, color, description, guideline string
 	attrs                                      []byte
 	oriented                                   bool
+	size                                       pgtype.Float8
 	pose                                       Pose
 	keypoints, quads, edges                    []byte
 }
@@ -104,6 +110,7 @@ type typeRequest interface {
 	GetGuideline() string
 	GetAttributes() []*krillv1.LabelAttribute
 	GetOriented() bool
+	GetSize() float64
 	poseRequest
 }
 
@@ -131,6 +138,12 @@ func validate(req typeRequest) (typeInput, error) {
 		if len(f.value) > f.max {
 			return typeInput{}, rpc.Invalid("%s must be at most %d characters", f.field, f.max)
 		}
+	}
+	if size := req.GetSize(); size != 0 {
+		if math.IsNaN(size) || size < 0 || size > maxSize {
+			return typeInput{}, rpc.Invalid("size must be between 0 and %d meters", maxSize)
+		}
+		in.size = pgtype.Float8{Float64: size, Valid: true}
 	}
 	if in.attrs, err = json.Marshal(clean); err != nil {
 		return typeInput{}, rpc.Internal(err, "encode attributes")
@@ -214,7 +227,7 @@ func (s *Service) CreateLabelType(ctx context.Context, req *krillv1.CreateLabelT
 	lt, err := q.CreateLabelType(ctx, db.CreateLabelTypeParams{
 		Name: in.name, Title: in.title, Color: in.color, Description: in.description,
 		Guideline: in.guideline, Attributes: in.attrs, Oriented: in.oriented,
-		Keypoints: in.keypoints, Quads: in.quads, KeypointEdges: in.edges,
+		Keypoints: in.keypoints, Quads: in.quads, KeypointEdges: in.edges, Size: in.size,
 	})
 	if err != nil {
 		if dup := duplicateName(err, in.name); dup != nil {
@@ -273,7 +286,7 @@ func (s *Service) UpdateLabelType(ctx context.Context, req *krillv1.UpdateLabelT
 	lt, err := q.UpdateLabelType(ctx, db.UpdateLabelTypeParams{
 		ID: req.GetId(), Name: in.name, Title: in.title, Color: in.color, Description: in.description,
 		Guideline: in.guideline, Attributes: in.attrs, Oriented: in.oriented,
-		Keypoints: in.keypoints, Quads: in.quads, KeypointEdges: in.edges,
+		Keypoints: in.keypoints, Quads: in.quads, KeypointEdges: in.edges, Size: in.size,
 	})
 	if err != nil {
 		if dup := duplicateName(err, in.name); dup != nil {
@@ -373,6 +386,7 @@ func changedFields(a, b db.LabelType) []string {
 		{"guideline", a.Guideline != b.Guideline},
 		{"attributes", !bytes.Equal(a.Attributes, b.Attributes)},
 		{"oriented", a.Oriented != b.Oriented},
+		{"size", a.Size != b.Size},
 		{"keypoints", !bytes.Equal(a.Keypoints, b.Keypoints) || !bytes.Equal(a.Quads, b.Quads) || !bytes.Equal(a.KeypointEdges, b.KeypointEdges)},
 	} {
 		if f.changed {

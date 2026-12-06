@@ -13,11 +13,13 @@ import (
 )
 
 // waterModel holds the underwater model's constants in RGB order, the
-// reverse of Augmentation's and water.py's BGR, and the range d is drawn
-// from.
+// reverse of Augmentation's and water.py's BGR, the range d is drawn from,
+// and the most an object of known size is shown farther away, 0 for d drawn
+// over the range alone.
 type waterModel struct {
 	attenuation, backscatter, veilingLight [3]float64
 	distance                               [2]float64
+	farther                                float64
 }
 
 // Krill's own effects match the worker's augment.py, which trains with them.
@@ -28,6 +30,7 @@ var poolWater = waterModel{
 	backscatter:  [3]float64{0.17, 0.073, 0.028},
 	veilingLight: [3]float64{0.0, 0.08, 0.40},
 	distance:     [2]float64{0.0, 5.0},
+	farther:      3.0,
 }
 
 // waterOf is a's water model, taking poolWater's constant for each field a
@@ -163,8 +166,9 @@ func fromAugBoxes(bs []augBox, oriented bool) []ItemBox {
 // become unlabeled when the warp pushes them out of the frame, and swap by
 // flipIdx when the image is mirrored left to right.
 // distractor returns an image to paste the objects onto, or nil when there
-// are none.
-func Augment(img *image.RGBA, boxes []ItemBox, oriented bool, flipIdx []int, a *krillv1.Augmentation, r *rand.Rand,
+// are none. sight tells how far away the frame's objects are, for the water
+// added to it.
+func Augment(img *image.RGBA, boxes []ItemBox, sight Sight, oriented bool, flipIdx []int, a *krillv1.Augmentation, r *rand.Rand,
 	distractor func(*rand.Rand) *image.RGBA,
 ) (*image.RGBA, []ItemBox) {
 	bs := toAugBoxes(boxes, oriented)
@@ -173,11 +177,20 @@ func Augment(img *image.RGBA, boxes []ItemBox, oriented bool, flipIdx []int, a *
 			img, bs = pasteObjects(img, bs, d, r, oriented)
 		}
 	}
+	near := sight.nearest(bs, img.Rect.Dx(), img.Rect.Dy())
 	if a.GetAspect() > 1 {
 		img = stretch(img, r, float64(a.GetAspect()))
 	}
+	// The warp is drawn before the water so the water can match how far
+	// away its zoom makes objects look.
+	warped := a.GetDegrees() != 0 || a.GetTranslate() != 0 || a.GetScale() != 0 || a.GetShear() != 0 || a.GetPerspective() != 0
+	m, zoom := identity(), 1.0
+	if warped {
+		m, zoom = randomPerspective(a, img.Rect.Dx(), img.Rect.Dy(), r)
+	}
 	if r.Float64() < float64(a.GetUnderwater()) {
-		underwater(img, r, waterOf(a))
+		w := waterOf(a)
+		throughWater(img, w.depth(r, near, zoom), w)
 	}
 	if r.Float64() < float64(a.GetShadows()) {
 		shadows(img, r)
@@ -185,9 +198,8 @@ func Augment(img *image.RGBA, boxes []ItemBox, oriented bool, flipIdx []int, a *
 	if r.Float64() < float64(a.GetNoise()) {
 		noise(img, r)
 	}
-	if a.GetDegrees() != 0 || a.GetTranslate() != 0 || a.GetScale() != 0 || a.GetShear() != 0 || a.GetPerspective() != 0 {
-		m, s := randomPerspective(a, img.Rect.Dx(), img.Rect.Dy(), r)
-		img, bs = transform(img, bs, m, s, oriented)
+	if warped {
+		img, bs = transform(img, bs, m, zoom, oriented)
 	}
 	randomHSV(img, a, r)
 	if r.Float64() < float64(a.GetFlipud()) {
@@ -409,10 +421,6 @@ func applyLUT(img *image.RGBA, lut *[3][256]uint8) {
 			row[i+2] = lut[2][row[i+2]]
 		}
 	}
-}
-
-func underwater(img *image.RGBA, r *rand.Rand, w waterModel) {
-	throughWater(img, uniform(r, w.distance[0], w.distance[1]), w)
 }
 
 // throughWater shows img as if through d more meters of water, by the model

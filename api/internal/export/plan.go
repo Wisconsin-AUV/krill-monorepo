@@ -34,12 +34,16 @@ type LabelType struct {
 	Attributes []taxonomy.Attribute
 	Oriented   bool
 	Pose       taxonomy.Pose
+	// Size is the object's longest side in meters, 0 when unknown.
+	Size float64
 }
 
 type Video struct {
 	ID    int64
 	Name  string
 	Split string
+	// FieldOfView is horizontal, underwater, in degrees, 0 when unknown.
+	FieldOfView float64
 }
 
 type Frame struct {
@@ -84,8 +88,10 @@ type Item struct {
 
 type Plan struct {
 	Classes []string
-	// ClassColors are the colors of each class's label type.
+	// ClassColors are the colors of each class's label type, and ClassSizes
+	// their sizes.
 	ClassColors []string
+	ClassSizes  []float64
 	Items       []Item
 	Stats       *krillv1.ExportStats
 	// Oriented plans are written as YOLO-OBB.
@@ -101,6 +107,8 @@ type Plan struct {
 	// Distractors are the object keys of distractor images to paste objects
 	// onto.
 	Distractors []string
+	// Videos are those the items come from.
+	Videos []Video
 }
 
 type videoPlan struct {
@@ -115,6 +123,7 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 	stats := &krillv1.ExportStats{}
 	classIDs := map[string]int{}
 	var classes, colors []string
+	var sizes []float64
 	typesByID := map[int64]LabelType{}
 	oriented := false
 	for _, t := range types {
@@ -125,6 +134,7 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 			classIDs[c] = len(classes)
 			classes = append(classes, c)
 			colors = append(colors, t.Color)
+			sizes = append(sizes, t.Size)
 		}
 	}
 
@@ -208,6 +218,7 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 	}
 
 	var items []Item
+	var planned []Video
 	for _, vp := range plans {
 		split := splits[vp.video.ID]
 		stats.Videos = append(stats.Videos, &krillv1.ExportVideoStats{
@@ -218,6 +229,9 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 			Images:  int32(len(vp.items)), //nolint:gosec // frame counts fit in int32
 			Boxes:   int32(vp.boxes),      //nolint:gosec // box counts fit in int32
 		})
+		if len(vp.items) > 0 {
+			planned = append(planned, vp.video)
+		}
 		for _, it := range vp.items {
 			it.Split = split
 			items = append(items, it)
@@ -259,8 +273,8 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 	stats.AugmentedImages = stats.TrainImages * int32(copies) //nolint:gosec // copies are at most maxAugmentedCopies
 
 	return Plan{
-		Classes: classes, ClassColors: colors, Items: items, Stats: stats, Oriented: stats.Oriented,
-		Keypoints: k, FlipIdx: flipIdx(types, k), Copies: copies,
+		Classes: classes, ClassColors: colors, ClassSizes: sizes, Items: items, Stats: stats, Oriented: stats.Oriented,
+		Keypoints: k, FlipIdx: flipIdx(types, k), Copies: copies, Videos: planned,
 	}
 }
 

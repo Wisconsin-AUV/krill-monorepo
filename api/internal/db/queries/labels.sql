@@ -28,14 +28,14 @@ ORDER BY lt.position, lt.id;
 SELECT * FROM label_types WHERE id = $1;
 
 -- name: CreateLabelType :one
-INSERT INTO label_types (name, title, color, description, guideline, attributes, oriented, keypoints, quads, keypoint_edges, position)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT coalesce(max(position), -1) + 1 FROM label_types))
+INSERT INTO label_types (name, title, color, description, guideline, attributes, oriented, keypoints, quads, keypoint_edges, size, position)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, (SELECT coalesce(max(position), -1) + 1 FROM label_types))
 RETURNING *;
 
 -- name: UpdateLabelType :one
 UPDATE label_types
 SET name = $2, title = $3, color = $4, description = $5, guideline = $6, attributes = $7, oriented = $8,
-    keypoints = $9, quads = $10, keypoint_edges = $11
+    keypoints = $9, quads = $10, keypoint_edges = $11, size = $12
 WHERE id = $1
 RETURNING *;
 

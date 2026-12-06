@@ -38,6 +38,7 @@ const (
 	// or d runs past the length of a 50 m pool.
 	maxWaterCoefficient = 10
 	maxWaterDistance    = 100
+	maxWaterFarther     = 10
 )
 
 // waterField ties an Augmentation field to its constant in a waterModel.
@@ -60,6 +61,7 @@ var waterFields = []waterField{
 	{"water veiling light R", func(a *krillv1.Augmentation) **float64 { return &a.WaterVeilingLightR }, func(w *waterModel) *float64 { return &w.veilingLight[0] }, 0, 1},
 	{"water distance min", func(a *krillv1.Augmentation) **float64 { return &a.WaterDistanceMin }, func(w *waterModel) *float64 { return &w.distance[0] }, 0, maxWaterDistance},
 	{"water distance max", func(a *krillv1.Augmentation) **float64 { return &a.WaterDistanceMax }, func(w *waterModel) *float64 { return &w.distance[1] }, 0, maxWaterDistance},
+	{"water farther max", func(a *krillv1.Augmentation) **float64 { return &a.WaterFartherMax }, func(w *waterModel) *float64 { return &w.farther }, 0, maxWaterFarther},
 }
 
 // fillWater sets each water field a leaves unset to our pool's constant.
@@ -124,6 +126,9 @@ func NormalizeAugmentation(in *krillv1.Augmentation) (*krillv1.Augmentation, err
 	}
 	if a.GetWaterDistanceMin() > a.GetWaterDistanceMax() {
 		return nil, errors.New("water distance min must be at most water distance max")
+	}
+	if f := a.GetWaterFartherMax(); f > 0 && f < 1 {
+		return nil, errors.New("water farther max must be 0, for d drawn over its range alone, or at least 1")
 	}
 	return a, nil
 }
