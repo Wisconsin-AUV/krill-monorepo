@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
 import { Checkbox, CheckboxField } from '@/components/ui/Checkbox'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
-import { Field, FieldGroup, Fieldset, Label, Legend } from '@/components/ui/Fieldset'
+import { Description, Field, FieldGroup, Fieldset, Label, Legend } from '@/components/ui/Fieldset'
 import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { Select } from '@/components/ui/Select'
@@ -33,6 +33,7 @@ const strideOptions = [
   { value: 5, label: 'Every 5th frame' },
   { value: 10, label: 'Every 10th frame' },
 ]
+const stillOptions = [1, 2, 5, 10, 30]
 const dedupOptions = [
   { value: 2, label: 'Strict (only near-identical)' },
   { value: 4, label: 'Normal' },
@@ -58,6 +59,8 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
   const [name, setName] = useState(`krill-${today()}`)
   const [valFraction, setValFraction] = useState(defaults.valFraction)
   const [stride, setStride] = useState(defaults.stride || 1)
+  const [thinStill, setThinStill] = useState(defaults.thinStill)
+  const [stillSeconds, setStillSeconds] = useState(defaults.stillSeconds || 5)
   const [dedup, setDedup] = useState(defaults.dedup)
   const [dedupDistance, setDedupDistance] = useState(defaults.dedupDistance || 4)
   const [videoIds, setVideoIds] = useState<bigint[] | null>(null)
@@ -71,6 +74,8 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
   const options = create(ExportOptionsSchema, {
     valFraction,
     stride,
+    thinStill,
+    stillSeconds,
     dedup,
     dedupDistance,
     videoIds: videoIds ?? [],
@@ -147,6 +152,31 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
               ))}
             </Select>
           </Field>
+          <Fieldset>
+            <CheckboxField>
+              <Checkbox checked={thinStill} onChange={setThinStill} color="sky" />
+              <Label>Thin frames while the camera is still</Label>
+              <Description>
+                For cameras with an IMU (ZED). Frames while it moves aren't affected.
+              </Description>
+            </CheckboxField>
+            {thinStill && (
+              <Select
+                className="mt-3"
+                aria-label="Still frame interval"
+                value={stillSeconds}
+                onChange={(e) => setStillSeconds(Number(e.target.value))}
+              >
+                {[...new Set([...stillOptions, defaults.stillSeconds || 5])]
+                  .sort((a, b) => a - b)
+                  .map((s) => (
+                    <option key={s} value={s}>
+                      One every {s} s, or when the view changes
+                    </option>
+                  ))}
+              </Select>
+            )}
+          </Fieldset>
           <Fieldset>
             <CheckboxField>
               <Checkbox checked={dedup} onChange={setDedup} color="sky" />
