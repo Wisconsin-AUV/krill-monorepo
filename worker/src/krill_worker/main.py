@@ -24,6 +24,7 @@ from krill_worker.keypoints import (
     from_proto,
     load_design,
     shown,
+    turn_of,
 )
 from krill_worker.keypoints import to_proto as keypoints_proto
 from krill_worker.logs import LogBuffer
@@ -152,7 +153,8 @@ def run_track(
         if keypoints is not None:
             # Stepped on every frame, so keypoints follow the object through
             # frames where its box is dropped.
-            points = keypoints.step(frame, mask, segment)
+            turn = turn_of(f.turn, frame.shape) if f.HasField("turn") else None
+            points = keypoints.step(frame, mask, segment, turn)
             if f.keypoints:
                 keypoints.anchor(from_proto(f.keypoints, schema.count, frame.shape))
                 points = keypoints.shown()
