@@ -73,6 +73,9 @@ class Api:
     def report_orient(self, req: worker_pb2.ReportOrientRequest) -> None:
         self._call("ReportOrient", req, worker_pb2.ReportOrientResponse)
 
+    def report_depth(self, req: worker_pb2.ReportDepthRequest) -> None:
+        self._call("ReportDepth", req, worker_pb2.ReportDepthResponse)
+
     def fail_task(self, task_id: int, error: str) -> None:
         req = worker_pb2.FailTaskRequest(task_id=task_id, error=error)
         self._call("FailTask", req, worker_pb2.FailTaskResponse)

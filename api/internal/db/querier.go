@@ -187,6 +187,9 @@ type Querier interface {
 	GetUserBySlackID(ctx context.Context, slackUserID pgtype.Text) (User, error)
 	GetUserByUsername(ctx context.Context, username string) (User, error)
 	GetVideo(ctx context.Context, id int64) (Video, error)
+	// What depth needs to know about a video: the profile version its frames were
+	// corrected with and the one its depth came from.
+	GetVideoDepth(ctx context.Context, id int64) (GetVideoDepthRow, error)
 	// Also finds trashed videos, for ingest and the trash itself.
 	GetVideoInTrash(ctx context.Context, id int64) (Video, error)
 	GetVideoLabelStats(ctx context.Context, videoID int64) (GetVideoLabelStatsRow, error)
@@ -347,6 +350,7 @@ type Querier interface {
 	ListUsersByID(ctx context.Context, ids []uuid.UUID) ([]User, error)
 	ListVerifiedKeypoints(ctx context.Context, trackID int64) ([]ListVerifiedKeypointsRow, error)
 	ListVideoClipIDs(ctx context.Context, videoID int64) ([]int64, error)
+	ListVideoFrameIdx(ctx context.Context, videoID int64) ([]ListVideoFrameIdxRow, error)
 	ListVideos(ctx context.Context) ([]ListVideosRow, error)
 	ListWorkerTokens(ctx context.Context) ([]ListWorkerTokensRow, error)
 	LockApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
@@ -471,6 +475,8 @@ type Querier interface {
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) (User, error)
 	SetUserPassword(ctx context.Context, arg SetUserPasswordParams) (int64, error)
 	SetUserRole(ctx context.Context, arg SetUserRoleParams) (User, error)
+	// Only while the video still has the frames the depth was computed from.
+	SetVideoDepth(ctx context.Context, arg SetVideoDepthParams) (int64, error)
 	SetVideoProbe(ctx context.Context, arg SetVideoProbeParams) error
 	StartBackup(ctx context.Context, id int64) (int64, error)
 	StartDataset(ctx context.Context, id int64) (int64, error)
