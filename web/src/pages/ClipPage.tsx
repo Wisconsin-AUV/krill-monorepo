@@ -639,7 +639,7 @@ export function ClipPage() {
         {otherLabeler && <Badge color="amber">{otherLabeler} is labeling this</Badge>}
         <SaveIndicator />
         {openReview && (
-          <Badge color={reasons[openReview.reason].color}>
+          <Badge color={reasons[openReview.reason].color} title={openReview.detail || undefined}>
             <FlagIcon className="size-3" />
             {reasons[openReview.reason].label}
           </Badge>
