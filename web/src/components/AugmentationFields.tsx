@@ -102,8 +102,7 @@ export function AugmentationFields({
             ))}
           <div className="col-span-full">
             <Text>
-              Underwater images are seen through <i>d</i> more meters of water, drawn evenly between
-              the two distances, as{' '}
+              Underwater images are seen through <i>d</i> more meters of water, as{' '}
               <i>
                 I = J·e
                 <sup>
@@ -118,6 +117,14 @@ export function AugmentationFields({
               in linear light. Attenuation β<sub>attn</sub>, backscatter β<sub>bs</sub>, and veiling
               light B<sub>∞</sub> (0 to 1) are set for each channel: B is blue, G green, R red. The
               defaults are our pool&rsquo;s.
+            </Text>
+            <Text className="mt-2">
+              When an image&rsquo;s nearest object is <i>z</i> meters away, known from its label
+              type&rsquo;s size and its video&rsquo;s field of view or camera calibration, the image
+              is shown as if that object were up to Farther max times as far, after the zoom:{' '}
+              <i>d = k·z/s − z</i> for <i>k</i> drawn from 1 to Farther max and zoom <i>s</i>, kept
+              between the two distances. So near objects get little water and far ones more. Other
+              images, or all with Farther max 0, draw <i>d</i> evenly between the two distances.
             </Text>
             <div className="mt-4 grid grid-cols-3 gap-x-6 gap-y-4">
               {waterFields.map((f) => (

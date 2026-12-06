@@ -127,8 +127,8 @@ export const augmentationFields: {
 ]
 
 // The underwater model's constants, one row per constant in B, G, R order as
-// the worker loads images, then the range of d. The API fills in our pool's
-// for any left unset.
+// the worker loads images, then the range of d and how much farther objects
+// of known size are shown. The API fills in our pool's for any left unset.
 export const waterFields: typeof augmentationFields = [
   { key: 'waterAttenuationB', label: 'Attenuation B (1/m)', min: 0, max: 10, step: 'any' },
   { key: 'waterAttenuationG', label: 'Attenuation G (1/m)', min: 0, max: 10, step: 'any' },
@@ -141,6 +141,7 @@ export const waterFields: typeof augmentationFields = [
   { key: 'waterVeilingLightR', label: 'Veiling light R', min: 0, max: 1, step: 'any' },
   { key: 'waterDistanceMin', label: 'Distance min (m)', min: 0, max: 100, step: 'any' },
   { key: 'waterDistanceMax', label: 'Distance max (m)', min: 0, max: 100, step: 'any' },
+  { key: 'waterFartherMax', label: 'Farther max (×)', min: 0, max: 10, step: 'any' },
 ]
 
 export function augmentationValues(a: Augmentation | undefined) {
@@ -158,7 +159,14 @@ export function waterSummary(a: Augmentation) {
     `β_bs ${bgr(a.waterBackscatterB, a.waterBackscatterG, a.waterBackscatterR)}`,
     `B_inf ${bgr(a.waterVeilingLightB, a.waterVeilingLightG, a.waterVeilingLightR)} (B/G/R)`,
     `d ${float32(a.waterDistanceMin ?? 0)}–${float32(a.waterDistanceMax ?? 0)} m`,
-  ].join(' · ')
+    a.waterFartherMax === undefined
+      ? undefined
+      : a.waterFartherMax > 0
+        ? `objects up to ×${float32(a.waterFartherMax)} as far`
+        : 'd even for every image',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function augmentationSummary(a: Augmentation) {
