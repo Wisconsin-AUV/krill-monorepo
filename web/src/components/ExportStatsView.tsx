@@ -48,6 +48,7 @@ export function ExportStatsView({ stats }: { stats: ExportStats }) {
     ['not done', stats.unlabeledFrames],
     ['stride', stats.strideSkipped],
     ['duplicates', stats.duplicateSkipped],
+    ['blurry', stats.blurrySkipped],
     ['incomplete', stats.incompleteFrames],
     ['unverified', stats.unverifiedFrames],
   ].filter(([, n]) => Number(n) > 0)

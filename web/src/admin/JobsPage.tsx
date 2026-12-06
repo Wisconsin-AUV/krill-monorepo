@@ -61,6 +61,7 @@ const jobKinds: Record<string, string> = {
   storage_cleanup: 'Storage cleanup',
   purge_objects: 'Delete files',
   auto_purge_trash: 'Empty old trash',
+  flag_blurry_frames: 'Flag blurry frames',
 }
 
 const states: { state: JobState; param: string; label: string; color: BadgeColor }[] = [

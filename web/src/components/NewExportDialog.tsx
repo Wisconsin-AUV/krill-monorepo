@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
 import { Checkbox, CheckboxField } from '@/components/ui/Checkbox'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
-import { Field, FieldGroup, Fieldset, Label, Legend } from '@/components/ui/Fieldset'
+import { Description, Field, FieldGroup, Fieldset, Label, Legend } from '@/components/ui/Fieldset'
 import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { Select } from '@/components/ui/Select'
@@ -60,6 +60,7 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
   const [stride, setStride] = useState(defaults.stride || 1)
   const [dedup, setDedup] = useState(defaults.dedup)
   const [dedupDistance, setDedupDistance] = useState(defaults.dedupDistance || 4)
+  const [dropBlurry, setDropBlurry] = useState(defaults.dropBlurry)
   const [videoIds, setVideoIds] = useState<bigint[] | null>(null)
   const [copies, setCopies] = useState(defaults.augmentedCopies)
   const [augmentation, setAugmentation] = useState(() => augmentationValues(defaults.augmentation))
@@ -73,6 +74,7 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
     stride,
     dedup,
     dedupDistance,
+    dropBlurry,
     videoIds: videoIds ?? [],
     augmentedCopies: copies,
     augmentation: create(AugmentationSchema, augmentation),
@@ -170,6 +172,11 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
               </Select>
             )}
           </Fieldset>
+          <CheckboxField>
+            <Checkbox checked={dropBlurry} onChange={setDropBlurry} color="sky" />
+            <Label>Drop blurry frames</Label>
+            <Description>Frames the camera's gyro shows turning fast enough to blur.</Description>
+          </CheckboxField>
           <NumberField
             label="Augmented copies"
             value={copies}
