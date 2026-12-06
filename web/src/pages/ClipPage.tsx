@@ -82,6 +82,7 @@ import {
   verifiedBoxes,
   type Verdict,
 } from '@/labeling/trialMatch'
+import { useEmbedClip } from '@/labeling/useEmbedClip'
 import { idKey, useLabelStore } from '@/labeling/useLabelStore'
 import { useTrackingPoll } from '@/labeling/useTrackingPoll'
 import { useTrialPoll } from '@/labeling/useTrialPoll'
@@ -215,6 +216,7 @@ export function ClipPage() {
   const { data: typeData } = useQuery(LabelService.method.listLabelTypes, {})
   useClipState(data, switching)
   useTrackingPoll(switching ? undefined : data?.clip?.id)
+  const embedding = useEmbedClip(switching ? undefined : data?.clip?.id)
   useTrialPoll(trialId, switching ? undefined : data?.clip?.id)
   usePlayback(data?.video?.fps ?? 0)
 
@@ -637,6 +639,14 @@ export function ClipPage() {
       <NavbarSpacer />
       <NavbarSection>
         {otherLabeler && <Badge color="amber">{otherLabeler} is labeling this</Badge>}
+        {embedding && (
+          <span
+            className="text-xs text-zinc-500 max-md:hidden dark:text-zinc-400"
+            title="The GPU worker is embedding this clip's frames. Tracking works meanwhile, a little slower."
+          >
+            Embedding…
+          </span>
+        )}
         <SaveIndicator />
         {openReview && (
           <Badge color={reasons[openReview.reason].color}>

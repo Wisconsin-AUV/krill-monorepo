@@ -273,7 +273,7 @@ export function VideoPage() {
             <DescriptionDetails className="tabular-nums">
               {formatNumber(video.frameCount)} at {formatFps(video.fps)}
             </DescriptionDetails>
-            {data.embedAtIngest && (
+            {(data.embedAtIngest || data.clips.some((c) => c.embedded)) && (
               <>
                 <DescriptionTerm>Embedded</DescriptionTerm>
                 <DescriptionDetails className="tabular-nums">
