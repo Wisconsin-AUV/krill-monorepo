@@ -122,9 +122,9 @@ var Settings = []Setting{
 		Key:         "KRILL_EMBED_AT_INGEST",
 		Group:       "GPU worker",
 		Label:       "Embed at ingest",
-		Description: "Compute SAM image embeddings for new clips, about 8 MB per frame.",
+		Description: "Compute SAM image embeddings for every new clip, about 8 MB per frame. Off, a clip is embedded when someone opens it.",
 		Kind:        KindBool,
-		Default:     "true",
+		Default:     "false",
 	},
 	{
 		Key:         "KRILL_EMBED_RETENTION_DAYS",

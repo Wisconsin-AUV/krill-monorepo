@@ -13,6 +13,7 @@ import (
 	"github.com/wauv/krill/api/internal/annotation"
 	"github.com/wauv/krill/api/internal/auth"
 	"github.com/wauv/krill/api/internal/db"
+	"github.com/wauv/krill/api/internal/embedding"
 	"github.com/wauv/krill/api/internal/review"
 	"github.com/wauv/krill/api/internal/rpc"
 	"github.com/wauv/krill/api/internal/storage"
@@ -26,10 +27,28 @@ type Service struct {
 	q       *db.Queries
 	present *video.Presenter
 	jobs    *river.Client[pgx.Tx]
+	embed   *embedding.OnDemand
 }
 
 func NewService(pool *pgxpool.Pool, store *storage.Store, jobs *river.Client[pgx.Tx]) *Service {
 	return &Service{pool: pool, q: db.New(pool), present: video.NewPresenter(store), jobs: jobs}
+}
+
+// WithEmbedding embeds clips the labeling view opens.
+func (s *Service) WithEmbedding(embed *embedding.OnDemand) *Service {
+	s.embed = embed
+	return s
+}
+
+func (s *Service) EmbedClip(ctx context.Context, req *krillv1.EmbedClipRequest) (*krillv1.EmbedClipResponse, error) {
+	if s.embed == nil {
+		return &krillv1.EmbedClipResponse{}, nil
+	}
+	busy, err := s.embed.Want(ctx, req.GetId())
+	if err != nil {
+		return nil, rpc.DBError(err, "clip")
+	}
+	return &krillv1.EmbedClipResponse{Embedding: busy}, nil
 }
 
 func (s *Service) GetClip(ctx context.Context, req *krillv1.GetClipRequest) (*krillv1.GetClipResponse, error) {

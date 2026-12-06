@@ -287,8 +287,11 @@ func run(logHub *logs.Hub) error {
 	mux.HandleFunc("GET /auth/slack/login", slack.Login)
 	mux.HandleFunc("GET /auth/slack/callback", slack.Callback)
 	mux.Handle(krillv1connect.NewVideoServiceHandler(video.NewService(pool, store, jobs, embedAtIngest), rpcOpts))
-	mux.Handle(krillv1connect.NewClipServiceHandler(clip.NewService(pool, store, jobs), rpcOpts))
-	mux.Handle(krillv1connect.NewQueueServiceHandler(queue.NewService(pool, store), rpcOpts))
+	embedOpened := embedding.NewOnDemand(pool, jobs,
+		func() bool { return workersEnabled(pool, live.Load().cfg.WorkerToken) },
+		func() ([]string, error) { return embedding.CurrentModels(nodes.Workers(), live.Load().cfg.SamModel) })
+	mux.Handle(krillv1connect.NewClipServiceHandler(clip.NewService(pool, store, jobs).WithEmbedding(embedOpened), rpcOpts))
+	mux.Handle(krillv1connect.NewQueueServiceHandler(queue.NewService(pool, store).WithEmbedding(embedOpened), rpcOpts))
 	mux.Handle(krillv1connect.NewLabelServiceHandler(taxonomy.NewService(pool, store, jobs), rpcOpts))
 	mux.Handle(krillv1connect.NewAnnotationServiceHandler(annotation.NewService(pool, store, jobs, goldRouting), rpcOpts))
 	mux.Handle(krillv1connect.NewWorkerServiceHandler(tracker.NewService(pool, dispatcher, nodes).

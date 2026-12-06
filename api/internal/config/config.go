@@ -56,7 +56,8 @@ type Config struct {
 	// database.
 	WorkerToken string
 	// EmbedAtIngest has the GPU worker compute SAM image embeddings for every
-	// clip after ingest, as long as some worker token exists.
+	// clip after ingest, as long as some worker token exists. Clips are
+	// embedded when someone opens them either way.
 	EmbedAtIngest bool
 	// EmbedRetentionDays is how long a clip's embeddings are kept after they
 	// were last used. 0 keeps them however long they go unused.
