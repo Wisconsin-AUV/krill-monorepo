@@ -12,11 +12,12 @@ import (
 )
 
 // Sight is what tells how far away a frame's objects are: each class's size
-// in meters, 0 where unknown, and the frame's focal length as a share of its
-// width, 0 when unknown.
+// in meters, 0 where unknown, the frame's focal length as a share of its
+// width, 0 when unknown, and its depth, nil when unknown.
 type Sight struct {
 	Sizes []float64
 	Focal float64
+	Depth *depthCodes
 }
 
 // nearest is how many meters the nearest object of known size in bs is from

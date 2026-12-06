@@ -126,6 +126,15 @@ export function AugmentationFields({
               between the two distances. So near objects get little water and far ones more. Other
               images, or all with Farther max 0, draw <i>d</i> evenly between the two distances.
             </Text>
+            <Text className="mt-2">
+              By depth is the share of images from stereo cameras that get water by each
+              pixel&rsquo;s own distance from their depth, as if the whole scene were <i>k/s</i>{' '}
+              times as far: <i>d = k·z/s − z</i> per pixel, kept between the two distances. Far
+              parts of the scene then fade more than near ones. Where stereo found no depth, as
+              across open water, the surface, and the left edge, the depth around it is carried in,
+              so streaks don&rsquo;t turn into bands of fog. Other images, and images with
+              distractors pasted, get one <i>d</i>.
+            </Text>
             <div className="mt-4 grid grid-cols-3 gap-x-6 gap-y-4">
               {waterFields.map((f) => (
                 <NumberField

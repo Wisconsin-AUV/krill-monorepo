@@ -20,6 +20,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
+	"github.com/wauv/krill/api/internal/depth"
 	"github.com/wauv/krill/api/internal/storage"
 )
 
@@ -42,6 +43,10 @@ type Manifest struct {
 	// objects are, as they do for augmented copies.
 	ClassSizes   []float64         `json:"class_sizes,omitempty"`
 	FocalLengths map[int64]float64 `json:"focal_lengths,omitempty"`
+	// Depth is set when train images may have their depth beside them, at
+	// depth/train/{name}.png, as 8-bit codes for the underwater augmentation
+	// (depthCode) with invalid depth already filled in.
+	Depth bool `json:"depth,omitempty"`
 }
 
 // jpegQuality is what augmented copies are encoded at.
@@ -131,7 +136,8 @@ func dataYAML(classes []string, test bool, flipIdx []int) string {
 
 // Write streams the dataset as a zip in the Ultralytics layout:
 // images/{train,val,test}/*.jpg, labels/{train,val,test}/*.txt, data.yaml, and
-// manifest.json. Each train image is followed by its augmented copies.
+// manifest.json. Each train image is followed by its augmented copies, and
+// for a plan with Depth, by depth/train/*.png where it has depth.
 func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, onProgress func(done, total int)) error {
 	zw := zip.NewWriter(w)
 	create := func(name string, method uint16) (io.Writer, error) {
@@ -159,6 +165,12 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 	focal, err := focalLengths(ctx, p.Videos, open)
 	if err != nil {
 		return err
+	}
+	var infos map[int64]depth.Info
+	if p.Depth || p.Copies > 0 && HazeByDepth(p.Augmentation) {
+		if infos, err = depthInfos(ctx, p.Videos, open); err != nil {
+			return err
+		}
 	}
 	total := len(p.Items)
 	var aug *augmenter
@@ -198,10 +210,30 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 		done++
 		onProgress(done, total)
 
-		if aug == nil || !isTrain(it) {
+		if !isTrain(it) {
 			continue
 		}
-		copies, err := aug.copies(jpg, it)
+		codes, err := readHazeDepth(ctx, open, infos, it)
+		if err != nil {
+			return err
+		}
+		if p.Depth && codes != nil {
+			png, err := codes.shrunk(maxZipDepthSide).png()
+			if err != nil {
+				return err
+			}
+			dst, err := create(fmt.Sprintf("depth/%s/%s.png", it.Split, name), zip.Store)
+			if err != nil {
+				return fmt.Errorf("add depth %s: %w", name, err)
+			}
+			if _, err := dst.Write(png); err != nil {
+				return fmt.Errorf("write depth %s: %w", name, err)
+			}
+		}
+		if aug == nil {
+			continue
+		}
+		copies, err := aug.copies(jpg, it, codes)
 		if err != nil {
 			return fmt.Errorf("augment image %s: %w", name, err)
 		}
@@ -224,7 +256,7 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 		return fmt.Errorf("write data.yaml: %w", err)
 	}
 
-	m.Classes, m.ClassSizes, m.FocalLengths = p.Classes, p.ClassSizes, focal
+	m.Classes, m.ClassSizes, m.FocalLengths, m.Depth = p.Classes, p.ClassSizes, focal, p.Depth
 	switch {
 	case p.Keypoints > 0:
 		m.Task = "pose"
@@ -320,7 +352,9 @@ func decodeFrame(jpg []byte) (*image.RGBA, error) {
 	return toRGBA(src), nil
 }
 
-func (a *augmenter) copies(jpg []byte, it Item) ([]augmented, error) {
+// copies are a's augmented copies of the item's frame, jpg, whose depth is
+// codes, nil when unknown.
+func (a *augmenter) copies(jpg []byte, it Item, codes *depthCodes) ([]augmented, error) {
 	base, err := decodeFrame(jpg)
 	if err != nil {
 		return nil, err
@@ -332,7 +366,7 @@ func (a *augmenter) copies(jpg []byte, it Item) ([]augmented, error) {
 		r := a.fork()
 		g.Go(func() error {
 			var err error
-			out[k], err = a.augment(base, it, r)
+			out[k], err = a.augment(base, it, codes, r)
 			return err
 		})
 	}
@@ -343,14 +377,15 @@ func (a *augmenter) copies(jpg []byte, it Item) ([]augmented, error) {
 }
 
 // apply varies a copy of base, it's decoded frame, leaving base as it is.
-func (a *augmenter) apply(base *image.RGBA, it Item, r *rand.Rand) (*image.RGBA, []ItemBox) {
+// codes are the frame's depth, nil when unknown.
+func (a *augmenter) apply(base *image.RGBA, it Item, codes *depthCodes, r *rand.Rand) (*image.RGBA, []ItemBox) {
 	img := &image.RGBA{Pix: slices.Clone(base.Pix), Stride: base.Stride, Rect: base.Rect}
-	sight := Sight{Sizes: a.sizes, Focal: a.focal[it.Frame.VideoID]}
+	sight := Sight{Sizes: a.sizes, Focal: a.focal[it.Frame.VideoID], Depth: codes}
 	return Augment(img, it.Boxes, sight, a.oriented, a.flipIdx, a.opts, r, a.pick)
 }
 
-func (a *augmenter) augment(base *image.RGBA, it Item, r *rand.Rand) (augmented, error) {
-	img, bs := a.apply(base, it, r)
+func (a *augmenter) augment(base *image.RGBA, it Item, codes *depthCodes, r *rand.Rand) (augmented, error) {
+	img, bs := a.apply(base, it, codes, r)
 	jpg, err := encodeJPEG(img)
 	if err != nil {
 		return augmented{}, err

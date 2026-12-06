@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
+	"github.com/wauv/krill/api/internal/depth"
 )
 
 // MaxPreviewFrames bounds how many frames one augmentation preview makes,
@@ -39,6 +40,12 @@ func Preview(ctx context.Context, p Plan, keep []int64, n int, open Opener, r *r
 	if err != nil {
 		return nil, err
 	}
+	var infos map[int64]depth.Info
+	if HazeByDepth(p.Augmentation) {
+		if infos, err = depthInfos(ctx, p.Videos, open); err != nil {
+			return nil, err
+		}
+	}
 	aug := newAugmenter(ctx, p, r, open, focal)
 	out := make([]Sample, len(items))
 	g, gctx := errgroup.WithContext(ctx)
@@ -54,7 +61,11 @@ func Preview(ctx context.Context, p Plan, keep []int64, n int, open Opener, r *r
 			if err != nil {
 				return err
 			}
-			img, boxes := aug.apply(base, it, fr)
+			codes, err := readHazeDepth(gctx, open, infos, it)
+			if err != nil {
+				return err
+			}
+			img, boxes := aug.apply(base, it, codes, fr)
 			w, h := img.Rect.Dx(), img.Rect.Dy()
 			if k := previewSide / float64(max(w, h)); k < 1 {
 				img = resize(img, max(1, int(math.Round(float64(w)*k))), max(1, int(math.Round(float64(h)*k))), xdraw.BiLinear)

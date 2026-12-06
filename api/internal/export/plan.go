@@ -147,6 +147,9 @@ type Plan struct {
 	Distractors []string
 	// Videos are those the items come from.
 	Videos []Video
+	// Depth writes each train image's depth beside it, where its video has
+	// depth, for the underwater augmentation in training.
+	Depth bool
 	// RightPending are the frames whose right eye is left out until their
 	// boxes are looked for there.
 	RightPending []PendingFrame

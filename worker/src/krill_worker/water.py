@@ -31,3 +31,7 @@ DISTANCE = (0.0, 5.0)
 # 2.5 m object, in the middle of the 1 to 5 m we film them at, then gets up
 # to DISTANCE's 5 m more.
 FARTHER = 3.0
+# Probability that an image with stereo depth is instead shown with each
+# pixel k times as far by its own distance, so the water in front of it grows
+# with that distance rather than being the same in front of near and far.
+BY_DEPTH = 1.0

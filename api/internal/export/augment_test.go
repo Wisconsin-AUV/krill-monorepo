@@ -436,12 +436,17 @@ func TestWaterConstantsMatchTheWorker(t *testing.T) {
 			t.Errorf("%s = %v, water.py has %v", c.name, c.got, c.want)
 		}
 	}
-	m := regexp.MustCompile(`(?m)^FARTHER = ([0-9.]+)$`).FindSubmatch(src)
-	if m == nil {
-		t.Fatal("no FARTHER in water.py")
-	}
-	if v, err := strconv.ParseFloat(string(m[1]), 64); err != nil || v != poolWater.farther {
-		t.Errorf("farther = %v, water.py has %s", poolWater.farther, m[1])
+	for _, c := range []struct {
+		name string
+		got  float64
+	}{{"FARTHER", poolWater.farther}, {"BY_DEPTH", poolWater.byDepth}} {
+		m := regexp.MustCompile(`(?m)^` + c.name + ` = ([0-9.]+)$`).FindSubmatch(src)
+		if m == nil {
+			t.Fatalf("no %s in water.py", c.name)
+		}
+		if v, err := strconv.ParseFloat(string(m[1]), 64); err != nil || v != c.got {
+			t.Errorf("%s = %v, water.py has %s", c.name, c.got, m[1])
+		}
 	}
 }
 

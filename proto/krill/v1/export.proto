@@ -121,6 +121,13 @@ message Augmentation {
   // objects get little water, far ones more. 0 draws d uniformly over the
   // range for every image, as images with no such object always are.
   optional double water_farther_max = 28;
+  // Probability that an image with stereo depth gets its water by each
+  // pixel's own distance z instead: d = k·z/s - z for every pixel, with the
+  // same k and s, kept within the d range, so far parts of the scene fade
+  // more than near ones. Pixels whose depth isn't valid take a depth filled
+  // in from the valid ones around them. Needs farther max above 0. Unset is
+  // 1.
+  optional double water_by_depth = 29;
 }
 
 message ExportClassStats {
