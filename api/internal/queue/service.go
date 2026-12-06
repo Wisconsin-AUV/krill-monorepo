@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/wauv/krill/api/internal/audit"
 	"github.com/wauv/krill/api/internal/auth"
 	"github.com/wauv/krill/api/internal/db"
+	"github.com/wauv/krill/api/internal/embedding"
 	"github.com/wauv/krill/api/internal/gold"
 	"github.com/wauv/krill/api/internal/rpc"
 	"github.com/wauv/krill/api/internal/storage"
@@ -30,10 +32,28 @@ type Service struct {
 	pool    *pgxpool.Pool
 	q       *db.Queries
 	present *video.Presenter
+	embed   *embedding.OnDemand
 }
 
 func NewService(pool *pgxpool.Pool, store *storage.Store) *Service {
 	return &Service{pool: pool, q: db.New(pool), present: video.NewPresenter(store)}
+}
+
+// WithEmbedding embeds each clip ClaimNextClip hands out.
+func (s *Service) WithEmbedding(embed *embedding.OnDemand) *Service {
+	s.embed = embed
+	return s
+}
+
+// embedClaimed starts embedding a claimed clip. Opening it retries, so a
+// failure here only logs.
+func (s *Service) embedClaimed(ctx context.Context, clipID int64) {
+	if s.embed == nil {
+		return
+	}
+	if _, err := s.embed.Want(ctx, clipID); err != nil {
+		slog.Warn("embed claimed clip", "clip_id", clipID, "err", err)
+	}
 }
 
 func (s *Service) GetQueue(ctx context.Context, _ *krillv1.GetQueueRequest) (*krillv1.GetQueueResponse, error) {
@@ -113,6 +133,7 @@ func (s *Service) ClaimNextClip(ctx context.Context, req *krillv1.ClaimNextClipR
 			return nil, rpc.Internal(err, "claim clip")
 		}
 		if n > 0 {
+			s.embedClaimed(ctx, r.Clip.ID)
 			return &krillv1.ClaimNextClipResponse{ClipId: r.Clip.ID}, nil
 		}
 	}
@@ -123,6 +144,9 @@ func (s *Service) ClaimNextClip(ctx context.Context, req *krillv1.ClaimNextClipR
 			return nil, err
 		}
 		if !taken {
+			if id != 0 {
+				s.embedClaimed(ctx, id)
+			}
 			return &krillv1.ClaimNextClipResponse{ClipId: id}, nil
 		}
 	}

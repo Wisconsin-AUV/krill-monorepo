@@ -52,6 +52,7 @@ var policy = map[string]krillv1.Permission{
 
 	krillv1connect.ClipServiceGetClipProcedure:    label,
 	krillv1connect.ClipServiceDeleteClipProcedure: manageVideos,
+	krillv1connect.ClipServiceEmbedClipProcedure:  label,
 
 	krillv1connect.DepthServiceGetDepthProcedure: label,
 
