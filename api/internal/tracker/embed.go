@@ -13,6 +13,7 @@ import (
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 	"github.com/wauv/krill/api/internal/db"
+	"github.com/wauv/krill/api/internal/embedding"
 	"github.com/wauv/krill/api/internal/ingest"
 	"github.com/wauv/krill/api/internal/storage"
 )
@@ -66,8 +67,18 @@ func (w *EmbedWorker) Work(ctx context.Context, job *river.Job[ingest.EmbedArgs]
 	if err != nil {
 		return err
 	}
-	if err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{ID: clipID, EmbedModel: model}); err != nil {
+	n, err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{ID: clipID, EmbedModel: model, ClearedAt: clip.EmbeddingsClearedAt})
+	if err != nil {
 		return fmt.Errorf("mark clip embedded: %w", err)
+	}
+	if n == 0 {
+		// Their deletion may have run before some of these were written.
+		freed, err := embedding.Remove(ctx, w.store, clip.VideoID, clip.StartFrame, clip.FrameCount)
+		if err != nil {
+			return fmt.Errorf("remove embeddings deleted while embedding: %w", err)
+		}
+		slog.Info("clip embeddings deleted while embedding it, removed the new ones too", "clip_id", clipID, "bytes", freed)
+		return nil
 	}
 	slog.Info("clip embedded", "clip_id", clipID, "frames", len(frames), "model", model)
 	return nil

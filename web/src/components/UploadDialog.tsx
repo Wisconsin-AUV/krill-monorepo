@@ -69,7 +69,7 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   function addFiles(files: File[]) {
     const videos = files.filter(
-      (f) => f.type.startsWith('video/') || /\.(mp4|mov|mkv|avi|webm)$/i.test(f.name),
+      (f) => f.type.startsWith('video/') || /\.(mp4|mov|mkv|avi|webm|svo2)$/i.test(f.name),
     )
     setPending((p) => [...p, ...videos.map((file) => ({ file, name: stripExtension(file.name) }))])
   }
@@ -98,8 +98,8 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
           <FieldGroup>
             <DropZone
               label="videos"
-              hint="MP4, MOV, MKV, or WebM"
-              accept="video/*"
+              hint="MP4, MOV, MKV, WebM, or ZED SVO2"
+              accept="video/*,.svo2"
               onFiles={addFiles}
             />
 

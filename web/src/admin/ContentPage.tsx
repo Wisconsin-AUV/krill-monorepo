@@ -1,7 +1,14 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { ArrowPathIcon, CpuChipIcon, UserMinusIcon, UserPlusIcon } from '@heroicons/react/20/solid'
-import { useState } from 'react'
+import {
+  ArrowPathIcon,
+  CameraIcon,
+  CpuChipIcon,
+  TrashIcon,
+  UserMinusIcon,
+  UserPlusIcon,
+} from '@heroicons/react/20/solid'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Meter } from '@/components/Meter'
 import { SegmentedTabs } from '@/components/SegmentedTabs'
@@ -11,7 +18,13 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
 import { Checkbox, CheckboxField } from '@/components/ui/Checkbox'
-import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
+import {
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/Dialog'
 import { Field, Label } from '@/components/ui/Fieldset'
 import { Heading, Subheading } from '@/components/ui/Heading'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
@@ -37,7 +50,7 @@ import { QueueService } from '@/gen/krill/v1/queue_pb'
 import { UserService } from '@/gen/krill/v1/user_pb'
 import { VideoService, VideoStatus } from '@/gen/krill/v1/video_pb'
 import { flash } from '@/lib/flash'
-import { formatNumber, formatRelative, plural } from '@/lib/format'
+import { formatBytes, formatNumber, formatRelative, plural } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
 import { extractFpsOptions } from '@/lib/video'
 import { useSelection } from './selection'
@@ -52,6 +65,8 @@ const jobKinds: Record<ContentJobKind, string> = {
   [ContentJobKind.REEXTRACT]: 'Re-extract',
   [ContentJobKind.EMBED]: 'Embeddings',
   [ContentJobKind.PURGE]: 'Purge',
+  [ContentJobKind.RECORRECT]: 'Re-correct',
+  [ContentJobKind.DELETE_EMBEDDINGS]: 'Delete embeddings',
 }
 
 function refreshContent() {
@@ -88,6 +103,13 @@ function Jobs() {
     { refetchInterval: (q) => (q.state.data?.jobs.some(running) ? 2000 : false) },
   )
   const jobs = data?.jobs ?? []
+  const busy = jobs.filter(running).length
+  const wasBusy = useRef(0)
+  useEffect(() => {
+    // A job that finishes changes the counts and badges in the lists below.
+    if (busy < wasBusy.current) void refreshContent()
+    wasBusy.current = busy
+  }, [busy])
   if (jobs.length === 0) return null
   return (
     <section className="mt-8">
@@ -167,6 +189,9 @@ function Videos() {
   const picked = videos.filter((v) => selection.has(String(v.id)))
   const [reextracting, setReextracting] = useState(false)
   const [embedding, setEmbedding] = useState(false)
+  const [recorrecting, setRecorrecting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deletingOld, setDeletingOld] = useState(false)
 
   if (isPending) {
     return (
@@ -196,7 +221,23 @@ function Videos() {
               <CpuChipIcon data-slot="icon" />
               Embeddings
             </Button>
+            {picked.some((v) => v.cameraSerial) && (
+              <Button outline onClick={() => setRecorrecting(true)}>
+                <CameraIcon data-slot="icon" />
+                Re-correct
+              </Button>
+            )}
+            <Button outline onClick={() => setDeleting(true)}>
+              <TrashIcon data-slot="icon" />
+              Delete embeddings
+            </Button>
           </>
+        )}
+        {picked.length === 0 && (
+          <Button outline className="ml-auto" onClick={() => setDeletingOld(true)}>
+            <TrashIcon data-slot="icon" />
+            Delete stale embeddings
+          </Button>
         )}
       </div>
       <Table className="mt-2 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]">
@@ -212,6 +253,7 @@ function Videos() {
             </TableHeader>
             <TableHeader>Video</TableHeader>
             <TableHeader>Status</TableHeader>
+            <TableHeader>Camera</TableHeader>
             <TableHeader className="text-right">Clips</TableHeader>
             <TableHeader className="text-right">Labeled frames</TableHeader>
             <TableHeader className="text-right">Boxes</TableHeader>
@@ -240,6 +282,9 @@ function Videos() {
               </TableCell>
               <TableCell title={v.error || undefined}>
                 <VideoStatusBadge video={v} />
+              </TableCell>
+              <TableCell>
+                <Camera video={v} />
               </TableCell>
               <TableCell className="text-right tabular-nums">{formatNumber(v.clipCount)}</TableCell>
               <TableCell className="text-right tabular-nums">
@@ -271,7 +316,146 @@ function Videos() {
         onClose={() => setEmbedding(false)}
         onDone={selection.clear}
       />
+      <RecorrectDialog
+        videos={recorrecting ? picked : []}
+        onClose={() => setRecorrecting(false)}
+        onDone={selection.clear}
+      />
+      <DeleteEmbeddingsDialog
+        open={deleting}
+        videoIds={picked.map((v) => v.id)}
+        clipIds={[]}
+        onClose={() => setDeleting(false)}
+        onDone={selection.clear}
+      />
+      <DeleteOldEmbeddingsDialog open={deletingOld} onClose={() => setDeletingOld(false)} />
     </>
+  )
+}
+
+// Camera shows which profile version a ZED recording's frames were corrected
+// with, and whether a newer one could be applied.
+function Camera({ video: v }: { video: ContentVideo }) {
+  if (!v.cameraSerial) return <span className="text-zinc-400">—</span>
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <span className="tabular-nums">
+        {v.cameraSerial}
+        {v.cameraProfileVersion > 0 && ` · v${v.cameraProfileVersion}`}
+      </span>
+      {v.recorrectVersion > 0 ? (
+        <Badge color="sky">Re-correcting to v{v.recorrectVersion}</Badge>
+      ) : (
+        v.latestCameraProfileVersion > v.cameraProfileVersion && (
+          <Badge color="amber">v{v.latestCameraProfileVersion} available</Badge>
+        )
+      )}
+    </span>
+  )
+}
+
+function RecorrectDialog({
+  videos,
+  onClose,
+  onDone,
+}: {
+  videos: ContentVideo[]
+  onClose: () => void
+  onDone: () => void
+}) {
+  const open = videos.length > 0
+  const videoIds = videos.map((v) => v.id)
+  const preview = useQuery(ContentService.method.previewRecorrect, { videoIds }, { enabled: open })
+  const recorrect = useMutation(ContentService.method.recorrectVideos, {
+    onSuccess: async () => {
+      await refreshContent()
+      flash.success(`Re-correcting ${plural(videoIds.length, 'video')}`)
+      onDone()
+      close()
+    },
+  })
+  const close = () => {
+    recorrect.reset()
+    onClose()
+  }
+  const impacts = preview.data?.videos ?? []
+  const blocked = impacts.filter((v) => v.blocked)
+
+  return (
+    <Dialog open={open} onClose={close} size="2xl">
+      <DialogTitle>Re-correct {plural(videos.length, 'video')}</DialogTitle>
+      <DialogDescription>
+        Corrects each recording's frames again from its SVO2 with its camera's current profile, and
+        moves its boxes and keypoints to the same spots in the new frames. Its frames can't be
+        labeled until it's done, and its embeddings are cleared.
+      </DialogDescription>
+      <DialogBody>
+        {preview.isPending ? (
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        ) : preview.error ? (
+          <QueryError title="Could not count labels" error={preview.error} />
+        ) : (
+          <Table dense className="[--gutter:--spacing(1)]">
+            <TableHead>
+              <TableRow>
+                <TableHeader>Video</TableHeader>
+                <TableHeader>Profile</TableHeader>
+                <TableHeader className="text-right">Boxes</TableHeader>
+                <TableHeader className="text-right">Keypoints</TableHeader>
+                <TableHeader className="text-right">Gold</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {impacts.map((v) => (
+                <TableRow key={String(v.videoId)}>
+                  <TableCell className="font-medium">
+                    {v.name}
+                    {v.blocked && (
+                      <div className="mt-1">
+                        <Badge color="amber">{v.blocked}</Badge>
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">
+                    {v.cameraSerial ? (
+                      <>
+                        {v.fromVersion > 0 ? `v${v.fromVersion}` : 'None'}
+                        {v.toVersion > 0 && ` → v${v.toVersion}`}
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(v.boxCount)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(v.keypointBoxCount)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(v.goldFrameCount)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <FormError error={recorrect.error} className="mt-6" />
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          disabled={preview.isPending || blocked.length > 0 || recorrect.isPending}
+          onClick={() => recorrect.mutate({ videoIds })}
+        >
+          Re-correct
+        </Button>
+      </DialogActions>
+    </Dialog>
   )
 }
 
@@ -482,6 +666,186 @@ function EmbedDialog({
   )
 }
 
+function DeleteEmbeddingsDialog({
+  open,
+  videoIds,
+  clipIds,
+  onClose,
+  onDone,
+}: {
+  open: boolean
+  videoIds: bigint[]
+  clipIds: bigint[]
+  onClose: () => void
+  onDone: () => void
+}) {
+  const preview = useQuery(
+    ContentService.method.previewDeleteEmbeddings,
+    { videoIds, clipIds },
+    { enabled: open },
+  )
+  const remove = useMutation(ContentService.method.deleteEmbeddings, {
+    onSuccess: async (res) => {
+      await refreshContent()
+      flash.success(`Deleting the embeddings of ${plural(res.clips, 'clip')}`)
+      onDone()
+      close()
+    },
+  })
+  const close = () => {
+    remove.reset()
+    onClose()
+  }
+  const count = videoIds.length ? plural(videoIds.length, 'video') : plural(clipIds.length, 'clip')
+  const p = preview.data
+
+  return (
+    <Dialog open={open} onClose={close} size="md">
+      <DialogTitle>Delete embeddings of {count}</DialogTitle>
+      <DialogBody>
+        {preview.isPending ? (
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        ) : preview.error ? (
+          <QueryError title="Could not measure embeddings" error={preview.error} />
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 gap-4 text-sm/6">
+              <div>
+                <dt className="text-zinc-500 dark:text-zinc-400">Frees</dt>
+                <dd className="text-lg/7 font-semibold text-zinc-950 tabular-nums dark:text-white">
+                  {p && p.sizeBytes >= 0n ? formatBytes(Number(p.sizeBytes)) : 'Unknown'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500 dark:text-zinc-400">Embedded clips</dt>
+                <dd className="text-lg/7 font-semibold text-zinc-950 tabular-nums dark:text-white">
+                  {formatNumber(p?.embeddedClips ?? 0)}/{formatNumber(p?.clips ?? 0)}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-6 text-sm/6 text-zinc-500 dark:text-zinc-400">
+              Tracking on these clips still works, but runs slower until they are embedded again.
+              {videoIds.length > 0 && ' Clips in the trash lose their embeddings too.'}
+            </p>
+          </>
+        )}
+        <FormError error={remove.error} className="mt-6" />
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          color="red"
+          disabled={preview.isPending || !p?.clips || remove.isPending}
+          onClick={() => remove.mutate({ videoIds, clipIds })}
+        >
+          Delete
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+function DeleteOldEmbeddingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const preview = useQuery(ContentService.method.previewDeleteOldEmbeddings, {}, { enabled: open })
+  const remove = useMutation(ContentService.method.deleteOldEmbeddings, {
+    onSuccess: async (res) => {
+      await refreshContent()
+      flash.success(
+        res.clips > 0
+          ? `Deleting the stale embeddings of ${plural(res.clips, 'clip')}`
+          : 'No stale embeddings',
+      )
+      close()
+    },
+  })
+  const close = () => {
+    remove.reset()
+    onClose()
+  }
+  const p = preview.data
+
+  return (
+    <Dialog open={open} onClose={close} size="md">
+      <DialogTitle>Delete stale embeddings</DialogTitle>
+      <DialogBody>
+        {preview.isPending ? (
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        ) : preview.error ? (
+          <QueryError title="Could not find stale embeddings" error={preview.error} />
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 gap-4 text-sm/6">
+              <div>
+                <dt className="text-zinc-500 dark:text-zinc-400">Frees</dt>
+                <dd className="text-lg/7 font-semibold text-zinc-950 tabular-nums dark:text-white">
+                  {p && p.sizeBytes >= 0n ? formatBytes(Number(p.sizeBytes)) : 'Unknown'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500 dark:text-zinc-400">Clips</dt>
+                <dd className="text-lg/7 font-semibold text-zinc-950 tabular-nums dark:text-white">
+                  {formatNumber(p?.clips ?? 0)}
+                </dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="text-zinc-500 dark:text-zinc-400">Deleted</dt>
+                {p?.oldModels.length ? (
+                  p.oldModels.map((m) => (
+                    <dd key={m.model} className="flex justify-between gap-4">
+                      <span className="font-mono text-zinc-950 dark:text-white">
+                        {m.model || 'Unrecorded model'}
+                      </span>
+                      <span className="text-zinc-500 tabular-nums dark:text-zinc-400">
+                        {plural(m.clips, 'clip')}
+                      </span>
+                    </dd>
+                  ))
+                ) : (
+                  <dd className="text-zinc-950 dark:text-white">Nothing</dd>
+                )}
+              </div>
+              <div className="col-span-2">
+                <dt className="text-zinc-500 dark:text-zinc-400">Kept</dt>
+                {p?.currentModels.map((m) => (
+                  <dd key={m} className="font-mono text-zinc-950 dark:text-white">
+                    {m}
+                  </dd>
+                ))}
+              </div>
+            </dl>
+            <p className="mt-6 text-sm/6 text-zinc-500 dark:text-zinc-400">
+              GPU workers only read embeddings from the models they run. Tracking on these clips
+              still works, but runs slower until they are embedded again.
+              {!!p?.embeddingClips &&
+                ` ${plural(p.embeddingClips, 'clip')} being embedded again ${p.embeddingClips === 1 ? 'keeps its' : 'keep theirs'} until the new ones replace them.`}{' '}
+              Clips in the trash lose theirs too.
+            </p>
+          </>
+        )}
+        <FormError error={remove.error} className="mt-6" />
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          color="red"
+          disabled={preview.isPending || !p?.clips || remove.isPending}
+          onClick={() => remove.mutate({ currentModels: p?.currentModels ?? [] })}
+        >
+          Delete
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
 function Clips() {
   const [videoId, setVideoId] = useState('')
   const [claimantId, setClaimantId] = useState('')
@@ -496,6 +860,7 @@ function Clips() {
   const picked = clips.filter((c) => selection.has(String(c.id)))
   const [assigning, setAssigning] = useState(false)
   const [embedding, setEmbedding] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const reassign = useMutation(ContentService.method.reassignClips, {
     onSuccess: async (res, req) => {
@@ -563,6 +928,10 @@ function Clips() {
             <Button outline onClick={() => setEmbedding(true)}>
               <CpuChipIcon data-slot="icon" />
               Embeddings
+            </Button>
+            <Button outline onClick={() => setDeleting(true)}>
+              <TrashIcon data-slot="icon" />
+              Delete embeddings
             </Button>
           </>
         )}
@@ -633,6 +1002,13 @@ function Clips() {
         clipIds={picked.map((c) => c.id)}
         model={data?.currentModel ?? ''}
         onClose={() => setEmbedding(false)}
+        onDone={selection.clear}
+      />
+      <DeleteEmbeddingsDialog
+        open={deleting}
+        videoIds={[]}
+        clipIds={picked.map((c) => c.id)}
+        onClose={() => setDeleting(false)}
         onDone={selection.clear}
       />
     </>

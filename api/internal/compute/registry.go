@@ -145,10 +145,12 @@ func (n *node) record(rep Report, at time.Time) {
 
 // Worker is what the rest of the API needs to know about a worker.
 type Worker struct {
-	ID        string
-	Hostname  string
-	Version   string
-	Model     string
+	ID       string
+	Hostname string
+	Version  string
+	Model    string
+	// Pinned workers run their own model, ignoring the SAM model setting.
+	Pinned    bool
 	Online    bool
 	TokenName string
 	TaskID    int64
@@ -166,6 +168,7 @@ func (r *Registry) Workers() []Worker {
 			Hostname:  n.last.Hostname,
 			Version:   n.last.Version,
 			Model:     n.last.Model,
+			Pinned:    n.last.Sam.Pinned,
 			Online:    now.Sub(n.lastSeen) < offlineAfter,
 			TokenName: n.last.TokenName,
 			TaskID:    n.last.TaskID,

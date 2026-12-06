@@ -1,10 +1,10 @@
 -- name: EnqueueReview :exec
-INSERT INTO reviews (frame_id, reason, created_by) VALUES (@frame_id, @reason, sqlc.narg(created_by)::uuid)
+INSERT INTO reviews (frame_id, reason, created_by, detail) VALUES (@frame_id, @reason, sqlc.narg(created_by)::uuid, @detail)
 ON CONFLICT (frame_id) WHERE resolved_at IS NULL DO NOTHING;
 
 -- name: GetOpenReview :one
 SELECT
-    r.id, r.frame_id, r.reason, r.created_at,
+    r.id, r.frame_id, r.reason, r.created_at, r.detail,
     u.id AS creator_id, u.name AS creator_name, u.username AS creator_username,
     u.role AS creator_role, u.created_at AS creator_created_at
 FROM reviews r
@@ -13,7 +13,7 @@ WHERE r.frame_id = $1 AND r.resolved_at IS NULL;
 
 -- name: ListClipOpenReviews :many
 SELECT
-    r.id, r.frame_id, r.reason, r.created_at,
+    r.id, r.frame_id, r.reason, r.created_at, r.detail,
     u.id AS creator_id, u.name AS creator_name, u.username AS creator_username,
     u.role AS creator_role, u.created_at AS creator_created_at
 FROM reviews r
@@ -27,7 +27,7 @@ WHERE frame_id = @frame_id AND resolved_at IS NULL AND reason = 'flagged' AND cr
 
 -- name: ListOpenReviews :many
 SELECT
-    r.id, r.frame_id, r.reason, r.created_at,
+    r.id, r.frame_id, r.reason, r.created_at, r.detail,
     u.id AS creator_id, u.name AS creator_name, u.username AS creator_username,
     u.role AS creator_role, u.created_at AS creator_created_at,
     f.clip_id, c.idx AS clip_idx, f.idx AS frame_idx, f.video_id, v.name AS video_name,

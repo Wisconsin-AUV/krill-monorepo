@@ -336,7 +336,7 @@ func (p *Pipeline) train(ctx context.Context, id int64) error {
 		return fmt.Errorf("decode config: %w", err)
 	}
 
-	plan, err := export.Load(ctx, q, cfg.GetDataset())
+	plan, err := export.Prepare(ctx, q, p.Store.Get, cfg.GetDataset(), tracker.NewStereo(p.Pool, p.Store, p.Dispatcher))
 	if err != nil {
 		return err
 	}
@@ -377,6 +377,7 @@ func (p *Pipeline) train(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("encode options: %w", err)
 	}
+	plan.Depth = export.HazeByDepth(cfg.GetAugmentation())
 	manifest := export.Manifest{Name: runName(id), CreatedAt: time.Now(), Version: p.Version, Options: optsJSON, Stats: statsJSON}
 	if _, err := export.Upload(ctx, p.Store, storage.TrainingDatasetKey(id), plan, manifest, func(int, int) {}); err != nil {
 		return fmt.Errorf("write dataset: %w", err)

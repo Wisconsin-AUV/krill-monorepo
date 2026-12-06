@@ -74,10 +74,12 @@ func (TrashKind) EnumDescriptor() ([]byte, []int) {
 type ContentJobKind int32
 
 const (
-	ContentJobKind_CONTENT_JOB_KIND_UNSPECIFIED ContentJobKind = 0
-	ContentJobKind_CONTENT_JOB_KIND_REEXTRACT   ContentJobKind = 1
-	ContentJobKind_CONTENT_JOB_KIND_EMBED       ContentJobKind = 2
-	ContentJobKind_CONTENT_JOB_KIND_PURGE       ContentJobKind = 3
+	ContentJobKind_CONTENT_JOB_KIND_UNSPECIFIED       ContentJobKind = 0
+	ContentJobKind_CONTENT_JOB_KIND_REEXTRACT         ContentJobKind = 1
+	ContentJobKind_CONTENT_JOB_KIND_EMBED             ContentJobKind = 2
+	ContentJobKind_CONTENT_JOB_KIND_PURGE             ContentJobKind = 3
+	ContentJobKind_CONTENT_JOB_KIND_RECORRECT         ContentJobKind = 4
+	ContentJobKind_CONTENT_JOB_KIND_DELETE_EMBEDDINGS ContentJobKind = 5
 )
 
 // Enum value maps for ContentJobKind.
@@ -87,12 +89,16 @@ var (
 		1: "CONTENT_JOB_KIND_REEXTRACT",
 		2: "CONTENT_JOB_KIND_EMBED",
 		3: "CONTENT_JOB_KIND_PURGE",
+		4: "CONTENT_JOB_KIND_RECORRECT",
+		5: "CONTENT_JOB_KIND_DELETE_EMBEDDINGS",
 	}
 	ContentJobKind_value = map[string]int32{
-		"CONTENT_JOB_KIND_UNSPECIFIED": 0,
-		"CONTENT_JOB_KIND_REEXTRACT":   1,
-		"CONTENT_JOB_KIND_EMBED":       2,
-		"CONTENT_JOB_KIND_PURGE":       3,
+		"CONTENT_JOB_KIND_UNSPECIFIED":       0,
+		"CONTENT_JOB_KIND_REEXTRACT":         1,
+		"CONTENT_JOB_KIND_EMBED":             2,
+		"CONTENT_JOB_KIND_PURGE":             3,
+		"CONTENT_JOB_KIND_RECORRECT":         4,
+		"CONTENT_JOB_KIND_DELETE_EMBEDDINGS": 5,
 	}
 )
 
@@ -708,8 +714,17 @@ type ContentVideo struct {
 	LabeledFrameCount int32                  `protobuf:"varint,12,opt,name=labeled_frame_count,json=labeledFrameCount,proto3" json:"labeled_frame_count,omitempty"`
 	BoxCount          int32                  `protobuf:"varint,13,opt,name=box_count,json=boxCount,proto3" json:"box_count,omitempty"`
 	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Set on ZED recordings.
+	CameraSerial string `protobuf:"bytes,15,opt,name=camera_serial,json=cameraSerial,proto3" json:"camera_serial,omitempty"`
+	// The camera profile version the frames were corrected with, or 0.
+	CameraProfileVersion int32 `protobuf:"varint,16,opt,name=camera_profile_version,json=cameraProfileVersion,proto3" json:"camera_profile_version,omitempty"`
+	// The camera's latest profile version, or 0 when it has none.
+	LatestCameraProfileVersion int32 `protobuf:"varint,17,opt,name=latest_camera_profile_version,json=latestCameraProfileVersion,proto3" json:"latest_camera_profile_version,omitempty"`
+	// The version the frames are being corrected with again, or were when
+	// that stopped partway. 0 otherwise.
+	RecorrectVersion int32 `protobuf:"varint,18,opt,name=recorrect_version,json=recorrectVersion,proto3" json:"recorrect_version,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ContentVideo) Reset() {
@@ -838,6 +853,34 @@ func (x *ContentVideo) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *ContentVideo) GetCameraSerial() string {
+	if x != nil {
+		return x.CameraSerial
+	}
+	return ""
+}
+
+func (x *ContentVideo) GetCameraProfileVersion() int32 {
+	if x != nil {
+		return x.CameraProfileVersion
+	}
+	return 0
+}
+
+func (x *ContentVideo) GetLatestCameraProfileVersion() int32 {
+	if x != nil {
+		return x.LatestCameraProfileVersion
+	}
+	return 0
+}
+
+func (x *ContentVideo) GetRecorrectVersion() int32 {
+	if x != nil {
+		return x.RecorrectVersion
+	}
+	return 0
 }
 
 type ListContentVideosRequest struct {
@@ -1511,6 +1554,303 @@ func (x *ReextractVideosResponse) GetJob() *ContentJob {
 	return nil
 }
 
+type RecorrectImpact struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	VideoId      int64                  `protobuf:"varint,1,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	Name         string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Status       VideoStatus            `protobuf:"varint,3,opt,name=status,proto3,enum=krill.v1.VideoStatus" json:"status,omitempty"`
+	CameraSerial string                 `protobuf:"bytes,4,opt,name=camera_serial,json=cameraSerial,proto3" json:"camera_serial,omitempty"`
+	// 0 for frames never corrected.
+	FromVersion int32 `protobuf:"varint,5,opt,name=from_version,json=fromVersion,proto3" json:"from_version,omitempty"`
+	// The camera's latest profile version, which re-correcting applies.
+	ToVersion int32 `protobuf:"varint,6,opt,name=to_version,json=toVersion,proto3" json:"to_version,omitempty"`
+	// Counts include clips in the trash, whose labels move too.
+	BoxCount         int32 `protobuf:"varint,7,opt,name=box_count,json=boxCount,proto3" json:"box_count,omitempty"`
+	KeypointBoxCount int32 `protobuf:"varint,8,opt,name=keypoint_box_count,json=keypointBoxCount,proto3" json:"keypoint_box_count,omitempty"`
+	GoldFrameCount   int32 `protobuf:"varint,9,opt,name=gold_frame_count,json=goldFrameCount,proto3" json:"gold_frame_count,omitempty"`
+	// Set when the video can't be re-corrected now, like while someone is
+	// labeling it.
+	Blocked       string `protobuf:"bytes,10,opt,name=blocked,proto3" json:"blocked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecorrectImpact) Reset() {
+	*x = RecorrectImpact{}
+	mi := &file_krill_v1_content_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecorrectImpact) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecorrectImpact) ProtoMessage() {}
+
+func (x *RecorrectImpact) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecorrectImpact.ProtoReflect.Descriptor instead.
+func (*RecorrectImpact) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *RecorrectImpact) GetVideoId() int64 {
+	if x != nil {
+		return x.VideoId
+	}
+	return 0
+}
+
+func (x *RecorrectImpact) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RecorrectImpact) GetStatus() VideoStatus {
+	if x != nil {
+		return x.Status
+	}
+	return VideoStatus_VIDEO_STATUS_UNSPECIFIED
+}
+
+func (x *RecorrectImpact) GetCameraSerial() string {
+	if x != nil {
+		return x.CameraSerial
+	}
+	return ""
+}
+
+func (x *RecorrectImpact) GetFromVersion() int32 {
+	if x != nil {
+		return x.FromVersion
+	}
+	return 0
+}
+
+func (x *RecorrectImpact) GetToVersion() int32 {
+	if x != nil {
+		return x.ToVersion
+	}
+	return 0
+}
+
+func (x *RecorrectImpact) GetBoxCount() int32 {
+	if x != nil {
+		return x.BoxCount
+	}
+	return 0
+}
+
+func (x *RecorrectImpact) GetKeypointBoxCount() int32 {
+	if x != nil {
+		return x.KeypointBoxCount
+	}
+	return 0
+}
+
+func (x *RecorrectImpact) GetGoldFrameCount() int32 {
+	if x != nil {
+		return x.GoldFrameCount
+	}
+	return 0
+}
+
+func (x *RecorrectImpact) GetBlocked() string {
+	if x != nil {
+		return x.Blocked
+	}
+	return ""
+}
+
+type PreviewRecorrectRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VideoIds      []int64                `protobuf:"varint,1,rep,packed,name=video_ids,json=videoIds,proto3" json:"video_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewRecorrectRequest) Reset() {
+	*x = PreviewRecorrectRequest{}
+	mi := &file_krill_v1_content_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewRecorrectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewRecorrectRequest) ProtoMessage() {}
+
+func (x *PreviewRecorrectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewRecorrectRequest.ProtoReflect.Descriptor instead.
+func (*PreviewRecorrectRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *PreviewRecorrectRequest) GetVideoIds() []int64 {
+	if x != nil {
+		return x.VideoIds
+	}
+	return nil
+}
+
+type PreviewRecorrectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Videos        []*RecorrectImpact     `protobuf:"bytes,1,rep,name=videos,proto3" json:"videos,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewRecorrectResponse) Reset() {
+	*x = PreviewRecorrectResponse{}
+	mi := &file_krill_v1_content_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewRecorrectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewRecorrectResponse) ProtoMessage() {}
+
+func (x *PreviewRecorrectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewRecorrectResponse.ProtoReflect.Descriptor instead.
+func (*PreviewRecorrectResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *PreviewRecorrectResponse) GetVideos() []*RecorrectImpact {
+	if x != nil {
+		return x.Videos
+	}
+	return nil
+}
+
+type RecorrectVideosRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VideoIds      []int64                `protobuf:"varint,1,rep,packed,name=video_ids,json=videoIds,proto3" json:"video_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecorrectVideosRequest) Reset() {
+	*x = RecorrectVideosRequest{}
+	mi := &file_krill_v1_content_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecorrectVideosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecorrectVideosRequest) ProtoMessage() {}
+
+func (x *RecorrectVideosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecorrectVideosRequest.ProtoReflect.Descriptor instead.
+func (*RecorrectVideosRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *RecorrectVideosRequest) GetVideoIds() []int64 {
+	if x != nil {
+		return x.VideoIds
+	}
+	return nil
+}
+
+type RecorrectVideosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *ContentJob            `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecorrectVideosResponse) Reset() {
+	*x = RecorrectVideosResponse{}
+	mi := &file_krill_v1_content_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecorrectVideosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecorrectVideosResponse) ProtoMessage() {}
+
+func (x *RecorrectVideosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecorrectVideosResponse.ProtoReflect.Descriptor instead.
+func (*RecorrectVideosResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *RecorrectVideosResponse) GetJob() *ContentJob {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
 type RegenerateEmbeddingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Every clip of these videos.
@@ -1524,7 +1864,7 @@ type RegenerateEmbeddingsRequest struct {
 
 func (x *RegenerateEmbeddingsRequest) Reset() {
 	*x = RegenerateEmbeddingsRequest{}
-	mi := &file_krill_v1_content_proto_msgTypes[20]
+	mi := &file_krill_v1_content_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1536,7 +1876,7 @@ func (x *RegenerateEmbeddingsRequest) String() string {
 func (*RegenerateEmbeddingsRequest) ProtoMessage() {}
 
 func (x *RegenerateEmbeddingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_content_proto_msgTypes[20]
+	mi := &file_krill_v1_content_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1549,7 +1889,7 @@ func (x *RegenerateEmbeddingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegenerateEmbeddingsRequest.ProtoReflect.Descriptor instead.
 func (*RegenerateEmbeddingsRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_content_proto_rawDescGZIP(), []int{20}
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RegenerateEmbeddingsRequest) GetVideoIds() []int64 {
@@ -1584,7 +1924,7 @@ type RegenerateEmbeddingsResponse struct {
 
 func (x *RegenerateEmbeddingsResponse) Reset() {
 	*x = RegenerateEmbeddingsResponse{}
-	mi := &file_krill_v1_content_proto_msgTypes[21]
+	mi := &file_krill_v1_content_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1596,7 +1936,7 @@ func (x *RegenerateEmbeddingsResponse) String() string {
 func (*RegenerateEmbeddingsResponse) ProtoMessage() {}
 
 func (x *RegenerateEmbeddingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_content_proto_msgTypes[21]
+	mi := &file_krill_v1_content_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1609,7 +1949,7 @@ func (x *RegenerateEmbeddingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegenerateEmbeddingsResponse.ProtoReflect.Descriptor instead.
 func (*RegenerateEmbeddingsResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_content_proto_rawDescGZIP(), []int{21}
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RegenerateEmbeddingsResponse) GetClips() int32 {
@@ -1620,6 +1960,496 @@ func (x *RegenerateEmbeddingsResponse) GetClips() int32 {
 }
 
 func (x *RegenerateEmbeddingsResponse) GetJob() *ContentJob {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
+type PreviewDeleteEmbeddingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Every clip of these videos, including those in the trash.
+	VideoIds      []int64 `protobuf:"varint,1,rep,packed,name=video_ids,json=videoIds,proto3" json:"video_ids,omitempty"`
+	ClipIds       []int64 `protobuf:"varint,2,rep,packed,name=clip_ids,json=clipIds,proto3" json:"clip_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewDeleteEmbeddingsRequest) Reset() {
+	*x = PreviewDeleteEmbeddingsRequest{}
+	mi := &file_krill_v1_content_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewDeleteEmbeddingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewDeleteEmbeddingsRequest) ProtoMessage() {}
+
+func (x *PreviewDeleteEmbeddingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewDeleteEmbeddingsRequest.ProtoReflect.Descriptor instead.
+func (*PreviewDeleteEmbeddingsRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *PreviewDeleteEmbeddingsRequest) GetVideoIds() []int64 {
+	if x != nil {
+		return x.VideoIds
+	}
+	return nil
+}
+
+func (x *PreviewDeleteEmbeddingsRequest) GetClipIds() []int64 {
+	if x != nil {
+		return x.ClipIds
+	}
+	return nil
+}
+
+type PreviewDeleteEmbeddingsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Clips int32                  `protobuf:"varint,1,opt,name=clips,proto3" json:"clips,omitempty"`
+	// Clips marked embedded, with any model.
+	EmbeddedClips int32 `protobuf:"varint,2,opt,name=embedded_clips,json=embeddedClips,proto3" json:"embedded_clips,omitempty"`
+	// Embeddings in storage. -1 when storage could not be read.
+	SizeBytes     int64 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewDeleteEmbeddingsResponse) Reset() {
+	*x = PreviewDeleteEmbeddingsResponse{}
+	mi := &file_krill_v1_content_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewDeleteEmbeddingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewDeleteEmbeddingsResponse) ProtoMessage() {}
+
+func (x *PreviewDeleteEmbeddingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewDeleteEmbeddingsResponse.ProtoReflect.Descriptor instead.
+func (*PreviewDeleteEmbeddingsResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *PreviewDeleteEmbeddingsResponse) GetClips() int32 {
+	if x != nil {
+		return x.Clips
+	}
+	return 0
+}
+
+func (x *PreviewDeleteEmbeddingsResponse) GetEmbeddedClips() int32 {
+	if x != nil {
+		return x.EmbeddedClips
+	}
+	return 0
+}
+
+func (x *PreviewDeleteEmbeddingsResponse) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+type DeleteEmbeddingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Every clip of these videos, including those in the trash.
+	VideoIds      []int64 `protobuf:"varint,1,rep,packed,name=video_ids,json=videoIds,proto3" json:"video_ids,omitempty"`
+	ClipIds       []int64 `protobuf:"varint,2,rep,packed,name=clip_ids,json=clipIds,proto3" json:"clip_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteEmbeddingsRequest) Reset() {
+	*x = DeleteEmbeddingsRequest{}
+	mi := &file_krill_v1_content_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteEmbeddingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteEmbeddingsRequest) ProtoMessage() {}
+
+func (x *DeleteEmbeddingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteEmbeddingsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteEmbeddingsRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *DeleteEmbeddingsRequest) GetVideoIds() []int64 {
+	if x != nil {
+		return x.VideoIds
+	}
+	return nil
+}
+
+func (x *DeleteEmbeddingsRequest) GetClipIds() []int64 {
+	if x != nil {
+		return x.ClipIds
+	}
+	return nil
+}
+
+type DeleteEmbeddingsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Clips int32                  `protobuf:"varint,1,opt,name=clips,proto3" json:"clips,omitempty"`
+	// Unset when the selection has no clips.
+	Job           *ContentJob `protobuf:"bytes,2,opt,name=job,proto3" json:"job,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteEmbeddingsResponse) Reset() {
+	*x = DeleteEmbeddingsResponse{}
+	mi := &file_krill_v1_content_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteEmbeddingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteEmbeddingsResponse) ProtoMessage() {}
+
+func (x *DeleteEmbeddingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteEmbeddingsResponse.ProtoReflect.Descriptor instead.
+func (*DeleteEmbeddingsResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *DeleteEmbeddingsResponse) GetClips() int32 {
+	if x != nil {
+		return x.Clips
+	}
+	return 0
+}
+
+func (x *DeleteEmbeddingsResponse) GetJob() *ContentJob {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
+type PreviewDeleteOldEmbeddingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewDeleteOldEmbeddingsRequest) Reset() {
+	*x = PreviewDeleteOldEmbeddingsRequest{}
+	mi := &file_krill_v1_content_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewDeleteOldEmbeddingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewDeleteOldEmbeddingsRequest) ProtoMessage() {}
+
+func (x *PreviewDeleteOldEmbeddingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewDeleteOldEmbeddingsRequest.ProtoReflect.Descriptor instead.
+func (*PreviewDeleteOldEmbeddingsRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{31}
+}
+
+type PreviewDeleteOldEmbeddingsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The models whose embeddings stay: those of the online GPU workers, and
+	// the SAM model setting unless every one pins its own.
+	CurrentModels []string `protobuf:"bytes,1,rep,name=current_models,json=currentModels,proto3" json:"current_models,omitempty"`
+	// The models whose embeddings go, by name.
+	OldModels []*OldEmbeddingModel `protobuf:"bytes,2,rep,name=old_models,json=oldModels,proto3" json:"old_models,omitempty"`
+	Clips     int32                `protobuf:"varint,3,opt,name=clips,proto3" json:"clips,omitempty"`
+	// Embeddings in storage. -1 when storage could not be read.
+	SizeBytes int64 `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	// Clips from an old model with an embed job queued or running. They keep
+	// their embeddings, which that job replaces.
+	EmbeddingClips int32 `protobuf:"varint,5,opt,name=embedding_clips,json=embeddingClips,proto3" json:"embedding_clips,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PreviewDeleteOldEmbeddingsResponse) Reset() {
+	*x = PreviewDeleteOldEmbeddingsResponse{}
+	mi := &file_krill_v1_content_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewDeleteOldEmbeddingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewDeleteOldEmbeddingsResponse) ProtoMessage() {}
+
+func (x *PreviewDeleteOldEmbeddingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewDeleteOldEmbeddingsResponse.ProtoReflect.Descriptor instead.
+func (*PreviewDeleteOldEmbeddingsResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *PreviewDeleteOldEmbeddingsResponse) GetCurrentModels() []string {
+	if x != nil {
+		return x.CurrentModels
+	}
+	return nil
+}
+
+func (x *PreviewDeleteOldEmbeddingsResponse) GetOldModels() []*OldEmbeddingModel {
+	if x != nil {
+		return x.OldModels
+	}
+	return nil
+}
+
+func (x *PreviewDeleteOldEmbeddingsResponse) GetClips() int32 {
+	if x != nil {
+		return x.Clips
+	}
+	return 0
+}
+
+func (x *PreviewDeleteOldEmbeddingsResponse) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *PreviewDeleteOldEmbeddingsResponse) GetEmbeddingClips() int32 {
+	if x != nil {
+		return x.EmbeddingClips
+	}
+	return 0
+}
+
+type OldEmbeddingModel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty for clips embedded before the model was recorded.
+	Model         string `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	Clips         int32  `protobuf:"varint,2,opt,name=clips,proto3" json:"clips,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OldEmbeddingModel) Reset() {
+	*x = OldEmbeddingModel{}
+	mi := &file_krill_v1_content_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OldEmbeddingModel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OldEmbeddingModel) ProtoMessage() {}
+
+func (x *OldEmbeddingModel) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OldEmbeddingModel.ProtoReflect.Descriptor instead.
+func (*OldEmbeddingModel) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *OldEmbeddingModel) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *OldEmbeddingModel) GetClips() int32 {
+	if x != nil {
+		return x.Clips
+	}
+	return 0
+}
+
+type DeleteOldEmbeddingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The current models the preview showed.
+	CurrentModels []string `protobuf:"bytes,1,rep,name=current_models,json=currentModels,proto3" json:"current_models,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteOldEmbeddingsRequest) Reset() {
+	*x = DeleteOldEmbeddingsRequest{}
+	mi := &file_krill_v1_content_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteOldEmbeddingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteOldEmbeddingsRequest) ProtoMessage() {}
+
+func (x *DeleteOldEmbeddingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteOldEmbeddingsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteOldEmbeddingsRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *DeleteOldEmbeddingsRequest) GetCurrentModels() []string {
+	if x != nil {
+		return x.CurrentModels
+	}
+	return nil
+}
+
+type DeleteOldEmbeddingsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Clips int32                  `protobuf:"varint,1,opt,name=clips,proto3" json:"clips,omitempty"`
+	// Unset when no clip has old embeddings.
+	Job           *ContentJob `protobuf:"bytes,2,opt,name=job,proto3" json:"job,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteOldEmbeddingsResponse) Reset() {
+	*x = DeleteOldEmbeddingsResponse{}
+	mi := &file_krill_v1_content_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteOldEmbeddingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteOldEmbeddingsResponse) ProtoMessage() {}
+
+func (x *DeleteOldEmbeddingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_content_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteOldEmbeddingsResponse.ProtoReflect.Descriptor instead.
+func (*DeleteOldEmbeddingsResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *DeleteOldEmbeddingsResponse) GetClips() int32 {
+	if x != nil {
+		return x.Clips
+	}
+	return 0
+}
+
+func (x *DeleteOldEmbeddingsResponse) GetJob() *ContentJob {
 	if x != nil {
 		return x.Job
 	}
@@ -1637,7 +2467,7 @@ type ReassignClipsRequest struct {
 
 func (x *ReassignClipsRequest) Reset() {
 	*x = ReassignClipsRequest{}
-	mi := &file_krill_v1_content_proto_msgTypes[22]
+	mi := &file_krill_v1_content_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1649,7 +2479,7 @@ func (x *ReassignClipsRequest) String() string {
 func (*ReassignClipsRequest) ProtoMessage() {}
 
 func (x *ReassignClipsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_content_proto_msgTypes[22]
+	mi := &file_krill_v1_content_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1662,7 +2492,7 @@ func (x *ReassignClipsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReassignClipsRequest.ProtoReflect.Descriptor instead.
 func (*ReassignClipsRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_content_proto_rawDescGZIP(), []int{22}
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ReassignClipsRequest) GetClipIds() []int64 {
@@ -1688,7 +2518,7 @@ type ReassignClipsResponse struct {
 
 func (x *ReassignClipsResponse) Reset() {
 	*x = ReassignClipsResponse{}
-	mi := &file_krill_v1_content_proto_msgTypes[23]
+	mi := &file_krill_v1_content_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1700,7 +2530,7 @@ func (x *ReassignClipsResponse) String() string {
 func (*ReassignClipsResponse) ProtoMessage() {}
 
 func (x *ReassignClipsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_content_proto_msgTypes[23]
+	mi := &file_krill_v1_content_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1713,7 +2543,7 @@ func (x *ReassignClipsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReassignClipsResponse.ProtoReflect.Descriptor instead.
 func (*ReassignClipsResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_content_proto_rawDescGZIP(), []int{23}
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ReassignClipsResponse) GetClips() int32 {
@@ -1741,7 +2571,7 @@ type ContentJob struct {
 
 func (x *ContentJob) Reset() {
 	*x = ContentJob{}
-	mi := &file_krill_v1_content_proto_msgTypes[24]
+	mi := &file_krill_v1_content_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1753,7 +2583,7 @@ func (x *ContentJob) String() string {
 func (*ContentJob) ProtoMessage() {}
 
 func (x *ContentJob) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_content_proto_msgTypes[24]
+	mi := &file_krill_v1_content_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1766,7 +2596,7 @@ func (x *ContentJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContentJob.ProtoReflect.Descriptor instead.
 func (*ContentJob) Descriptor() ([]byte, []int) {
-	return file_krill_v1_content_proto_rawDescGZIP(), []int{24}
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ContentJob) GetId() int64 {
@@ -1840,7 +2670,7 @@ type ListContentJobsRequest struct {
 
 func (x *ListContentJobsRequest) Reset() {
 	*x = ListContentJobsRequest{}
-	mi := &file_krill_v1_content_proto_msgTypes[25]
+	mi := &file_krill_v1_content_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1852,7 +2682,7 @@ func (x *ListContentJobsRequest) String() string {
 func (*ListContentJobsRequest) ProtoMessage() {}
 
 func (x *ListContentJobsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_content_proto_msgTypes[25]
+	mi := &file_krill_v1_content_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1865,7 +2695,7 @@ func (x *ListContentJobsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContentJobsRequest.ProtoReflect.Descriptor instead.
 func (*ListContentJobsRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_content_proto_rawDescGZIP(), []int{25}
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{39}
 }
 
 type ListContentJobsResponse struct {
@@ -1877,7 +2707,7 @@ type ListContentJobsResponse struct {
 
 func (x *ListContentJobsResponse) Reset() {
 	*x = ListContentJobsResponse{}
-	mi := &file_krill_v1_content_proto_msgTypes[26]
+	mi := &file_krill_v1_content_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1889,7 +2719,7 @@ func (x *ListContentJobsResponse) String() string {
 func (*ListContentJobsResponse) ProtoMessage() {}
 
 func (x *ListContentJobsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_content_proto_msgTypes[26]
+	mi := &file_krill_v1_content_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1902,7 +2732,7 @@ func (x *ListContentJobsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContentJobsResponse.ProtoReflect.Descriptor instead.
 func (*ListContentJobsResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_content_proto_rawDescGZIP(), []int{26}
+	return file_krill_v1_content_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListContentJobsResponse) GetJobs() []*ContentJob {
@@ -1963,7 +2793,7 @@ const file_krill_v1_content_proto_rawDesc = "" +
 	"\x12EmptyTrashResponse\x12\x16\n" +
 	"\x06videos\x18\x01 \x01(\x05R\x06videos\x12\x14\n" +
 	"\x05clips\x18\x02 \x01(\x05R\x05clips\x12&\n" +
-	"\x03job\x18\x03 \x01(\v2\x14.krill.v1.ContentJobR\x03job\"\xf9\x03\n" +
+	"\x03job\x18\x03 \x01(\v2\x14.krill.v1.ContentJobR\x03job\"\xc4\x05\n" +
 	"\fContentVideo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12-\n" +
@@ -1983,7 +2813,11 @@ const file_krill_v1_content_proto_rawDesc = "" +
 	"\x13labeled_frame_count\x18\f \x01(\x05R\x11labeledFrameCount\x12\x1b\n" +
 	"\tbox_count\x18\r \x01(\x05R\bboxCount\x129\n" +
 	"\n" +
-	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x1a\n" +
+	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12#\n" +
+	"\rcamera_serial\x18\x0f \x01(\tR\fcameraSerial\x124\n" +
+	"\x16camera_profile_version\x18\x10 \x01(\x05R\x14cameraProfileVersion\x12A\n" +
+	"\x1dlatest_camera_profile_version\x18\x11 \x01(\x05R\x1alatestCameraProfileVersion\x12+\n" +
+	"\x11recorrect_version\x18\x12 \x01(\x05R\x10recorrectVersion\"\x1a\n" +
 	"\x18ListContentVideosRequest\"p\n" +
 	"\x19ListContentVideosResponse\x12.\n" +
 	"\x06videos\x18\x01 \x03(\v2\x16.krill.v1.ContentVideoR\x06videos\x12#\n" +
@@ -2042,6 +2876,27 @@ const file_krill_v1_content_proto_rawDesc = "" +
 	"\x0ediscard_labels\x18\x03 \x01(\bR\rdiscardLabelsB\x0e\n" +
 	"\f_extract_fps\"A\n" +
 	"\x17ReextractVideosResponse\x12&\n" +
+	"\x03job\x18\x01 \x01(\v2\x14.krill.v1.ContentJobR\x03job\"\xe5\x02\n" +
+	"\x0fRecorrectImpact\x12\x19\n" +
+	"\bvideo_id\x18\x01 \x01(\x03R\avideoId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12-\n" +
+	"\x06status\x18\x03 \x01(\x0e2\x15.krill.v1.VideoStatusR\x06status\x12#\n" +
+	"\rcamera_serial\x18\x04 \x01(\tR\fcameraSerial\x12!\n" +
+	"\ffrom_version\x18\x05 \x01(\x05R\vfromVersion\x12\x1d\n" +
+	"\n" +
+	"to_version\x18\x06 \x01(\x05R\ttoVersion\x12\x1b\n" +
+	"\tbox_count\x18\a \x01(\x05R\bboxCount\x12,\n" +
+	"\x12keypoint_box_count\x18\b \x01(\x05R\x10keypointBoxCount\x12(\n" +
+	"\x10gold_frame_count\x18\t \x01(\x05R\x0egoldFrameCount\x12\x18\n" +
+	"\ablocked\x18\n" +
+	" \x01(\tR\ablocked\"6\n" +
+	"\x17PreviewRecorrectRequest\x12\x1b\n" +
+	"\tvideo_ids\x18\x01 \x03(\x03R\bvideoIds\"M\n" +
+	"\x18PreviewRecorrectResponse\x121\n" +
+	"\x06videos\x18\x01 \x03(\v2\x19.krill.v1.RecorrectImpactR\x06videos\"5\n" +
+	"\x16RecorrectVideosRequest\x12\x1b\n" +
+	"\tvideo_ids\x18\x01 \x03(\x03R\bvideoIds\"A\n" +
+	"\x17RecorrectVideosResponse\x12&\n" +
 	"\x03job\x18\x01 \x01(\v2\x14.krill.v1.ContentJobR\x03job\"t\n" +
 	"\x1bRegenerateEmbeddingsRequest\x12\x1b\n" +
 	"\tvideo_ids\x18\x01 \x03(\x03R\bvideoIds\x12\x19\n" +
@@ -2049,6 +2904,37 @@ const file_krill_v1_content_proto_rawDesc = "" +
 	"\n" +
 	"only_stale\x18\x03 \x01(\bR\tonlyStale\"\\\n" +
 	"\x1cRegenerateEmbeddingsResponse\x12\x14\n" +
+	"\x05clips\x18\x01 \x01(\x05R\x05clips\x12&\n" +
+	"\x03job\x18\x02 \x01(\v2\x14.krill.v1.ContentJobR\x03job\"X\n" +
+	"\x1ePreviewDeleteEmbeddingsRequest\x12\x1b\n" +
+	"\tvideo_ids\x18\x01 \x03(\x03R\bvideoIds\x12\x19\n" +
+	"\bclip_ids\x18\x02 \x03(\x03R\aclipIds\"}\n" +
+	"\x1fPreviewDeleteEmbeddingsResponse\x12\x14\n" +
+	"\x05clips\x18\x01 \x01(\x05R\x05clips\x12%\n" +
+	"\x0eembedded_clips\x18\x02 \x01(\x05R\rembeddedClips\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x03 \x01(\x03R\tsizeBytes\"Q\n" +
+	"\x17DeleteEmbeddingsRequest\x12\x1b\n" +
+	"\tvideo_ids\x18\x01 \x03(\x03R\bvideoIds\x12\x19\n" +
+	"\bclip_ids\x18\x02 \x03(\x03R\aclipIds\"X\n" +
+	"\x18DeleteEmbeddingsResponse\x12\x14\n" +
+	"\x05clips\x18\x01 \x01(\x05R\x05clips\x12&\n" +
+	"\x03job\x18\x02 \x01(\v2\x14.krill.v1.ContentJobR\x03job\"#\n" +
+	"!PreviewDeleteOldEmbeddingsRequest\"\xe5\x01\n" +
+	"\"PreviewDeleteOldEmbeddingsResponse\x12%\n" +
+	"\x0ecurrent_models\x18\x01 \x03(\tR\rcurrentModels\x12:\n" +
+	"\n" +
+	"old_models\x18\x02 \x03(\v2\x1b.krill.v1.OldEmbeddingModelR\toldModels\x12\x14\n" +
+	"\x05clips\x18\x03 \x01(\x05R\x05clips\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x04 \x01(\x03R\tsizeBytes\x12'\n" +
+	"\x0fembedding_clips\x18\x05 \x01(\x05R\x0eembeddingClips\"?\n" +
+	"\x11OldEmbeddingModel\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
+	"\x05clips\x18\x02 \x01(\x05R\x05clips\"C\n" +
+	"\x1aDeleteOldEmbeddingsRequest\x12%\n" +
+	"\x0ecurrent_models\x18\x01 \x03(\tR\rcurrentModels\"[\n" +
+	"\x1bDeleteOldEmbeddingsResponse\x12\x14\n" +
 	"\x05clips\x18\x01 \x01(\x05R\x05clips\x12&\n" +
 	"\x03job\x18\x02 \x01(\v2\x14.krill.v1.ContentJobR\x03job\"J\n" +
 	"\x14ReassignClipsRequest\x12\x19\n" +
@@ -2075,12 +2961,14 @@ const file_krill_v1_content_proto_rawDesc = "" +
 	"\tTrashKind\x12\x1a\n" +
 	"\x16TRASH_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10TRASH_KIND_VIDEO\x10\x01\x12\x13\n" +
-	"\x0fTRASH_KIND_CLIP\x10\x02*\x8a\x01\n" +
+	"\x0fTRASH_KIND_CLIP\x10\x02*\xd2\x01\n" +
 	"\x0eContentJobKind\x12 \n" +
 	"\x1cCONTENT_JOB_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aCONTENT_JOB_KIND_REEXTRACT\x10\x01\x12\x1a\n" +
 	"\x16CONTENT_JOB_KIND_EMBED\x10\x02\x12\x1a\n" +
-	"\x16CONTENT_JOB_KIND_PURGE\x10\x032\xca\a\n" +
+	"\x16CONTENT_JOB_KIND_PURGE\x10\x03\x12\x1e\n" +
+	"\x1aCONTENT_JOB_KIND_RECORRECT\x10\x04\x12&\n" +
+	"\"CONTENT_JOB_KIND_DELETE_EMBEDDINGS\x10\x052\xb1\f\n" +
 	"\x0eContentService\x12F\n" +
 	"\tListTrash\x12\x1a.krill.v1.ListTrashRequest\x1a\x1b.krill.v1.ListTrashResponse\"\x00\x12O\n" +
 	"\fRestoreTrash\x12\x1d.krill.v1.RestoreTrashRequest\x1a\x1e.krill.v1.RestoreTrashResponse\"\x00\x12I\n" +
@@ -2092,7 +2980,13 @@ const file_krill_v1_content_proto_rawDesc = "" +
 	"\x10ListContentClips\x12!.krill.v1.ListContentClipsRequest\x1a\".krill.v1.ListContentClipsResponse\"\x00\x12[\n" +
 	"\x10PreviewReextract\x12!.krill.v1.PreviewReextractRequest\x1a\".krill.v1.PreviewReextractResponse\"\x00\x12X\n" +
 	"\x0fReextractVideos\x12 .krill.v1.ReextractVideosRequest\x1a!.krill.v1.ReextractVideosResponse\"\x00\x12g\n" +
-	"\x14RegenerateEmbeddings\x12%.krill.v1.RegenerateEmbeddingsRequest\x1a&.krill.v1.RegenerateEmbeddingsResponse\"\x00\x12R\n" +
+	"\x14RegenerateEmbeddings\x12%.krill.v1.RegenerateEmbeddingsRequest\x1a&.krill.v1.RegenerateEmbeddingsResponse\"\x00\x12[\n" +
+	"\x10PreviewRecorrect\x12!.krill.v1.PreviewRecorrectRequest\x1a\".krill.v1.PreviewRecorrectResponse\"\x00\x12X\n" +
+	"\x0fRecorrectVideos\x12 .krill.v1.RecorrectVideosRequest\x1a!.krill.v1.RecorrectVideosResponse\"\x00\x12p\n" +
+	"\x17PreviewDeleteEmbeddings\x12(.krill.v1.PreviewDeleteEmbeddingsRequest\x1a).krill.v1.PreviewDeleteEmbeddingsResponse\"\x00\x12[\n" +
+	"\x10DeleteEmbeddings\x12!.krill.v1.DeleteEmbeddingsRequest\x1a\".krill.v1.DeleteEmbeddingsResponse\"\x00\x12y\n" +
+	"\x1aPreviewDeleteOldEmbeddings\x12+.krill.v1.PreviewDeleteOldEmbeddingsRequest\x1a,.krill.v1.PreviewDeleteOldEmbeddingsResponse\"\x00\x12d\n" +
+	"\x13DeleteOldEmbeddings\x12$.krill.v1.DeleteOldEmbeddingsRequest\x1a%.krill.v1.DeleteOldEmbeddingsResponse\"\x00\x12R\n" +
 	"\rReassignClips\x12\x1e.krill.v1.ReassignClipsRequest\x1a\x1f.krill.v1.ReassignClipsResponse\"\x00\x12X\n" +
 	"\x0fListContentJobs\x12 .krill.v1.ListContentJobsRequest\x1a!.krill.v1.ListContentJobsResponse\"\x00B\x8d\x01\n" +
 	"\fcom.krill.v1B\fContentProtoP\x01Z.github.com/wauv/krill/api/gen/krill/v1;krillv1\xa2\x02\x03KXX\xaa\x02\bKrill.V1\xca\x02\bKrill\\V1\xe2\x02\x14Krill\\V1\\GPBMetadata\xea\x02\tKrill::V1b\x06proto3"
@@ -2110,92 +3004,124 @@ func file_krill_v1_content_proto_rawDescGZIP() []byte {
 }
 
 var file_krill_v1_content_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_krill_v1_content_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_krill_v1_content_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_krill_v1_content_proto_goTypes = []any{
-	(TrashKind)(0),                       // 0: krill.v1.TrashKind
-	(ContentJobKind)(0),                  // 1: krill.v1.ContentJobKind
-	(*TrashItem)(nil),                    // 2: krill.v1.TrashItem
-	(*ListTrashRequest)(nil),             // 3: krill.v1.ListTrashRequest
-	(*ListTrashResponse)(nil),            // 4: krill.v1.ListTrashResponse
-	(*RestoreTrashRequest)(nil),          // 5: krill.v1.RestoreTrashRequest
-	(*RestoreTrashResponse)(nil),         // 6: krill.v1.RestoreTrashResponse
-	(*PurgeTrashRequest)(nil),            // 7: krill.v1.PurgeTrashRequest
-	(*PurgeTrashResponse)(nil),           // 8: krill.v1.PurgeTrashResponse
-	(*EmptyTrashRequest)(nil),            // 9: krill.v1.EmptyTrashRequest
-	(*EmptyTrashResponse)(nil),           // 10: krill.v1.EmptyTrashResponse
-	(*ContentVideo)(nil),                 // 11: krill.v1.ContentVideo
-	(*ListContentVideosRequest)(nil),     // 12: krill.v1.ListContentVideosRequest
-	(*ListContentVideosResponse)(nil),    // 13: krill.v1.ListContentVideosResponse
-	(*ContentClip)(nil),                  // 14: krill.v1.ContentClip
-	(*ListContentClipsRequest)(nil),      // 15: krill.v1.ListContentClipsRequest
-	(*ListContentClipsResponse)(nil),     // 16: krill.v1.ListContentClipsResponse
-	(*ReextractImpact)(nil),              // 17: krill.v1.ReextractImpact
-	(*PreviewReextractRequest)(nil),      // 18: krill.v1.PreviewReextractRequest
-	(*PreviewReextractResponse)(nil),     // 19: krill.v1.PreviewReextractResponse
-	(*ReextractVideosRequest)(nil),       // 20: krill.v1.ReextractVideosRequest
-	(*ReextractVideosResponse)(nil),      // 21: krill.v1.ReextractVideosResponse
-	(*RegenerateEmbeddingsRequest)(nil),  // 22: krill.v1.RegenerateEmbeddingsRequest
-	(*RegenerateEmbeddingsResponse)(nil), // 23: krill.v1.RegenerateEmbeddingsResponse
-	(*ReassignClipsRequest)(nil),         // 24: krill.v1.ReassignClipsRequest
-	(*ReassignClipsResponse)(nil),        // 25: krill.v1.ReassignClipsResponse
-	(*ContentJob)(nil),                   // 26: krill.v1.ContentJob
-	(*ListContentJobsRequest)(nil),       // 27: krill.v1.ListContentJobsRequest
-	(*ListContentJobsResponse)(nil),      // 28: krill.v1.ListContentJobsResponse
-	(*timestamppb.Timestamp)(nil),        // 29: google.protobuf.Timestamp
-	(*Profile)(nil),                      // 30: krill.v1.Profile
-	(VideoStatus)(0),                     // 31: krill.v1.VideoStatus
+	(TrashKind)(0),                             // 0: krill.v1.TrashKind
+	(ContentJobKind)(0),                        // 1: krill.v1.ContentJobKind
+	(*TrashItem)(nil),                          // 2: krill.v1.TrashItem
+	(*ListTrashRequest)(nil),                   // 3: krill.v1.ListTrashRequest
+	(*ListTrashResponse)(nil),                  // 4: krill.v1.ListTrashResponse
+	(*RestoreTrashRequest)(nil),                // 5: krill.v1.RestoreTrashRequest
+	(*RestoreTrashResponse)(nil),               // 6: krill.v1.RestoreTrashResponse
+	(*PurgeTrashRequest)(nil),                  // 7: krill.v1.PurgeTrashRequest
+	(*PurgeTrashResponse)(nil),                 // 8: krill.v1.PurgeTrashResponse
+	(*EmptyTrashRequest)(nil),                  // 9: krill.v1.EmptyTrashRequest
+	(*EmptyTrashResponse)(nil),                 // 10: krill.v1.EmptyTrashResponse
+	(*ContentVideo)(nil),                       // 11: krill.v1.ContentVideo
+	(*ListContentVideosRequest)(nil),           // 12: krill.v1.ListContentVideosRequest
+	(*ListContentVideosResponse)(nil),          // 13: krill.v1.ListContentVideosResponse
+	(*ContentClip)(nil),                        // 14: krill.v1.ContentClip
+	(*ListContentClipsRequest)(nil),            // 15: krill.v1.ListContentClipsRequest
+	(*ListContentClipsResponse)(nil),           // 16: krill.v1.ListContentClipsResponse
+	(*ReextractImpact)(nil),                    // 17: krill.v1.ReextractImpact
+	(*PreviewReextractRequest)(nil),            // 18: krill.v1.PreviewReextractRequest
+	(*PreviewReextractResponse)(nil),           // 19: krill.v1.PreviewReextractResponse
+	(*ReextractVideosRequest)(nil),             // 20: krill.v1.ReextractVideosRequest
+	(*ReextractVideosResponse)(nil),            // 21: krill.v1.ReextractVideosResponse
+	(*RecorrectImpact)(nil),                    // 22: krill.v1.RecorrectImpact
+	(*PreviewRecorrectRequest)(nil),            // 23: krill.v1.PreviewRecorrectRequest
+	(*PreviewRecorrectResponse)(nil),           // 24: krill.v1.PreviewRecorrectResponse
+	(*RecorrectVideosRequest)(nil),             // 25: krill.v1.RecorrectVideosRequest
+	(*RecorrectVideosResponse)(nil),            // 26: krill.v1.RecorrectVideosResponse
+	(*RegenerateEmbeddingsRequest)(nil),        // 27: krill.v1.RegenerateEmbeddingsRequest
+	(*RegenerateEmbeddingsResponse)(nil),       // 28: krill.v1.RegenerateEmbeddingsResponse
+	(*PreviewDeleteEmbeddingsRequest)(nil),     // 29: krill.v1.PreviewDeleteEmbeddingsRequest
+	(*PreviewDeleteEmbeddingsResponse)(nil),    // 30: krill.v1.PreviewDeleteEmbeddingsResponse
+	(*DeleteEmbeddingsRequest)(nil),            // 31: krill.v1.DeleteEmbeddingsRequest
+	(*DeleteEmbeddingsResponse)(nil),           // 32: krill.v1.DeleteEmbeddingsResponse
+	(*PreviewDeleteOldEmbeddingsRequest)(nil),  // 33: krill.v1.PreviewDeleteOldEmbeddingsRequest
+	(*PreviewDeleteOldEmbeddingsResponse)(nil), // 34: krill.v1.PreviewDeleteOldEmbeddingsResponse
+	(*OldEmbeddingModel)(nil),                  // 35: krill.v1.OldEmbeddingModel
+	(*DeleteOldEmbeddingsRequest)(nil),         // 36: krill.v1.DeleteOldEmbeddingsRequest
+	(*DeleteOldEmbeddingsResponse)(nil),        // 37: krill.v1.DeleteOldEmbeddingsResponse
+	(*ReassignClipsRequest)(nil),               // 38: krill.v1.ReassignClipsRequest
+	(*ReassignClipsResponse)(nil),              // 39: krill.v1.ReassignClipsResponse
+	(*ContentJob)(nil),                         // 40: krill.v1.ContentJob
+	(*ListContentJobsRequest)(nil),             // 41: krill.v1.ListContentJobsRequest
+	(*ListContentJobsResponse)(nil),            // 42: krill.v1.ListContentJobsResponse
+	(*timestamppb.Timestamp)(nil),              // 43: google.protobuf.Timestamp
+	(*Profile)(nil),                            // 44: krill.v1.Profile
+	(VideoStatus)(0),                           // 45: krill.v1.VideoStatus
 }
 var file_krill_v1_content_proto_depIdxs = []int32{
 	0,  // 0: krill.v1.TrashItem.kind:type_name -> krill.v1.TrashKind
-	29, // 1: krill.v1.TrashItem.deleted_at:type_name -> google.protobuf.Timestamp
-	30, // 2: krill.v1.TrashItem.deleted_by:type_name -> krill.v1.Profile
-	29, // 3: krill.v1.TrashItem.purge_at:type_name -> google.protobuf.Timestamp
+	43, // 1: krill.v1.TrashItem.deleted_at:type_name -> google.protobuf.Timestamp
+	44, // 2: krill.v1.TrashItem.deleted_by:type_name -> krill.v1.Profile
+	43, // 3: krill.v1.TrashItem.purge_at:type_name -> google.protobuf.Timestamp
 	2,  // 4: krill.v1.ListTrashResponse.items:type_name -> krill.v1.TrashItem
-	26, // 5: krill.v1.PurgeTrashResponse.job:type_name -> krill.v1.ContentJob
-	26, // 6: krill.v1.EmptyTrashResponse.job:type_name -> krill.v1.ContentJob
-	31, // 7: krill.v1.ContentVideo.status:type_name -> krill.v1.VideoStatus
-	29, // 8: krill.v1.ContentVideo.created_at:type_name -> google.protobuf.Timestamp
+	40, // 5: krill.v1.PurgeTrashResponse.job:type_name -> krill.v1.ContentJob
+	40, // 6: krill.v1.EmptyTrashResponse.job:type_name -> krill.v1.ContentJob
+	45, // 7: krill.v1.ContentVideo.status:type_name -> krill.v1.VideoStatus
+	43, // 8: krill.v1.ContentVideo.created_at:type_name -> google.protobuf.Timestamp
 	11, // 9: krill.v1.ListContentVideosResponse.videos:type_name -> krill.v1.ContentVideo
-	30, // 10: krill.v1.ContentClip.claimant:type_name -> krill.v1.Profile
-	29, // 11: krill.v1.ContentClip.claim_active_at:type_name -> google.protobuf.Timestamp
-	29, // 12: krill.v1.ContentClip.embedded_at:type_name -> google.protobuf.Timestamp
-	29, // 13: krill.v1.ContentClip.embeddings_used_at:type_name -> google.protobuf.Timestamp
+	44, // 10: krill.v1.ContentClip.claimant:type_name -> krill.v1.Profile
+	43, // 11: krill.v1.ContentClip.claim_active_at:type_name -> google.protobuf.Timestamp
+	43, // 12: krill.v1.ContentClip.embedded_at:type_name -> google.protobuf.Timestamp
+	43, // 13: krill.v1.ContentClip.embeddings_used_at:type_name -> google.protobuf.Timestamp
 	14, // 14: krill.v1.ListContentClipsResponse.clips:type_name -> krill.v1.ContentClip
-	31, // 15: krill.v1.ReextractImpact.status:type_name -> krill.v1.VideoStatus
+	45, // 15: krill.v1.ReextractImpact.status:type_name -> krill.v1.VideoStatus
 	17, // 16: krill.v1.PreviewReextractResponse.videos:type_name -> krill.v1.ReextractImpact
-	26, // 17: krill.v1.ReextractVideosResponse.job:type_name -> krill.v1.ContentJob
-	26, // 18: krill.v1.RegenerateEmbeddingsResponse.job:type_name -> krill.v1.ContentJob
-	1,  // 19: krill.v1.ContentJob.kind:type_name -> krill.v1.ContentJobKind
-	30, // 20: krill.v1.ContentJob.created_by:type_name -> krill.v1.Profile
-	29, // 21: krill.v1.ContentJob.created_at:type_name -> google.protobuf.Timestamp
-	26, // 22: krill.v1.ListContentJobsResponse.jobs:type_name -> krill.v1.ContentJob
-	3,  // 23: krill.v1.ContentService.ListTrash:input_type -> krill.v1.ListTrashRequest
-	5,  // 24: krill.v1.ContentService.RestoreTrash:input_type -> krill.v1.RestoreTrashRequest
-	7,  // 25: krill.v1.ContentService.PurgeTrash:input_type -> krill.v1.PurgeTrashRequest
-	9,  // 26: krill.v1.ContentService.EmptyTrash:input_type -> krill.v1.EmptyTrashRequest
-	12, // 27: krill.v1.ContentService.ListContentVideos:input_type -> krill.v1.ListContentVideosRequest
-	15, // 28: krill.v1.ContentService.ListContentClips:input_type -> krill.v1.ListContentClipsRequest
-	18, // 29: krill.v1.ContentService.PreviewReextract:input_type -> krill.v1.PreviewReextractRequest
-	20, // 30: krill.v1.ContentService.ReextractVideos:input_type -> krill.v1.ReextractVideosRequest
-	22, // 31: krill.v1.ContentService.RegenerateEmbeddings:input_type -> krill.v1.RegenerateEmbeddingsRequest
-	24, // 32: krill.v1.ContentService.ReassignClips:input_type -> krill.v1.ReassignClipsRequest
-	27, // 33: krill.v1.ContentService.ListContentJobs:input_type -> krill.v1.ListContentJobsRequest
-	4,  // 34: krill.v1.ContentService.ListTrash:output_type -> krill.v1.ListTrashResponse
-	6,  // 35: krill.v1.ContentService.RestoreTrash:output_type -> krill.v1.RestoreTrashResponse
-	8,  // 36: krill.v1.ContentService.PurgeTrash:output_type -> krill.v1.PurgeTrashResponse
-	10, // 37: krill.v1.ContentService.EmptyTrash:output_type -> krill.v1.EmptyTrashResponse
-	13, // 38: krill.v1.ContentService.ListContentVideos:output_type -> krill.v1.ListContentVideosResponse
-	16, // 39: krill.v1.ContentService.ListContentClips:output_type -> krill.v1.ListContentClipsResponse
-	19, // 40: krill.v1.ContentService.PreviewReextract:output_type -> krill.v1.PreviewReextractResponse
-	21, // 41: krill.v1.ContentService.ReextractVideos:output_type -> krill.v1.ReextractVideosResponse
-	23, // 42: krill.v1.ContentService.RegenerateEmbeddings:output_type -> krill.v1.RegenerateEmbeddingsResponse
-	25, // 43: krill.v1.ContentService.ReassignClips:output_type -> krill.v1.ReassignClipsResponse
-	28, // 44: krill.v1.ContentService.ListContentJobs:output_type -> krill.v1.ListContentJobsResponse
-	34, // [34:45] is the sub-list for method output_type
-	23, // [23:34] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	40, // 17: krill.v1.ReextractVideosResponse.job:type_name -> krill.v1.ContentJob
+	45, // 18: krill.v1.RecorrectImpact.status:type_name -> krill.v1.VideoStatus
+	22, // 19: krill.v1.PreviewRecorrectResponse.videos:type_name -> krill.v1.RecorrectImpact
+	40, // 20: krill.v1.RecorrectVideosResponse.job:type_name -> krill.v1.ContentJob
+	40, // 21: krill.v1.RegenerateEmbeddingsResponse.job:type_name -> krill.v1.ContentJob
+	40, // 22: krill.v1.DeleteEmbeddingsResponse.job:type_name -> krill.v1.ContentJob
+	35, // 23: krill.v1.PreviewDeleteOldEmbeddingsResponse.old_models:type_name -> krill.v1.OldEmbeddingModel
+	40, // 24: krill.v1.DeleteOldEmbeddingsResponse.job:type_name -> krill.v1.ContentJob
+	1,  // 25: krill.v1.ContentJob.kind:type_name -> krill.v1.ContentJobKind
+	44, // 26: krill.v1.ContentJob.created_by:type_name -> krill.v1.Profile
+	43, // 27: krill.v1.ContentJob.created_at:type_name -> google.protobuf.Timestamp
+	40, // 28: krill.v1.ListContentJobsResponse.jobs:type_name -> krill.v1.ContentJob
+	3,  // 29: krill.v1.ContentService.ListTrash:input_type -> krill.v1.ListTrashRequest
+	5,  // 30: krill.v1.ContentService.RestoreTrash:input_type -> krill.v1.RestoreTrashRequest
+	7,  // 31: krill.v1.ContentService.PurgeTrash:input_type -> krill.v1.PurgeTrashRequest
+	9,  // 32: krill.v1.ContentService.EmptyTrash:input_type -> krill.v1.EmptyTrashRequest
+	12, // 33: krill.v1.ContentService.ListContentVideos:input_type -> krill.v1.ListContentVideosRequest
+	15, // 34: krill.v1.ContentService.ListContentClips:input_type -> krill.v1.ListContentClipsRequest
+	18, // 35: krill.v1.ContentService.PreviewReextract:input_type -> krill.v1.PreviewReextractRequest
+	20, // 36: krill.v1.ContentService.ReextractVideos:input_type -> krill.v1.ReextractVideosRequest
+	27, // 37: krill.v1.ContentService.RegenerateEmbeddings:input_type -> krill.v1.RegenerateEmbeddingsRequest
+	23, // 38: krill.v1.ContentService.PreviewRecorrect:input_type -> krill.v1.PreviewRecorrectRequest
+	25, // 39: krill.v1.ContentService.RecorrectVideos:input_type -> krill.v1.RecorrectVideosRequest
+	29, // 40: krill.v1.ContentService.PreviewDeleteEmbeddings:input_type -> krill.v1.PreviewDeleteEmbeddingsRequest
+	31, // 41: krill.v1.ContentService.DeleteEmbeddings:input_type -> krill.v1.DeleteEmbeddingsRequest
+	33, // 42: krill.v1.ContentService.PreviewDeleteOldEmbeddings:input_type -> krill.v1.PreviewDeleteOldEmbeddingsRequest
+	36, // 43: krill.v1.ContentService.DeleteOldEmbeddings:input_type -> krill.v1.DeleteOldEmbeddingsRequest
+	38, // 44: krill.v1.ContentService.ReassignClips:input_type -> krill.v1.ReassignClipsRequest
+	41, // 45: krill.v1.ContentService.ListContentJobs:input_type -> krill.v1.ListContentJobsRequest
+	4,  // 46: krill.v1.ContentService.ListTrash:output_type -> krill.v1.ListTrashResponse
+	6,  // 47: krill.v1.ContentService.RestoreTrash:output_type -> krill.v1.RestoreTrashResponse
+	8,  // 48: krill.v1.ContentService.PurgeTrash:output_type -> krill.v1.PurgeTrashResponse
+	10, // 49: krill.v1.ContentService.EmptyTrash:output_type -> krill.v1.EmptyTrashResponse
+	13, // 50: krill.v1.ContentService.ListContentVideos:output_type -> krill.v1.ListContentVideosResponse
+	16, // 51: krill.v1.ContentService.ListContentClips:output_type -> krill.v1.ListContentClipsResponse
+	19, // 52: krill.v1.ContentService.PreviewReextract:output_type -> krill.v1.PreviewReextractResponse
+	21, // 53: krill.v1.ContentService.ReextractVideos:output_type -> krill.v1.ReextractVideosResponse
+	28, // 54: krill.v1.ContentService.RegenerateEmbeddings:output_type -> krill.v1.RegenerateEmbeddingsResponse
+	24, // 55: krill.v1.ContentService.PreviewRecorrect:output_type -> krill.v1.PreviewRecorrectResponse
+	26, // 56: krill.v1.ContentService.RecorrectVideos:output_type -> krill.v1.RecorrectVideosResponse
+	30, // 57: krill.v1.ContentService.PreviewDeleteEmbeddings:output_type -> krill.v1.PreviewDeleteEmbeddingsResponse
+	32, // 58: krill.v1.ContentService.DeleteEmbeddings:output_type -> krill.v1.DeleteEmbeddingsResponse
+	34, // 59: krill.v1.ContentService.PreviewDeleteOldEmbeddings:output_type -> krill.v1.PreviewDeleteOldEmbeddingsResponse
+	37, // 60: krill.v1.ContentService.DeleteOldEmbeddings:output_type -> krill.v1.DeleteOldEmbeddingsResponse
+	39, // 61: krill.v1.ContentService.ReassignClips:output_type -> krill.v1.ReassignClipsResponse
+	42, // 62: krill.v1.ContentService.ListContentJobs:output_type -> krill.v1.ListContentJobsResponse
+	46, // [46:63] is the sub-list for method output_type
+	29, // [29:46] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_krill_v1_content_proto_init() }
@@ -2212,7 +3138,7 @@ func file_krill_v1_content_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_krill_v1_content_proto_rawDesc), len(file_krill_v1_content_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   27,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -27,6 +27,29 @@ service ContentService {
   // discard_labels is set.
   rpc ReextractVideos(ReextractVideosRequest) returns (ReextractVideosResponse) {}
   rpc RegenerateEmbeddings(RegenerateEmbeddingsRequest) returns (RegenerateEmbeddingsResponse) {}
+  // PreviewRecorrect says which camera profile version re-correcting each
+  // ZED video would apply, what it moves, and what stops it now.
+  rpc PreviewRecorrect(PreviewRecorrectRequest) returns (PreviewRecorrectResponse) {}
+  // RecorrectVideos corrects ZED videos' frames again from their SVO2s with
+  // their camera's latest profile version, keeping each frame's index, and
+  // moves their labels onto the same spots in the new frames. It fails with
+  // FailedPrecondition when any video is blocked.
+  rpc RecorrectVideos(RecorrectVideosRequest) returns (RecorrectVideosResponse) {}
+  // PreviewDeleteEmbeddings measures the storage deleting embeddings frees.
+  rpc PreviewDeleteEmbeddings(PreviewDeleteEmbeddingsRequest) returns (PreviewDeleteEmbeddingsResponse) {}
+  // DeleteEmbeddings removes clips' embeddings from storage and marks them
+  // not embedded. Tracking them still works, encoding each frame on the GPU
+  // worker, until they are embedded again.
+  rpc DeleteEmbeddings(DeleteEmbeddingsRequest) returns (DeleteEmbeddingsResponse) {}
+  // PreviewDeleteOldEmbeddings measures the embeddings DeleteOldEmbeddings
+  // removes. Fails with FAILED_PRECONDITION when no online GPU worker has
+  // reported its SAM model.
+  rpc PreviewDeleteOldEmbeddings(PreviewDeleteOldEmbeddingsRequest) returns (PreviewDeleteOldEmbeddingsResponse) {}
+  // DeleteOldEmbeddings deletes the embeddings of every clip embedded with a
+  // SAM model no online GPU worker runs, which no worker reads. Fails with
+  // FAILED_PRECONDITION when no online GPU worker has reported its model, or
+  // the current models are not the ones the request names.
+  rpc DeleteOldEmbeddings(DeleteOldEmbeddingsRequest) returns (DeleteOldEmbeddingsResponse) {}
   // ReassignClips gives clips to a user, or releases them.
   rpc ReassignClips(ReassignClipsRequest) returns (ReassignClipsResponse) {}
   // ListContentJobs returns the bulk jobs of the last day, newest first.
@@ -121,6 +144,15 @@ message ContentVideo {
   int32 labeled_frame_count = 12;
   int32 box_count = 13;
   google.protobuf.Timestamp created_at = 14;
+  // Set on ZED recordings.
+  string camera_serial = 15;
+  // The camera profile version the frames were corrected with, or 0.
+  int32 camera_profile_version = 16;
+  // The camera's latest profile version, or 0 when it has none.
+  int32 latest_camera_profile_version = 17;
+  // The version the frames are being corrected with again, or were when
+  // that stopped partway. 0 otherwise.
+  int32 recorrect_version = 18;
 }
 
 message ListContentVideosRequest {}
@@ -204,6 +236,40 @@ message ReextractVideosResponse {
   ContentJob job = 1;
 }
 
+message RecorrectImpact {
+  int64 video_id = 1;
+  string name = 2;
+  VideoStatus status = 3;
+  string camera_serial = 4;
+  // 0 for frames never corrected.
+  int32 from_version = 5;
+  // The camera's latest profile version, which re-correcting applies.
+  int32 to_version = 6;
+  // Counts include clips in the trash, whose labels move too.
+  int32 box_count = 7;
+  int32 keypoint_box_count = 8;
+  int32 gold_frame_count = 9;
+  // Set when the video can't be re-corrected now, like while someone is
+  // labeling it.
+  string blocked = 10;
+}
+
+message PreviewRecorrectRequest {
+  repeated int64 video_ids = 1;
+}
+
+message PreviewRecorrectResponse {
+  repeated RecorrectImpact videos = 1;
+}
+
+message RecorrectVideosRequest {
+  repeated int64 video_ids = 1;
+}
+
+message RecorrectVideosResponse {
+  ContentJob job = 1;
+}
+
 message RegenerateEmbeddingsRequest {
   // Every clip of these videos.
   repeated int64 video_ids = 1;
@@ -215,6 +281,65 @@ message RegenerateEmbeddingsRequest {
 message RegenerateEmbeddingsResponse {
   int32 clips = 1;
   // Unset when no clip needed embeddings.
+  ContentJob job = 2;
+}
+
+message PreviewDeleteEmbeddingsRequest {
+  // Every clip of these videos, including those in the trash.
+  repeated int64 video_ids = 1;
+  repeated int64 clip_ids = 2;
+}
+
+message PreviewDeleteEmbeddingsResponse {
+  int32 clips = 1;
+  // Clips marked embedded, with any model.
+  int32 embedded_clips = 2;
+  // Embeddings in storage. -1 when storage could not be read.
+  int64 size_bytes = 3;
+}
+
+message DeleteEmbeddingsRequest {
+  // Every clip of these videos, including those in the trash.
+  repeated int64 video_ids = 1;
+  repeated int64 clip_ids = 2;
+}
+
+message DeleteEmbeddingsResponse {
+  int32 clips = 1;
+  // Unset when the selection has no clips.
+  ContentJob job = 2;
+}
+
+message PreviewDeleteOldEmbeddingsRequest {}
+
+message PreviewDeleteOldEmbeddingsResponse {
+  // The models whose embeddings stay: those of the online GPU workers, and
+  // the SAM model setting unless every one pins its own.
+  repeated string current_models = 1;
+  // The models whose embeddings go, by name.
+  repeated OldEmbeddingModel old_models = 2;
+  int32 clips = 3;
+  // Embeddings in storage. -1 when storage could not be read.
+  int64 size_bytes = 4;
+  // Clips from an old model with an embed job queued or running. They keep
+  // their embeddings, which that job replaces.
+  int32 embedding_clips = 5;
+}
+
+message OldEmbeddingModel {
+  // Empty for clips embedded before the model was recorded.
+  string model = 1;
+  int32 clips = 2;
+}
+
+message DeleteOldEmbeddingsRequest {
+  // The current models the preview showed.
+  repeated string current_models = 1;
+}
+
+message DeleteOldEmbeddingsResponse {
+  int32 clips = 1;
+  // Unset when no clip has old embeddings.
   ContentJob job = 2;
 }
 
@@ -233,6 +358,8 @@ enum ContentJobKind {
   CONTENT_JOB_KIND_REEXTRACT = 1;
   CONTENT_JOB_KIND_EMBED = 2;
   CONTENT_JOB_KIND_PURGE = 3;
+  CONTENT_JOB_KIND_RECORRECT = 4;
+  CONTENT_JOB_KIND_DELETE_EMBEDDINGS = 5;
 }
 
 message ContentJob {

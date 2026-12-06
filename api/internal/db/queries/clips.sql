@@ -22,15 +22,34 @@ SELECT
 FROM clips c
 WHERE c.id = $1;
 
--- name: SetClipEmbedded :exec
-UPDATE clips SET embedded_at = now(), embeddings_used_at = now(), embed_model = $2 WHERE id = $1;
+-- name: SetClipEmbedded :execrows
+-- Does nothing when the clip's embeddings were deleted since @cleared_at,
+-- read when the embed job started.
+UPDATE clips SET embedded_at = now(), embeddings_used_at = now(), embed_model = @embed_model
+WHERE id = @id AND embeddings_cleared_at IS NOT DISTINCT FROM sqlc.narg(cleared_at)::timestamptz;
+
+-- name: ClearClipEmbeddings :one
+-- Includes clips in the trash, whose embeddings stay in storage too. With
+-- @keep set, only a clip embedded with none of those models is cleared.
+UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_cleared_at = now()
+WHERE id = @id
+    AND (sqlc.narg(keep)::text[] IS NULL OR (embedded_at IS NOT NULL AND embed_model <> ALL(sqlc.narg(keep)::text[])))
+RETURNING video_id, start_frame, frame_count;
+
+-- name: ListOldModelClips :many
+-- Clips embedded with none of the models in @keep, including those in the
+-- trash or in a trashed video, whose embeddings stay in storage too.
+SELECT id, video_id, start_frame, frame_count, embed_model
+FROM clips
+WHERE embedded_at IS NOT NULL AND embed_model <> ALL(@keep::text[])
+ORDER BY video_id, start_frame;
 
 -- name: MarkClipEmbeddingsUsed :execrows
 -- Writes at most once an hour per clip, since every tracking click sends the
 -- embeddings. The first use after embedding always counts, so a fresh
 -- clip's first read shows.
 UPDATE clips SET embeddings_used_at = now()
-WHERE id = $1
+WHERE id = @id
     AND embedded_at IS NOT NULL
     AND (
         embeddings_used_at IS NULL

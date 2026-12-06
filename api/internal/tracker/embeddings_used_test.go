@@ -54,7 +54,7 @@ func TestTaskFramesRecordsEmbeddingsUsedHourly(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := taskFrames(ctx, q, nil, clip, nil); err != nil {
+		if _, err := taskFrames(ctx, q, nil, clip, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,7 +77,7 @@ func TestTaskFramesRecordsEmbeddingsUsedHourly(t *testing.T) {
 		t.Fatalf("marking a clip without embeddings changed %d rows, err %v", n, err)
 	}
 
-	if err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{ID: clipID, EmbedModel: "sam"}); err != nil {
+	if n, err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{ID: clipID, EmbedModel: "sam"}); err != nil || n != 1 {
 		t.Fatal(err)
 	}
 	if e, u := used(); !u.Valid || !u.Time.Equal(e.Time) {

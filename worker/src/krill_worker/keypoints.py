@@ -14,9 +14,9 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 import numpy.typing as npt
-from krill.v1 import annotation_pb2, label_pb2
+from krill.v1 import annotation_pb2, label_pb2, worker_pb2
 
-from krill_worker.orient import largest, ncc, quad
+from krill_worker.orient import OVERRULE, Gravity, largest, ncc, quad, upright_turn
 from krill_worker.prelabelers import Frame
 from krill_worker.track import Box, Mask
 
@@ -30,6 +30,8 @@ Points = npt.NDArray[np.float32]
 Gray = npt.NDArray[np.uint8]
 # SAM's mask of whatever fills a box on the frame being looked at.
 Segment = Callable[[Box], Mask | None]
+# Takes pixels on one frame to where they show on another.
+Homography = npt.NDArray[np.float64]
 
 # The design's side, in pixels, while matching. Frames are at most 1024
 # pixels wide, so prints rarely cover more.
@@ -177,6 +179,9 @@ class Design:
     # Where scores compare, leaving out the border, where a fit that is a
     # little off samples the crate around the print.
     window: npt.NDArray[np.bool_]
+    # The design's width over its height, which ink and corners squeeze
+    # into a square.
+    aspect: float = 1.0
 
 
 def load_design(data: bytes) -> Design:
@@ -201,6 +206,7 @@ def load_design(data: bytes) -> Design:
         ink=small,
         corners=np.array([[0, 0], [s, 0], [s, s], [0, s]], np.float32),
         window=window,
+        aspect=rgb.shape[1] / rgb.shape[0],
     )
 
 
@@ -361,11 +367,12 @@ class Fit:
 
 
 def turned(
-    img: Gray, q: Points, design: Design, area: Gray, cuts: bool = True
+    img: Gray, q: Points, design: Design, area: Gray, cuts: bool = True, up: int | None = None
 ) -> tuple[Fit, float]:
     """q starting from whichever corner best matches the design's top left,
-    with cuts one edge pushed out behind a crate's wall if that matches
-    better, and how far ahead of the next best turn that is.
+    or from corner up when gravity says which that is, with cuts one edge
+    pushed out behind a crate's wall if that matches better, and how far
+    ahead of the next best turn that is.
 
     Looking for the wall before the turn: a sheet whose lower half a wall
     hides squeezes the whole design into the half that shows, which matches
@@ -376,7 +383,7 @@ def turned(
         behind_wall(img, t, design, area) if cuts else Fit(t, score(img, t, design, area))
         for t in (np.roll(q, -k, axis=0) for k in range(4))
     ]
-    best = max(fits, key=lambda f: f.score)
+    best = max(fits, key=lambda f: f.score) if up is None else fits[up]
     runner_up = max(f.score for f in fits if f is not best)
     return best, best.score - runner_up
 
@@ -403,6 +410,7 @@ def find_print(
     design: Design,
     guess: Points | None,
     segment: Segment | None = None,
+    gravity: Gravity | None = None,
 ) -> tuple[Points, list[int]] | None:
     """The print's corners in design order and whether each shows, or None.
 
@@ -421,7 +429,7 @@ def find_print(
         if outline is None:
             return None
         q = quad(outline)
-        found, sure = read(img, q, design, area)
+        found, sure = read(img, q, design, area, gravity)
         if not sure or clipped(q, sheet.shape):
             return None
         return found.corners, found.visibility(sheet)
@@ -444,7 +452,9 @@ def find_print(
     return best, cut_off(img, Fit(best, best_score), design, area).visibility(sheet)
 
 
-def read(img: Gray, q: Points, design: Design, area: Gray) -> tuple[Fit, bool]:
+def read(
+    img: Gray, q: Points, design: Design, area: Gray, gravity: Gravity | None = None
+) -> tuple[Fit, bool]:
     """q in the design's order, and whether it reads clearly enough to be
     found unprompted: in full view, or else with a crate's wall cutting it
     off.
@@ -452,13 +462,19 @@ def read(img: Gray, q: Points, design: Design, area: Gray) -> tuple[Fit, bool]:
     Only a sheet that doesn't match in full view has its edges pushed far
     out. One that does has at most a little of it hidden, and pushing its
     edges far out finds walls that aren't there.
+
+    A print gravity shows hanging upright is read from the turn that puts its
+    top up, so a design that matches itself turned needn't pick its own turn,
+    and one that clearly reads turned the other way isn't found.
     """
-    found, margin = turned(img, q, design, area, cuts=False)
-    if found.score >= MIN_FOUND_SCORE and margin >= MIN_TURN_MARGIN:
+    up = None if gravity is None else upright_turn(q, gravity, design.aspect)
+    least = MIN_TURN_MARGIN if up is None else -OVERRULE
+    found, margin = turned(img, q, design, area, cuts=False, up=up)
+    if found.score >= MIN_FOUND_SCORE and margin >= least:
         return cut_off(img, found, design, area), True
-    found, margin = turned(img, q, design, area)
+    found, margin = turned(img, q, design, area, up=up)
     sure = found.cut is not None and found.score >= MIN_CUT_FOUND_SCORE
-    return found, sure and margin >= MIN_TURN_MARGIN
+    return found, sure and margin >= least
 
 
 def cut_off(img: Gray, found: Fit, design: Design, area: Gray) -> Fit:
@@ -543,7 +559,7 @@ def print_visibility(
 
 
 def motion(
-    prev: Gray, gray: Gray, prev_mask: Mask, mask: Mask | None
+    prev: Gray, gray: Gray, prev_mask: Mask, mask: Mask | None, turn: Homography | None = None
 ) -> npt.NDArray[np.float64] | None:
     """The object's motion between frames as a homography, from features
     that flow inside its mask and back to where they started.
@@ -551,16 +567,17 @@ def motion(
     Features on the floor around the object are left out. The floor sits
     lower than a crate's rim, so it moves less as the camera moves, and
     following it drags the rim's keypoints down the crate's walls.
+
+    Given how the camera's turn alone moves the image, flow starts each
+    feature from where the turn takes it. A fast turn moves the image further
+    than flow searches from a feature's old spot.
     """
     region = cv2.erode(prev_mask.astype(np.uint8) * 255, np.ones((7, 7), np.uint8))
-    p0 = cv2.goodFeaturesToTrack(prev, MAX_FEATURES, 0.01, 5, mask=region)
-    if p0 is not None and len(p0) >= MIN_FEATURES:
-        p1, ok1, _ = cv2.calcOpticalFlowPyrLK(
-            prev, gray, p0, np.empty_like(p0), winSize=(21, 21), maxLevel=4
-        )
-        back, ok2, _ = cv2.calcOpticalFlowPyrLK(
-            gray, prev, p1, np.empty_like(p1), winSize=(21, 21), maxLevel=4
-        )
+    found = cv2.goodFeaturesToTrack(prev, MAX_FEATURES, 0.01, 5, mask=region)
+    if found is not None and len(found) >= MIN_FEATURES:
+        p0 = np.asarray(found, np.float32)
+        p1, ok1 = flow(prev, gray, p0, turn)
+        back, ok2 = flow(gray, prev, p1, None if turn is None else np.linalg.inv(turn))
         good = (
             (ok1[:, 0] == 1)
             & (ok2[:, 0] == 1)
@@ -573,6 +590,47 @@ def motion(
     if mask is None:
         return None
     return box_motion(prev_mask, mask)
+
+
+def flow(
+    a: Gray, b: Gray, points: Points, guess: Homography | None
+) -> tuple[Points, npt.NDArray[np.uint8]]:
+    """Where points on a show on b, and whether flow found them, searched
+    for from where guess takes them, if given."""
+    if guess is None:
+        p, ok, _ = cv2.calcOpticalFlowPyrLK(
+            a, b, points, np.empty_like(points), winSize=(21, 21), maxLevel=4
+        )
+    else:
+        start = cv2.perspectiveTransform(points.astype(np.float64), guess).astype(np.float32)
+        p, ok, _ = cv2.calcOpticalFlowPyrLK(
+            a,
+            b,
+            points,
+            start,
+            winSize=(21, 21),
+            maxLevel=4,
+            flags=cv2.OPTFLOW_USE_INITIAL_FLOW,
+        )
+    return np.asarray(p, np.float32), np.asarray(ok, np.uint8)
+
+
+def turn_of(turn: worker_pb2.CameraTurn, shape: tuple[int, ...]) -> Homography:
+    """How the camera's turn alone moves a frame of shape's pixels: K·R·K⁻¹."""
+    h, w = shape[:2]
+    k = np.array(
+        [[turn.fx * w, 0, turn.cx * w], [0, turn.fy * h, turn.cy * h], [0, 0, 1]], np.float64
+    )
+    q = np.array([turn.w, turn.x, turn.y, turn.z], np.float64)
+    qw, qx, qy, qz = q / np.linalg.norm(q)
+    r = np.array(
+        [
+            [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+            [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+            [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
+        ]
+    )
+    return np.asarray(k @ r @ np.linalg.inv(k), np.float64)
 
 
 def box_motion(prev_mask: Mask, mask: Mask) -> npt.NDArray[np.float64] | None:
@@ -808,14 +866,21 @@ class KeypointTracker:
         self.given[placed] = labeled[placed, 2]
         self.learn(self.points)
 
-    def step(self, rgb: Frame, mask: Mask | None, segment: Segment | None = None) -> Keypoints:
-        """The keypoints on the next frame, in pixels."""
+    def step(
+        self,
+        rgb: Frame,
+        mask: Mask | None,
+        segment: Segment | None = None,
+        turn: Homography | None = None,
+    ) -> Keypoints:
+        """The keypoints on the next frame, in pixels, given how the camera's
+        turn since the last frame moved the image, if known."""
         gray = np.asarray(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), np.uint8)
         before = self.points.copy()
         labeled = self.points[:, 2] > UNLABELED
         if self.prev is not None and labeled.any():
             prev_gray, prev_mask = self.prev
-            h = motion(prev_gray, gray, prev_mask, mask)
+            h = motion(prev_gray, gray, prev_mask, mask, turn)
             if h is None:
                 self.points[:, 2] = UNLABELED
             else:

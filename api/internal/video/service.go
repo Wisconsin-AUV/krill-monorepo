@@ -3,6 +3,7 @@ package video
 import (
 	"context"
 	"errors"
+	"math"
 	"path/filepath"
 	"strings"
 	"time"
@@ -206,6 +207,15 @@ func (s *Service) UpdateVideo(ctx context.Context, req *krillv1.UpdateVideoReque
 			return nil, rpc.Invalid("unknown split %v", req.GetSplit())
 		}
 		params.Split = pgtype.Text{String: split, Valid: true}
+	}
+	if req.FieldOfView != nil {
+		params.SetFieldOfView = true
+		if fov := req.GetFieldOfView(); fov != 0 {
+			if math.IsNaN(fov) || fov <= 0 || fov >= 180 {
+				return nil, rpc.Invalid("field of view must be between 0 and 180 degrees")
+			}
+			params.FieldOfView = pgtype.Float8{Float64: fov, Valid: true}
+		}
 	}
 
 	tx, err := s.pool.Begin(ctx)

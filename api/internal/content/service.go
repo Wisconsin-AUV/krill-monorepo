@@ -45,6 +45,8 @@ type Service struct {
 	nodes   *compute.Registry
 	// retention is the live trash retention in days. 0 keeps items.
 	retention func() int
+	// samModel is the live SAM model setting.
+	samModel func() string
 }
 
 func NewService(pool *pgxpool.Pool, store *storage.Store, jobs *river.Client[pgx.Tx], nodes *compute.Registry, retention func() int) *Service {
@@ -59,6 +61,13 @@ func NewService(pool *pgxpool.Pool, store *storage.Store, jobs *river.Client[pgx
 	}
 }
 
+// WithModel reads the SAM model setting from model, which unpinned GPU
+// workers switch to.
+func (s *Service) WithModel(model func() string) *Service {
+	s.samModel = model
+	return s
+}
+
 // currentModel is the SAM model of the most recently seen GPU worker.
 // Embeddings from any other model are stale.
 func (s *Service) currentModel() string {
@@ -71,14 +80,17 @@ func (s *Service) currentModel() string {
 }
 
 var kindToProto = map[string]krillv1.ContentJobKind{
-	kindReextract: krillv1.ContentJobKind_CONTENT_JOB_KIND_REEXTRACT,
-	kindEmbed:     krillv1.ContentJobKind_CONTENT_JOB_KIND_EMBED,
-	trash.JobKind: krillv1.ContentJobKind_CONTENT_JOB_KIND_PURGE,
+	kindReextract:        krillv1.ContentJobKind_CONTENT_JOB_KIND_REEXTRACT,
+	kindEmbed:            krillv1.ContentJobKind_CONTENT_JOB_KIND_EMBED,
+	trash.JobKind:        krillv1.ContentJobKind_CONTENT_JOB_KIND_PURGE,
+	kindRecorrect:        krillv1.ContentJobKind_CONTENT_JOB_KIND_RECORRECT,
+	kindDeleteEmbeddings: krillv1.ContentJobKind_CONTENT_JOB_KIND_DELETE_EMBEDDINGS,
 }
 
 const (
-	kindReextract = "reextract"
-	kindEmbed     = "embed"
+	kindReextract        = "reextract"
+	kindEmbed            = "embed"
+	kindDeleteEmbeddings = "delete_embeddings"
 )
 
 func (s *Service) createJob(ctx context.Context, q *db.Queries, kind, summary string, ids []int64) (*krillv1.ContentJob, error) {

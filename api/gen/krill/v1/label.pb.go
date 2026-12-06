@@ -210,6 +210,15 @@ type LabelType struct {
 	UnposedBoxCount int32 `protobuf:"varint,18,opt,name=unposed_box_count,json=unposedBoxCount,proto3" json:"unposed_box_count,omitempty"`
 	// Boxes with keypoints labeled, counting tracks in the trash.
 	PosedBoxCount int32 `protobuf:"varint,19,opt,name=posed_box_count,json=posedBoxCount,proto3" json:"posed_box_count,omitempty"`
+	// The object's real longest side in meters, 0 when unknown. Underwater
+	// augmentation tells from it how far away a box's object is.
+	Size float64 `protobuf:"fixed64,20,opt,name=size,proto3" json:"size,omitempty"`
+	// The least and most a box's object may measure along its longest side in
+	// meters, from the depth of ZED frames. Frames with a box outside go to
+	// review. 0 takes the bound from size, as size divided or multiplied by
+	// 1.5, or leaves it open when size is unknown too.
+	SizeMin       float64 `protobuf:"fixed64,21,opt,name=size_min,json=sizeMin,proto3" json:"size_min,omitempty"`
+	SizeMax       float64 `protobuf:"fixed64,22,opt,name=size_max,json=sizeMax,proto3" json:"size_max,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -373,6 +382,27 @@ func (x *LabelType) GetUnposedBoxCount() int32 {
 func (x *LabelType) GetPosedBoxCount() int32 {
 	if x != nil {
 		return x.PosedBoxCount
+	}
+	return 0
+}
+
+func (x *LabelType) GetSize() float64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *LabelType) GetSizeMin() float64 {
+	if x != nil {
+		return x.SizeMin
+	}
+	return 0
+}
+
+func (x *LabelType) GetSizeMax() float64 {
+	if x != nil {
+		return x.SizeMax
 	}
 	return 0
 }
@@ -703,6 +733,9 @@ type CreateLabelTypeRequest struct {
 	Keypoints     []*KeypointDef         `protobuf:"bytes,8,rep,name=keypoints,proto3" json:"keypoints,omitempty"`
 	Quads         []*KeypointQuad        `protobuf:"bytes,9,rep,name=quads,proto3" json:"quads,omitempty"`
 	Edges         []*KeypointEdge        `protobuf:"bytes,10,rep,name=edges,proto3" json:"edges,omitempty"`
+	Size          float64                `protobuf:"fixed64,11,opt,name=size,proto3" json:"size,omitempty"`
+	SizeMin       float64                `protobuf:"fixed64,12,opt,name=size_min,json=sizeMin,proto3" json:"size_min,omitempty"`
+	SizeMax       float64                `protobuf:"fixed64,13,opt,name=size_max,json=sizeMax,proto3" json:"size_max,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -807,6 +840,27 @@ func (x *CreateLabelTypeRequest) GetEdges() []*KeypointEdge {
 	return nil
 }
 
+func (x *CreateLabelTypeRequest) GetSize() float64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *CreateLabelTypeRequest) GetSizeMin() float64 {
+	if x != nil {
+		return x.SizeMin
+	}
+	return 0
+}
+
+func (x *CreateLabelTypeRequest) GetSizeMax() float64 {
+	if x != nil {
+		return x.SizeMax
+	}
+	return 0
+}
+
 type CreateLabelTypeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LabelType     *LabelType             `protobuf:"bytes,1,opt,name=label_type,json=labelType,proto3" json:"label_type,omitempty"`
@@ -868,6 +922,9 @@ type UpdateLabelTypeRequest struct {
 	// Boxes' labeled keypoints follow it, and keypoints no entry names are
 	// cleared from them. Empty keeps each keypoint at its index.
 	KeypointOrigins []int32 `protobuf:"varint,12,rep,packed,name=keypoint_origins,json=keypointOrigins,proto3" json:"keypoint_origins,omitempty"`
+	Size            float64 `protobuf:"fixed64,13,opt,name=size,proto3" json:"size,omitempty"`
+	SizeMin         float64 `protobuf:"fixed64,14,opt,name=size_min,json=sizeMin,proto3" json:"size_min,omitempty"`
+	SizeMax         float64 `protobuf:"fixed64,15,opt,name=size_max,json=sizeMax,proto3" json:"size_max,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -984,6 +1041,27 @@ func (x *UpdateLabelTypeRequest) GetKeypointOrigins() []int32 {
 		return x.KeypointOrigins
 	}
 	return nil
+}
+
+func (x *UpdateLabelTypeRequest) GetSize() float64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *UpdateLabelTypeRequest) GetSizeMin() float64 {
+	if x != nil {
+		return x.SizeMin
+	}
+	return 0
+}
+
+func (x *UpdateLabelTypeRequest) GetSizeMax() float64 {
+	if x != nil {
+		return x.SizeMax
+	}
+	return 0
 }
 
 type UpdateLabelTypeResponse struct {
@@ -2947,7 +3025,7 @@ const file_krill_v1_label_proto_rawDesc = "" +
 	"\x14krill/v1/label.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14krill/v1/stats.proto\">\n" +
 	"\x0eLabelAttribute\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
-	"\aoptions\x18\x02 \x03(\tR\aoptions\"\xb9\x05\n" +
+	"\aoptions\x18\x02 \x03(\tR\aoptions\"\x83\x06\n" +
 	"\tLabelType\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -2971,7 +3049,10 @@ const file_krill_v1_label_proto_rawDesc = "" +
 	"\x05quads\x18\x10 \x03(\v2\x16.krill.v1.KeypointQuadR\x05quads\x12,\n" +
 	"\x05edges\x18\x11 \x03(\v2\x16.krill.v1.KeypointEdgeR\x05edges\x12*\n" +
 	"\x11unposed_box_count\x18\x12 \x01(\x05R\x0funposedBoxCount\x12&\n" +
-	"\x0fposed_box_count\x18\x13 \x01(\x05R\rposedBoxCount\"I\n" +
+	"\x0fposed_box_count\x18\x13 \x01(\x05R\rposedBoxCount\x12\x12\n" +
+	"\x04size\x18\x14 \x01(\x01R\x04size\x12\x19\n" +
+	"\bsize_min\x18\x15 \x01(\x01R\asizeMin\x12\x19\n" +
+	"\bsize_max\x18\x16 \x01(\x01R\asizeMax\"I\n" +
 	"\vKeypointDef\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\x06mirror\x18\x02 \x01(\x05H\x00R\x06mirror\x88\x01\x01B\t\n" +
@@ -2991,7 +3072,7 @@ const file_krill_v1_label_proto_rawDesc = "" +
 	"\x15ListLabelTypesRequest\"N\n" +
 	"\x16ListLabelTypesResponse\x124\n" +
 	"\vlabel_types\x18\x01 \x03(\v2\x13.krill.v1.LabelTypeR\n" +
-	"labelTypes\"\xff\x02\n" +
+	"labelTypes\"\xc9\x03\n" +
 	"\x16CreateLabelTypeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05color\x18\x02 \x01(\tR\x05color\x12 \n" +
@@ -3005,10 +3086,13 @@ const file_krill_v1_label_proto_rawDesc = "" +
 	"\tkeypoints\x18\b \x03(\v2\x15.krill.v1.KeypointDefR\tkeypoints\x12,\n" +
 	"\x05quads\x18\t \x03(\v2\x16.krill.v1.KeypointQuadR\x05quads\x12,\n" +
 	"\x05edges\x18\n" +
-	" \x03(\v2\x16.krill.v1.KeypointEdgeR\x05edges\"M\n" +
+	" \x03(\v2\x16.krill.v1.KeypointEdgeR\x05edges\x12\x12\n" +
+	"\x04size\x18\v \x01(\x01R\x04size\x12\x19\n" +
+	"\bsize_min\x18\f \x01(\x01R\asizeMin\x12\x19\n" +
+	"\bsize_max\x18\r \x01(\x01R\asizeMax\"M\n" +
 	"\x17CreateLabelTypeResponse\x122\n" +
 	"\n" +
-	"label_type\x18\x01 \x01(\v2\x13.krill.v1.LabelTypeR\tlabelType\"\xba\x03\n" +
+	"label_type\x18\x01 \x01(\v2\x13.krill.v1.LabelTypeR\tlabelType\"\x84\x04\n" +
 	"\x16UpdateLabelTypeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -3024,7 +3108,10 @@ const file_krill_v1_label_proto_rawDesc = "" +
 	"\x05quads\x18\n" +
 	" \x03(\v2\x16.krill.v1.KeypointQuadR\x05quads\x12,\n" +
 	"\x05edges\x18\v \x03(\v2\x16.krill.v1.KeypointEdgeR\x05edges\x12)\n" +
-	"\x10keypoint_origins\x18\f \x03(\x05R\x0fkeypointOrigins\"M\n" +
+	"\x10keypoint_origins\x18\f \x03(\x05R\x0fkeypointOrigins\x12\x12\n" +
+	"\x04size\x18\r \x01(\x01R\x04size\x12\x19\n" +
+	"\bsize_min\x18\x0e \x01(\x01R\asizeMin\x12\x19\n" +
+	"\bsize_max\x18\x0f \x01(\x01R\asizeMax\"M\n" +
 	"\x17UpdateLabelTypeResponse\x122\n" +
 	"\n" +
 	"label_type\x18\x01 \x01(\v2\x13.krill.v1.LabelTypeR\tlabelType\"(\n" +
