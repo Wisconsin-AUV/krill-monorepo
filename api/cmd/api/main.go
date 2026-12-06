@@ -233,6 +233,8 @@ func run(logHub *logs.Hub) error {
 	river.AddWorker(workers, embedding.NewCleanupWorker(pool, store,
 		func() int { return live.Load().cfg.EmbedRetentionDays },
 		func() ([]string, error) { return embedding.CurrentModels(nodes.Workers(), live.Load().cfg.SamModel) }))
+	embedCap := func() int64 { return live.Load().cfg.EmbedCapBytes() }
+	river.AddWorker(workers, embedding.NewCapWorker(pool, store, embedCap))
 	river.AddWorker(workers, tracker.NewOrientWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewDepthWorker(pool, store, dispatcher))
 	river.AddWorker(workers, boxsize.NewWorker(pool, store))
@@ -340,7 +342,7 @@ func run(logHub *logs.Hub) error {
 		Nodes:      nodes,
 		Dispatcher: dispatcher,
 	}), rpcOpts))
-	mux.Handle(krillv1connect.NewStorageServiceHandler(storagescan.NewService(pool, jobs), rpcOpts))
+	mux.Handle(krillv1connect.NewStorageServiceHandler(storagescan.NewService(pool, jobs).WithEmbeddings(store, embedCap), rpcOpts))
 	mux.Handle(krillv1connect.NewDatabaseServiceHandler(backup.NewService(pool, store, jobs, liveConfig), rpcOpts))
 	mux.Handle(krillv1connect.NewLogServiceHandler(logs.NewService(logHub), rpcOpts))
 	mux.Handle(krillv1connect.NewContentServiceHandler(content.NewService(pool, store, jobs, nodes, trashRetention).

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
@@ -67,7 +68,17 @@ func (w *EmbedWorker) Work(ctx context.Context, job *river.Job[ingest.EmbedArgs]
 	if err != nil {
 		return err
 	}
-	n, err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{ID: clipID, EmbedModel: model, ClearedAt: clip.EmbeddingsClearedAt})
+	// An unknown size is measured later, which beats embedding again.
+	size, sizeErr := embedding.Size(ctx, w.store, clip.VideoID, clip.StartFrame, clip.FrameCount)
+	if sizeErr != nil {
+		slog.Warn("measure clip embeddings", "clip_id", clipID, "err", sizeErr)
+	}
+	n, err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{
+		ID:             clipID,
+		EmbedModel:     model,
+		EmbeddingBytes: pgtype.Int8{Int64: size, Valid: sizeErr == nil},
+		ClearedAt:      clip.EmbeddingsClearedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("mark clip embedded: %w", err)
 	}
@@ -80,7 +91,14 @@ func (w *EmbedWorker) Work(ctx context.Context, job *river.Job[ingest.EmbedArgs]
 		slog.Info("clip embeddings deleted while embedding it, removed the new ones too", "clip_id", clipID, "bytes", freed)
 		return nil
 	}
-	slog.Info("clip embedded", "clip_id", clipID, "frames", len(frames), "model", model)
+	slog.Info("clip embedded", "clip_id", clipID, "frames", len(frames), "model", model, "bytes", size)
+	jobs, err := river.ClientFromContextSafely[pgx.Tx](ctx)
+	if err == nil {
+		_, err = jobs.Insert(ctx, embedding.CapArgs{ClipID: clipID}, nil)
+	}
+	if err != nil {
+		slog.Warn("queue the embedding cap", "clip_id", clipID, "err", err)
+	}
 	return nil
 }
 

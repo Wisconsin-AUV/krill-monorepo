@@ -25,14 +25,16 @@ WHERE c.id = $1;
 -- name: SetClipEmbedded :execrows
 -- Does nothing when the clip's embeddings were deleted since @cleared_at,
 -- read when the embed job started.
-UPDATE clips SET embedded_at = now(), embeddings_used_at = now(), embed_model = @embed_model
+UPDATE clips SET embedded_at = now(), embeddings_used_at = now(), embed_model = @embed_model,
+    embedding_bytes = sqlc.narg(embedding_bytes)
 WHERE id = @id AND embeddings_cleared_at IS NOT DISTINCT FROM sqlc.narg(cleared_at)::timestamptz;
 
 -- name: ClearClipEmbeddings :one
 -- Includes clips in the trash, whose embeddings stay in storage too. With
 -- @keep set, only a clip embedded with none of those models is cleared, and
 -- with @used_before set, only one whose embeddings were last used before it.
-UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_used_at = NULL, embeddings_cleared_at = now()
+UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_used_at = NULL, embedding_bytes = NULL,
+    embeddings_cleared_at = now()
 WHERE id = @id
     AND (sqlc.narg(keep)::text[] IS NULL OR (embedded_at IS NOT NULL AND embed_model <> ALL(sqlc.narg(keep)::text[])))
     AND (sqlc.narg(used_before)::timestamptz IS NULL OR embeddings_used_at < sqlc.narg(used_before))
@@ -45,6 +47,27 @@ SELECT id, video_id, start_frame, frame_count, embeddings_used_at
 FROM clips
 WHERE embedded_at IS NOT NULL AND embeddings_used_at < @used_before
 ORDER BY embeddings_used_at, id;
+
+-- name: ListUnmeasuredEmbeddedClips :many
+SELECT id, video_id, start_frame, frame_count
+FROM clips
+WHERE embedded_at IS NOT NULL AND embedding_bytes IS NULL
+ORDER BY id;
+
+-- name: RecordClipEmbeddingBytes :exec
+-- Leaves a clip alone that was cleared or embedded again while it was
+-- measured.
+UPDATE clips SET embedding_bytes = @embedding_bytes
+WHERE id = @id AND embedded_at IS NOT NULL AND embedding_bytes IS NULL;
+
+-- name: GetEmbeddingUsage :one
+-- Includes clips in the trash, whose embeddings stay in storage too.
+SELECT
+    coalesce(sum(embedding_bytes), 0)::bigint AS bytes,
+    count(*) AS clips,
+    count(*) FILTER (WHERE embedding_bytes IS NULL) AS unmeasured
+FROM clips
+WHERE embedded_at IS NOT NULL;
 
 -- name: ListOldModelClips :many
 -- Clips embedded with none of the models in @keep, including those in the

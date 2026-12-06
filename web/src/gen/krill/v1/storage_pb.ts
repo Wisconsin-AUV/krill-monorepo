@@ -12,7 +12,7 @@ import type { Message, UnknownEnum } from "@bufbuild/protobuf";
  * Describes the file krill/v1/storage.proto.
  */
 export const file_krill_v1_storage: GenFile = /*@__PURE__*/
-  fileDesc("ChZrcmlsbC92MS9zdG9yYWdlLnByb3RvEghrcmlsbC52MSK0AQoOT2JqZWN0Q2F0ZWdvcnkSIgoEa2luZBgBIAEoDjIULmtyaWxsLnYxLk9iamVjdEtpbmQSDQoFYnl0ZXMYAiABKAQSDwoHb2JqZWN0cxgDIAEoAxIUCgxvcnBoYW5fYnl0ZXMYBCABKAQSFgoOb3JwaGFuX29iamVjdHMYBSABKAMSFwoPbWlzc2luZ19vYmplY3RzGAYgASgDEhcKD21pc3Npbmdfc2FtcGxlcxgHIAMoCSKqAQoKVmlkZW9Vc2FnZRIQCgh2aWRlb19pZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2ZyYW1lX2J5dGVzGAMgASgEEg4KBmZyYW1lcxgEIAEoAxIXCg9lbWJlZGRpbmdfYnl0ZXMYBSABKAQSEgoKZW1iZWRkaW5ncxgGIAEoAxIUCgxzb3VyY2VfYnl0ZXMYByABKAQSFAoMb3JwaGFuX2J5dGVzGAggASgEInkKBk9ycGhhbhILCgNrZXkYASABKAkSIgoEa2luZBgCIAEoDjIULmtyaWxsLnYxLk9iamVjdEtpbmQSDQoFYnl0ZXMYAyABKAQSLwoLbW9kaWZpZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wItQBCg5TdG9yYWdlQ2xlYW51cBIjCgZzdGF0dXMYASABKA4yEy5rcmlsbC52MS5Kb2JTdGF0dXMSFAoMcmVxdWVzdGVkX2J5GAIgASgJEi8KC2ZpbmlzaGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9kZWxldGVkX29iamVjdHMYBCABKAMSFQoNZGVsZXRlZF9ieXRlcxgFIAEoBBIXCg9za2lwcGVkX29iamVjdHMYBiABKAMSDQoFZXJyb3IYByABKAkiwwIKC1N0b3JhZ2VTY2FuEgoKAmlkGAEgASgDEiMKBnN0YXR1cxgCIAEoDjITLmtyaWxsLnYxLkpvYlN0YXR1cxINCgVlcnJvchgDIAEoCRIUCgxyZXF1ZXN0ZWRfYnkYBCABKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCmNhdGVnb3JpZXMYByADKAsyGC5rcmlsbC52MS5PYmplY3RDYXRlZ29yeRIkCgZ2aWRlb3MYCCADKAsyFC5rcmlsbC52MS5WaWRlb1VzYWdlEikKB2NsZWFudXAYCSABKAsyGC5rcmlsbC52MS5TdG9yYWdlQ2xlYW51cCIZChdHZXRTdG9yYWdlUmVwb3J0UmVxdWVzdCKLAQoYR2V0U3RvcmFnZVJlcG9ydFJlc3BvbnNlEiMKBHNjYW4YASABKAsyFS5rcmlsbC52MS5TdG9yYWdlU2NhbhInCghwcmV2aW91cxgCIAEoCzIVLmtyaWxsLnYxLlN0b3JhZ2VTY2FuEiEKB29ycGhhbnMYAyADKAsyEC5rcmlsbC52MS5PcnBoYW4iFAoSU2NhblN0b3JhZ2VSZXF1ZXN0IjoKE1NjYW5TdG9yYWdlUmVzcG9uc2USIwoEc2NhbhgBIAEoCzIVLmtyaWxsLnYxLlN0b3JhZ2VTY2FuIigKFUNsZWFuVXBTdG9yYWdlUmVxdWVzdBIPCgdzY2FuX2lkGAEgASgDIj0KFkNsZWFuVXBTdG9yYWdlUmVzcG9uc2USIwoEc2NhbhgBIAEoCzIVLmtyaWxsLnYxLlN0b3JhZ2VTY2FuKogCCgpPYmplY3RLaW5kEhsKF09CSkVDVF9LSU5EX1VOU1BFQ0lGSUVEEAASFgoST0JKRUNUX0tJTkRfU09VUkNFEAESFQoRT0JKRUNUX0tJTkRfRlJBTUUQAhIZChVPQkpFQ1RfS0lORF9FTUJFRERJTkcQAxIWChJPQkpFQ1RfS0lORF9FWFBPUlQQBBIdChlPQkpFQ1RfS0lORF9MQUJFTF9FWEFNUExFEAUSFgoST0JKRUNUX0tJTkRfQkFDS1VQEAYSFgoST0JKRUNUX0tJTkRfVVBMT0FEEAcSFQoRT0JKRUNUX0tJTkRfT1RIRVIQCBIVChFPQkpFQ1RfS0lORF9NT0RFTBAJKoIBCglKb2JTdGF0dXMSGgoWSk9CX1NUQVRVU19VTlNQRUNJRklFRBAAEhUKEUpPQl9TVEFUVVNfUVVFVUVEEAESFgoSSk9CX1NUQVRVU19SVU5OSU5HEAISEwoPSk9CX1NUQVRVU19ET05FEAMSFQoRSk9CX1NUQVRVU19GQUlMRUQQBDKSAgoOU3RvcmFnZVNlcnZpY2USWwoQR2V0U3RvcmFnZVJlcG9ydBIhLmtyaWxsLnYxLkdldFN0b3JhZ2VSZXBvcnRSZXF1ZXN0GiIua3JpbGwudjEuR2V0U3RvcmFnZVJlcG9ydFJlc3BvbnNlIgASTAoLU2NhblN0b3JhZ2USHC5rcmlsbC52MS5TY2FuU3RvcmFnZVJlcXVlc3QaHS5rcmlsbC52MS5TY2FuU3RvcmFnZVJlc3BvbnNlIgASVQoOQ2xlYW5VcFN0b3JhZ2USHy5rcmlsbC52MS5DbGVhblVwU3RvcmFnZVJlcXVlc3QaIC5rcmlsbC52MS5DbGVhblVwU3RvcmFnZVJlc3BvbnNlIgBCjQEKDGNvbS5rcmlsbC52MUIMU3RvcmFnZVByb3RvUAFaLmdpdGh1Yi5jb20vd2F1di9rcmlsbC9hcGkvZ2VuL2tyaWxsL3YxO2tyaWxsdjGiAgNLWFiqAghLcmlsbC5WMcoCCEtyaWxsXFYx4gIUS3JpbGxcVjFcR1BCTWV0YWRhdGHqAglLcmlsbDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChZrcmlsbC92MS9zdG9yYWdlLnByb3RvEghrcmlsbC52MSK0AQoOT2JqZWN0Q2F0ZWdvcnkSIgoEa2luZBgBIAEoDjIULmtyaWxsLnYxLk9iamVjdEtpbmQSDQoFYnl0ZXMYAiABKAQSDwoHb2JqZWN0cxgDIAEoAxIUCgxvcnBoYW5fYnl0ZXMYBCABKAQSFgoOb3JwaGFuX29iamVjdHMYBSABKAMSFwoPbWlzc2luZ19vYmplY3RzGAYgASgDEhcKD21pc3Npbmdfc2FtcGxlcxgHIAMoCSKqAQoKVmlkZW9Vc2FnZRIQCgh2aWRlb19pZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2ZyYW1lX2J5dGVzGAMgASgEEg4KBmZyYW1lcxgEIAEoAxIXCg9lbWJlZGRpbmdfYnl0ZXMYBSABKAQSEgoKZW1iZWRkaW5ncxgGIAEoAxIUCgxzb3VyY2VfYnl0ZXMYByABKAQSFAoMb3JwaGFuX2J5dGVzGAggASgEInkKBk9ycGhhbhILCgNrZXkYASABKAkSIgoEa2luZBgCIAEoDjIULmtyaWxsLnYxLk9iamVjdEtpbmQSDQoFYnl0ZXMYAyABKAQSLwoLbW9kaWZpZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wItQBCg5TdG9yYWdlQ2xlYW51cBIjCgZzdGF0dXMYASABKA4yEy5rcmlsbC52MS5Kb2JTdGF0dXMSFAoMcmVxdWVzdGVkX2J5GAIgASgJEi8KC2ZpbmlzaGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9kZWxldGVkX29iamVjdHMYBCABKAMSFQoNZGVsZXRlZF9ieXRlcxgFIAEoBBIXCg9za2lwcGVkX29iamVjdHMYBiABKAMSDQoFZXJyb3IYByABKAkiwwIKC1N0b3JhZ2VTY2FuEgoKAmlkGAEgASgDEiMKBnN0YXR1cxgCIAEoDjITLmtyaWxsLnYxLkpvYlN0YXR1cxINCgVlcnJvchgDIAEoCRIUCgxyZXF1ZXN0ZWRfYnkYBCABKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCmNhdGVnb3JpZXMYByADKAsyGC5rcmlsbC52MS5PYmplY3RDYXRlZ29yeRIkCgZ2aWRlb3MYCCADKAsyFC5rcmlsbC52MS5WaWRlb1VzYWdlEikKB2NsZWFudXAYCSABKAsyGC5rcmlsbC52MS5TdG9yYWdlQ2xlYW51cCJBCg5FbWJlZGRpbmdVc2FnZRINCgVieXRlcxgBIAEoBBINCgVjbGlwcxgCIAEoAxIRCgljYXBfYnl0ZXMYAyABKAQiGQoXR2V0U3RvcmFnZVJlcG9ydFJlcXVlc3QiuQEKGEdldFN0b3JhZ2VSZXBvcnRSZXNwb25zZRIjCgRzY2FuGAEgASgLMhUua3JpbGwudjEuU3RvcmFnZVNjYW4SJwoIcHJldmlvdXMYAiABKAsyFS5rcmlsbC52MS5TdG9yYWdlU2NhbhIhCgdvcnBoYW5zGAMgAygLMhAua3JpbGwudjEuT3JwaGFuEiwKCmVtYmVkZGluZ3MYBCABKAsyGC5rcmlsbC52MS5FbWJlZGRpbmdVc2FnZSIUChJTY2FuU3RvcmFnZVJlcXVlc3QiOgoTU2NhblN0b3JhZ2VSZXNwb25zZRIjCgRzY2FuGAEgASgLMhUua3JpbGwudjEuU3RvcmFnZVNjYW4iKAoVQ2xlYW5VcFN0b3JhZ2VSZXF1ZXN0Eg8KB3NjYW5faWQYASABKAMiPQoWQ2xlYW5VcFN0b3JhZ2VSZXNwb25zZRIjCgRzY2FuGAEgASgLMhUua3JpbGwudjEuU3RvcmFnZVNjYW4qiAIKCk9iamVjdEtpbmQSGwoXT0JKRUNUX0tJTkRfVU5TUEVDSUZJRUQQABIWChJPQkpFQ1RfS0lORF9TT1VSQ0UQARIVChFPQkpFQ1RfS0lORF9GUkFNRRACEhkKFU9CSkVDVF9LSU5EX0VNQkVERElORxADEhYKEk9CSkVDVF9LSU5EX0VYUE9SVBAEEh0KGU9CSkVDVF9LSU5EX0xBQkVMX0VYQU1QTEUQBRIWChJPQkpFQ1RfS0lORF9CQUNLVVAQBhIWChJPQkpFQ1RfS0lORF9VUExPQUQQBxIVChFPQkpFQ1RfS0lORF9PVEhFUhAIEhUKEU9CSkVDVF9LSU5EX01PREVMEAkqggEKCUpvYlN0YXR1cxIaChZKT0JfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFQoRSk9CX1NUQVRVU19RVUVVRUQQARIWChJKT0JfU1RBVFVTX1JVTk5JTkcQAhITCg9KT0JfU1RBVFVTX0RPTkUQAxIVChFKT0JfU1RBVFVTX0ZBSUxFRBAEMpICCg5TdG9yYWdlU2VydmljZRJbChBHZXRTdG9yYWdlUmVwb3J0EiEua3JpbGwudjEuR2V0U3RvcmFnZVJlcG9ydFJlcXVlc3QaIi5rcmlsbC52MS5HZXRTdG9yYWdlUmVwb3J0UmVzcG9uc2UiABJMCgtTY2FuU3RvcmFnZRIcLmtyaWxsLnYxLlNjYW5TdG9yYWdlUmVxdWVzdBodLmtyaWxsLnYxLlNjYW5TdG9yYWdlUmVzcG9uc2UiABJVCg5DbGVhblVwU3RvcmFnZRIfLmtyaWxsLnYxLkNsZWFuVXBTdG9yYWdlUmVxdWVzdBogLmtyaWxsLnYxLkNsZWFuVXBTdG9yYWdlUmVzcG9uc2UiAEKNAQoMY29tLmtyaWxsLnYxQgxTdG9yYWdlUHJvdG9QAVouZ2l0aHViLmNvbS93YXV2L2tyaWxsL2FwaS9nZW4va3JpbGwvdjE7a3JpbGx2MaICA0tYWKoCCEtyaWxsLlYxygIIS3JpbGxcVjHiAhRLcmlsbFxWMVxHUEJNZXRhZGF0YeoCCUtyaWxsOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message krill.v1.ObjectCategory
@@ -268,6 +268,42 @@ export const StorageScanSchema: GenMessage<StorageScan> = /*@__PURE__*/
   messageDesc(file_krill_v1_storage, 4);
 
 /**
+ * EmbeddingUsage is what clips' SAM embeddings take, against the cap.
+ *
+ * @generated from message krill.v1.EmbeddingUsage
+ */
+export type EmbeddingUsage = Message<"krill.v1.EmbeddingUsage"> & {
+  /**
+   * Recorded as each clip was embedded, so unlike a scan it leaves out
+   * objects that belong to no embedded clip.
+   *
+   * @generated from field: uint64 bytes = 1;
+   */
+  bytes: bigint;
+
+  /**
+   * Embedded clips, including those in the trash.
+   *
+   * @generated from field: int64 clips = 2;
+   */
+  clips: bigint;
+
+  /**
+   * 0 when there is no cap.
+   *
+   * @generated from field: uint64 cap_bytes = 3;
+   */
+  capBytes: bigint;
+};
+
+/**
+ * Describes the message krill.v1.EmbeddingUsage.
+ * Use `create(EmbeddingUsageSchema)` to create a new message.
+ */
+export const EmbeddingUsageSchema: GenMessage<EmbeddingUsage> = /*@__PURE__*/
+  messageDesc(file_krill_v1_storage, 5);
+
+/**
  * @generated from message krill.v1.GetStorageReportRequest
  */
 export type GetStorageReportRequest = Message<"krill.v1.GetStorageReportRequest"> & {
@@ -278,7 +314,7 @@ export type GetStorageReportRequest = Message<"krill.v1.GetStorageReportRequest"
  * Use `create(GetStorageReportRequestSchema)` to create a new message.
  */
 export const GetStorageReportRequestSchema: GenMessage<GetStorageReportRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_storage, 5);
+  messageDesc(file_krill_v1_storage, 6);
 
 /**
  * @generated from message krill.v1.GetStorageReportResponse
@@ -304,6 +340,11 @@ export type GetStorageReportResponse = Message<"krill.v1.GetStorageReportRespons
    * @generated from field: repeated krill.v1.Orphan orphans = 3;
    */
   orphans: Orphan[];
+
+  /**
+   * @generated from field: krill.v1.EmbeddingUsage embeddings = 4;
+   */
+  embeddings?: EmbeddingUsage | undefined;
 };
 
 /**
@@ -311,7 +352,7 @@ export type GetStorageReportResponse = Message<"krill.v1.GetStorageReportRespons
  * Use `create(GetStorageReportResponseSchema)` to create a new message.
  */
 export const GetStorageReportResponseSchema: GenMessage<GetStorageReportResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_storage, 6);
+  messageDesc(file_krill_v1_storage, 7);
 
 /**
  * @generated from message krill.v1.ScanStorageRequest
@@ -324,7 +365,7 @@ export type ScanStorageRequest = Message<"krill.v1.ScanStorageRequest"> & {
  * Use `create(ScanStorageRequestSchema)` to create a new message.
  */
 export const ScanStorageRequestSchema: GenMessage<ScanStorageRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_storage, 7);
+  messageDesc(file_krill_v1_storage, 8);
 
 /**
  * @generated from message krill.v1.ScanStorageResponse
@@ -341,7 +382,7 @@ export type ScanStorageResponse = Message<"krill.v1.ScanStorageResponse"> & {
  * Use `create(ScanStorageResponseSchema)` to create a new message.
  */
 export const ScanStorageResponseSchema: GenMessage<ScanStorageResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_storage, 8);
+  messageDesc(file_krill_v1_storage, 9);
 
 /**
  * @generated from message krill.v1.CleanUpStorageRequest
@@ -360,7 +401,7 @@ export type CleanUpStorageRequest = Message<"krill.v1.CleanUpStorageRequest"> & 
  * Use `create(CleanUpStorageRequestSchema)` to create a new message.
  */
 export const CleanUpStorageRequestSchema: GenMessage<CleanUpStorageRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_storage, 9);
+  messageDesc(file_krill_v1_storage, 10);
 
 /**
  * @generated from message krill.v1.CleanUpStorageResponse
@@ -377,7 +418,7 @@ export type CleanUpStorageResponse = Message<"krill.v1.CleanUpStorageResponse"> 
  * Use `create(CleanUpStorageResponseSchema)` to create a new message.
  */
 export const CleanUpStorageResponseSchema: GenMessage<CleanUpStorageResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_storage, 10);
+  messageDesc(file_krill_v1_storage, 11);
 
 /**
  * @generated from enum krill.v1.ObjectKind
@@ -502,7 +543,7 @@ export const JobStatusSchema: GenEnum<JobStatus> = /*@__PURE__*/
  */
 export const StorageService: GenService<{
   /**
-   * GetStorageReport returns the latest scan.
+   * GetStorageReport returns the latest scan, and what embeddings take now.
    *
    * @generated from rpc krill.v1.StorageService.GetStorageReport
    */

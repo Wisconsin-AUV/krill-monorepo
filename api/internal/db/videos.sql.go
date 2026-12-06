@@ -282,7 +282,7 @@ type InsertFramesParams struct {
 
 const listClips = `-- name: ListClips :many
 SELECT
-    c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by, c.embeddings_cleared_at, c.embeddings_used_at,
+    c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by, c.embeddings_cleared_at, c.embeddings_used_at, c.embedding_bytes,
     (SELECT count(*) FROM frames f WHERE f.clip_id = c.id AND f.status <> 'unlabeled')::int AS labeled_frame_count,
     (SELECT count(*) FROM annotations a JOIN tracks t ON t.id = a.track_id WHERE t.clip_id = c.id)::int AS box_count
 FROM clips c
@@ -317,6 +317,7 @@ func (q *Queries) ListClips(ctx context.Context, videoID int64) ([]ListClipsRow,
 			&i.Clip.DeletedBy,
 			&i.Clip.EmbeddingsClearedAt,
 			&i.Clip.EmbeddingsUsedAt,
+			&i.Clip.EmbeddingBytes,
 			&i.LabeledFrameCount,
 			&i.BoxCount,
 		); err != nil {

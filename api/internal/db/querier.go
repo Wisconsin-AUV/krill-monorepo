@@ -163,6 +163,8 @@ type Querier interface {
 	GetClipLabelStats(ctx context.Context, clipID int64) (GetClipLabelStatsRow, error)
 	GetDataset(ctx context.Context, id int64) (Dataset, error)
 	GetDistractor(ctx context.Context, id int64) (Distractor, error)
+	// Includes clips in the trash, whose embeddings stay in storage too.
+	GetEmbeddingUsage(ctx context.Context) (GetEmbeddingUsageRow, error)
 	// Only frames that can be labeled: not in the trash, and not about to be
 	// replaced, so a box is never placed on a frame whose picture changes under
 	// it.
@@ -391,6 +393,7 @@ type Querier interface {
 	// is verified yet.
 	ListTypeTracks(ctx context.Context, arg ListTypeTracksParams) ([]ListTypeTracksRow, error)
 	ListUnlabeledClipFrames(ctx context.Context, clipID int64) ([]ListUnlabeledClipFramesRow, error)
+	ListUnmeasuredEmbeddedClips(ctx context.Context) ([]ListUnmeasuredEmbeddedClipsRow, error)
 	ListUnposedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnposedBoxesRow, error)
 	ListUnrotatedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnrotatedBoxesRow, error)
 	// Embedded clips whose embeddings were last used before @used_before, least
@@ -480,6 +483,9 @@ type Querier interface {
 	RecentGoldScore(ctx context.Context, arg RecentGoldScoreParams) (RecentGoldScoreRow, error)
 	// Run before AcceptFrameProposals.
 	RecordAcceptedProposals(ctx context.Context, arg RecordAcceptedProposalsParams) error
+	// Leaves a clip alone that was cleared or embedded again while it was
+	// measured.
+	RecordClipEmbeddingBytes(ctx context.Context, arg RecordClipEmbeddingBytesParams) error
 	RefreshClipClaim(ctx context.Context, arg RefreshClipClaimParams) error
 	ReleaseClipClaim(ctx context.Context, arg ReleaseClipClaimParams) error
 	ReleaseClipClaims(ctx context.Context, clipIds []int64) (int64, error)

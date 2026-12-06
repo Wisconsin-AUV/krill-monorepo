@@ -46,7 +46,7 @@ const (
 
 // StorageServiceClient is a client for the krill.v1.StorageService service.
 type StorageServiceClient interface {
-	// GetStorageReport returns the latest scan.
+	// GetStorageReport returns the latest scan, and what embeddings take now.
 	GetStorageReport(context.Context, *v1.GetStorageReportRequest) (*v1.GetStorageReportResponse, error)
 	// ScanStorage queues a scan, or fails with FailedPrecondition while a scan
 	// or cleanup is queued or running.
@@ -124,7 +124,7 @@ func (c *storageServiceClient) CleanUpStorage(ctx context.Context, req *v1.Clean
 
 // StorageServiceHandler is an implementation of the krill.v1.StorageService service.
 type StorageServiceHandler interface {
-	// GetStorageReport returns the latest scan.
+	// GetStorageReport returns the latest scan, and what embeddings take now.
 	GetStorageReport(context.Context, *v1.GetStorageReportRequest) (*v1.GetStorageReportResponse, error)
 	// ScanStorage queues a scan, or fails with FailedPrecondition while a scan
 	// or cleanup is queued or running.
