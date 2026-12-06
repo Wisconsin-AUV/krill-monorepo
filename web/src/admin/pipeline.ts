@@ -142,6 +142,7 @@ export const waterFields: typeof augmentationFields = [
   { key: 'waterDistanceMin', label: 'Distance min (m)', min: 0, max: 100, step: 'any' },
   { key: 'waterDistanceMax', label: 'Distance max (m)', min: 0, max: 100, step: 'any' },
   { key: 'waterFartherMax', label: 'Farther max (×)', min: 0, max: 10, step: 'any' },
+  { key: 'waterByDepth', label: 'By depth', min: 0, max: 1, step: 'any' },
 ]
 
 export function augmentationValues(a: Augmentation | undefined) {
@@ -164,6 +165,10 @@ export function waterSummary(a: Augmentation) {
       : a.waterFartherMax > 0
         ? `objects up to ×${float32(a.waterFartherMax)} as far`
         : 'd even for every image',
+    a.waterByDepth !== undefined &&
+      a.waterByDepth > 0 &&
+      (a.waterFartherMax ?? 0) > 0 &&
+      `${Math.round(a.waterByDepth * 100)}% by depth`,
   ]
     .filter(Boolean)
     .join(' · ')
