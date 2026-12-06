@@ -119,6 +119,9 @@ func (w *Worker) track(ctx context.Context, id, jobID int64, args annotation.Tra
 	if msg.Frames, err = taskFrames(ctx, w.store, clip, frames); err != nil {
 		return err
 	}
+	if err := addStereo(ctx, q, w.store, clip, frames, msg); err != nil {
+		return err
+	}
 	// The prompt frame's keypoints come with the prompt.
 	for i := 1; i < len(frames); i++ {
 		msg.Frames[i].Keypoints = annotation.Keypoints(annotation.PadKeypoints(labeled[frames[i].ID], pose.Count()))

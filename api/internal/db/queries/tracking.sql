@@ -21,8 +21,9 @@ WHERE f.id = a.frame_id
 -- @corners holds eight values per box, which are ignored unless the box's
 -- @has_corners is set. @keypoints holds each box's keypoints one after
 -- another, with box i's ending at @keypoint_ends[i], and a box with none
--- gets NULL.
-INSERT INTO annotations (track_id, frame_id, x, y, width, height, corners, keypoints, source, status, model_version)
+-- gets NULL. @eye_masks and @eye_keypoints hold how the eyes compared on each
+-- box, negative where they weren't.
+INSERT INTO annotations (track_id, frame_id, x, y, width, height, corners, keypoints, source, status, model_version, eye_masks, eye_keypoints)
 SELECT
     sqlc.arg('track_id'),
     (sqlc.arg('frame_ids')::bigint[])[i],
@@ -36,7 +37,9 @@ SELECT
     END,
     sqlc.arg('source'),
     'proposed',
-    sqlc.arg('model_version')
+    sqlc.arg('model_version'),
+    nullif(greatest((sqlc.arg('eye_masks')::float4[])[i], -1), -1),
+    nullif(greatest((sqlc.arg('eye_keypoints')::float4[])[i], -1), -1)
 FROM generate_subscripts(sqlc.arg('frame_ids')::bigint[], 1) AS i
 ON CONFLICT (track_id, frame_id) DO UPDATE SET
     x = excluded.x,
@@ -47,11 +50,13 @@ ON CONFLICT (track_id, frame_id) DO UPDATE SET
     keypoints = excluded.keypoints,
     source = excluded.source,
     model_version = excluded.model_version,
+    eye_masks = excluded.eye_masks,
+    eye_keypoints = excluded.eye_keypoints,
     updated_at = now()
 WHERE annotations.status = 'proposed';
 
 -- name: ListTrackBoxes :many
-SELECT a.id, a.x, a.y, a.width, a.height, a.keypoints, a.status, a.drift, v.width AS frame_width, v.height AS frame_height
+SELECT a.id, a.frame_id, a.x, a.y, a.width, a.height, a.keypoints, a.status, a.drift, a.eye_masks, a.eye_keypoints, v.width AS frame_width, v.height AS frame_height
 FROM annotations a
 JOIN frames f ON f.id = a.frame_id
 JOIN videos v ON v.id = f.video_id

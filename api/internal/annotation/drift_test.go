@@ -1,6 +1,34 @@
 package annotation
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func TestEyesDisagree(t *testing.T) {
+	f := func(v float32) pgtype.Float4 { return pgtype.Float4{Float32: v, Valid: true} }
+	none := pgtype.Float4{}
+	tests := []struct {
+		name             string
+		masks, keypoints pgtype.Float4
+		want             bool
+	}{
+		{"not compared", none, none, false},
+		{"agree", f(0.95), f(0.01), false},
+		{"masks barely overlap", f(0.5), f(0.01), true},
+		{"masks without keypoints", f(0.8), none, false},
+		{"keypoints 100 px apart in 1920", f(0.9), f(100.0 / 1920), true},
+		{"keypoints 40 px apart in 1920", none, f(40.0 / 1920), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := EyesDisagree(tt.masks, tt.keypoints); got != tt.want {
+				t.Errorf("EyesDisagree = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
 
 func TestDrifted(t *testing.T) {
 	prev := Rect{X: 0.1, Y: 0.1, W: 0.2, H: 0.2}
