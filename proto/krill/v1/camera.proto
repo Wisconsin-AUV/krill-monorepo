@@ -67,6 +67,10 @@ message CameraProfile {
   // Videos, not in the trash, corrected with any version of this profile.
   int32 video_count = 8;
   repeated CameraOutput outputs = 9;
+  // A PNG of a raw side-by-side frame as the camera records it, left eye then
+  // right, nonzero where the housing covers the view. Depth there is invalid.
+  // Empty when the housing never shows.
+  bytes housing_mask = 10;
 }
 
 message ListCameraProfilesRequest {}
@@ -86,6 +90,10 @@ message SaveCameraProfileRequest {
   // The version being edited, or 0 for a new profile. A save based on an
   // older version fails, so two admins don't overwrite each other.
   int32 base_version = 5;
+  // A new housing mask, as in CameraProfile. Empty keeps the current
+  // version's unless remove_housing_mask is set.
+  bytes housing_mask = 6;
+  bool remove_housing_mask = 7;
 }
 
 message SaveCameraProfileResponse {

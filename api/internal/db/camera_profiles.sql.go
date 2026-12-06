@@ -28,14 +28,14 @@ func (q *Queries) CountCameraProfileVideos(ctx context.Context, serial string) (
 const createCameraProfileVersion = `-- name: CreateCameraProfileVersion :one
 INSERT INTO camera_profile_versions (
     serial, version, conf, conf_filename, rectify, snell, refractive_index,
-    water_focal_length, center_x, center_y, created_by
+    water_focal_length, center_x, center_y, housing_mask, created_by
 ) VALUES (
     $1,
     coalesce((SELECT max(version) FROM camera_profile_versions WHERE serial = $1), 0) + 1,
     $2, $3, $4, $5, $6,
-    $7, $8, $9, $10
+    $7, $8, $9, $10, $11
 )
-RETURNING id, serial, version, conf, conf_filename, rectify, snell, refractive_index, water_focal_length, center_x, center_y, created_by, created_at
+RETURNING id, serial, version, conf, conf_filename, rectify, snell, refractive_index, water_focal_length, center_x, center_y, created_by, created_at, housing_mask
 `
 
 type CreateCameraProfileVersionParams struct {
@@ -48,6 +48,7 @@ type CreateCameraProfileVersionParams struct {
 	WaterFocalLength float64       `json:"water_focal_length"`
 	CenterX          pgtype.Float8 `json:"center_x"`
 	CenterY          pgtype.Float8 `json:"center_y"`
+	HousingMask      []byte        `json:"housing_mask"`
 	CreatedBy        pgtype.UUID   `json:"created_by"`
 }
 
@@ -64,6 +65,7 @@ func (q *Queries) CreateCameraProfileVersion(ctx context.Context, arg CreateCame
 		arg.WaterFocalLength,
 		arg.CenterX,
 		arg.CenterY,
+		arg.HousingMask,
 		arg.CreatedBy,
 	)
 	var i CameraProfileVersion
@@ -81,12 +83,13 @@ func (q *Queries) CreateCameraProfileVersion(ctx context.Context, arg CreateCame
 		&i.CenterY,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.HousingMask,
 	)
 	return i, err
 }
 
 const getCameraProfile = `-- name: GetCameraProfile :one
-SELECT id, serial, version, conf, conf_filename, rectify, snell, refractive_index, water_focal_length, center_x, center_y, created_by, created_at FROM camera_profile_versions WHERE serial = $1 ORDER BY version DESC LIMIT 1
+SELECT id, serial, version, conf, conf_filename, rectify, snell, refractive_index, water_focal_length, center_x, center_y, created_by, created_at, housing_mask FROM camera_profile_versions WHERE serial = $1 ORDER BY version DESC LIMIT 1
 `
 
 // The serial's latest version.
@@ -107,12 +110,13 @@ func (q *Queries) GetCameraProfile(ctx context.Context, serial string) (CameraPr
 		&i.CenterY,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.HousingMask,
 	)
 	return i, err
 }
 
 const getCameraProfileVersion = `-- name: GetCameraProfileVersion :one
-SELECT id, serial, version, conf, conf_filename, rectify, snell, refractive_index, water_focal_length, center_x, center_y, created_by, created_at FROM camera_profile_versions WHERE id = $1
+SELECT id, serial, version, conf, conf_filename, rectify, snell, refractive_index, water_focal_length, center_x, center_y, created_by, created_at, housing_mask FROM camera_profile_versions WHERE id = $1
 `
 
 func (q *Queries) GetCameraProfileVersion(ctx context.Context, id int64) (CameraProfileVersion, error) {
@@ -132,12 +136,13 @@ func (q *Queries) GetCameraProfileVersion(ctx context.Context, id int64) (Camera
 		&i.CenterY,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.HousingMask,
 	)
 	return i, err
 }
 
 const listCameraProfiles = `-- name: ListCameraProfiles :many
-SELECT DISTINCT ON (p.serial) p.id, p.serial, p.version, p.conf, p.conf_filename, p.rectify, p.snell, p.refractive_index, p.water_focal_length, p.center_x, p.center_y, p.created_by, p.created_at, u.name AS created_by_name,
+SELECT DISTINCT ON (p.serial) p.id, p.serial, p.version, p.conf, p.conf_filename, p.rectify, p.snell, p.refractive_index, p.water_focal_length, p.center_x, p.center_y, p.created_by, p.created_at, p.housing_mask, u.name AS created_by_name,
     (SELECT count(*) FROM videos v
      JOIN camera_profile_versions pv ON pv.id = v.camera_profile_version_id
      WHERE pv.serial = p.serial AND v.deleted_at IS NULL)::int AS video_count
@@ -160,6 +165,7 @@ type ListCameraProfilesRow struct {
 	CenterY          pgtype.Float8      `json:"center_y"`
 	CreatedBy        pgtype.UUID        `json:"created_by"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	HousingMask      []byte             `json:"housing_mask"`
 	CreatedByName    pgtype.Text        `json:"created_by_name"`
 	VideoCount       int32              `json:"video_count"`
 }
@@ -188,6 +194,7 @@ func (q *Queries) ListCameraProfiles(ctx context.Context) ([]ListCameraProfilesR
 			&i.CenterY,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.HousingMask,
 			&i.CreatedByName,
 			&i.VideoCount,
 		); err != nil {

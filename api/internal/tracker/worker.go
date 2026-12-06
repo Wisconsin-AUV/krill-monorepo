@@ -116,7 +116,7 @@ func (w *Worker) track(ctx context.Context, id, jobID int64, args annotation.Tra
 			}
 		}
 	}
-	if msg.Frames, err = taskFrames(ctx, w.store, clip, frames); err != nil {
+	if msg.Frames, err = taskFrames(ctx, w.store, clip, frames, newCameraTurns(w.store)); err != nil {
 		return err
 	}
 	// The prompt frame's keypoints come with the prompt.
@@ -145,8 +145,9 @@ func (w *Worker) track(ctx context.Context, id, jobID int64, args annotation.Tra
 }
 
 // taskFrames presigns frames of clip for the worker, with their embeddings
-// when the clip has them.
-func taskFrames(ctx context.Context, store *storage.Store, clip db.Clip, frames []db.Frame) ([]*krillv1.TaskFrame, error) {
+// when the clip has them and how the camera turned since the frame before
+// when its video has a gyro.
+func taskFrames(ctx context.Context, store *storage.Store, clip db.Clip, frames []db.Frame, turns *cameraTurns) ([]*krillv1.TaskFrame, error) {
 	out := make([]*krillv1.TaskFrame, len(frames))
 	for i, f := range frames {
 		url, err := store.PresignGetInternal(ctx, storage.FrameKey(clip.VideoID, f.Idx), frameURLExpiry)
@@ -154,6 +155,11 @@ func taskFrames(ctx context.Context, store *storage.Store, clip db.Clip, frames 
 			return nil, err
 		}
 		out[i] = &krillv1.TaskFrame{Id: f.ID, Url: url}
+		if i > 0 {
+			if out[i].Turn, err = turns.between(ctx, clip.VideoID, frames[i-1].TimestampNs, f.TimestampNs); err != nil {
+				return nil, err
+			}
+		}
 		if clip.EmbeddedAt.Valid {
 			if out[i].EmbeddingUrl, err = store.PresignGetInternal(ctx, storage.EmbeddingKey(clip.VideoID, f.Idx), frameURLExpiry); err != nil {
 				return nil, err
