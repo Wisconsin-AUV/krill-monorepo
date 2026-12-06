@@ -88,6 +88,14 @@ type ExportOptions struct {
 	// Frames whose dHash differs from the last kept frame by at most this
 	// many bits are dropped as near-duplicates.
 	DedupDistance int32 `protobuf:"varint,4,opt,name=dedup_distance,json=dedupDistance,proto3" json:"dedup_distance,omitempty"`
+	// Thin runs of frames during which the camera's IMU says it was still:
+	// of each run, keep a frame every still_seconds, or sooner when something
+	// in view moved enough to change its dHash by more than 10 bits from the
+	// run's last kept frame. Frames from cameras without an IMU, and frames
+	// while it moves, are picked as without this.
+	ThinStill bool `protobuf:"varint,10,opt,name=thin_still,json=thinStill,proto3" json:"thin_still,omitempty"`
+	// Seconds between frames kept from a still run, from 0.5 to 60. 0 means 5.
+	StillSeconds float32 `protobuf:"fixed32,11,opt,name=still_seconds,json=stillSeconds,proto3" json:"still_seconds,omitempty"`
 	// Videos to include. Empty means every ready video.
 	VideoIds []int64 `protobuf:"varint,5,rep,packed,name=video_ids,json=videoIds,proto3" json:"video_ids,omitempty"`
 	// Augmented copies written of each train image, from 0 to 10.
@@ -160,6 +168,20 @@ func (x *ExportOptions) GetDedup() bool {
 func (x *ExportOptions) GetDedupDistance() int32 {
 	if x != nil {
 		return x.DedupDistance
+	}
+	return 0
+}
+
+func (x *ExportOptions) GetThinStill() bool {
+	if x != nil {
+		return x.ThinStill
+	}
+	return false
+}
+
+func (x *ExportOptions) GetStillSeconds() float32 {
+	if x != nil {
+		return x.StillSeconds
 	}
 	return 0
 }
@@ -573,13 +595,15 @@ type ExportStats struct {
 	IncompleteFrames int32 `protobuf:"varint,7,opt,name=incomplete_frames,json=incompleteFrames,proto3" json:"incomplete_frames,omitempty"`
 	// Frames dropped because they hold unverified proposals, or boxes of a
 	// track whose last box is unverified.
-	UnverifiedFrames int32               `protobuf:"varint,8,opt,name=unverified_frames,json=unverifiedFrames,proto3" json:"unverified_frames,omitempty"`
-	StrideSkipped    int32               `protobuf:"varint,9,opt,name=stride_skipped,json=strideSkipped,proto3" json:"stride_skipped,omitempty"`
-	DuplicateSkipped int32               `protobuf:"varint,10,opt,name=duplicate_skipped,json=duplicateSkipped,proto3" json:"duplicate_skipped,omitempty"`
-	Classes          []*ExportClassStats `protobuf:"bytes,11,rep,name=classes,proto3" json:"classes,omitempty"`
-	Videos           []*ExportVideoStats `protobuf:"bytes,12,rep,name=videos,proto3" json:"videos,omitempty"`
-	TestImages       int32               `protobuf:"varint,13,opt,name=test_images,json=testImages,proto3" json:"test_images,omitempty"`
-	TestBoxes        int32               `protobuf:"varint,14,opt,name=test_boxes,json=testBoxes,proto3" json:"test_boxes,omitempty"`
+	UnverifiedFrames int32 `protobuf:"varint,8,opt,name=unverified_frames,json=unverifiedFrames,proto3" json:"unverified_frames,omitempty"`
+	StrideSkipped    int32 `protobuf:"varint,9,opt,name=stride_skipped,json=strideSkipped,proto3" json:"stride_skipped,omitempty"`
+	DuplicateSkipped int32 `protobuf:"varint,10,opt,name=duplicate_skipped,json=duplicateSkipped,proto3" json:"duplicate_skipped,omitempty"`
+	// Frames dropped from runs the camera's IMU says it was still for.
+	StillSkipped int32               `protobuf:"varint,23,opt,name=still_skipped,json=stillSkipped,proto3" json:"still_skipped,omitempty"`
+	Classes      []*ExportClassStats `protobuf:"bytes,11,rep,name=classes,proto3" json:"classes,omitempty"`
+	Videos       []*ExportVideoStats `protobuf:"bytes,12,rep,name=videos,proto3" json:"videos,omitempty"`
+	TestImages   int32               `protobuf:"varint,13,opt,name=test_images,json=testImages,proto3" json:"test_images,omitempty"`
+	TestBoxes    int32               `protobuf:"varint,14,opt,name=test_boxes,json=testBoxes,proto3" json:"test_boxes,omitempty"`
 	// Labels are written as YOLO-OBB corners because a label type is
 	// oriented. Boxes of other types are written as unrotated corners.
 	Oriented bool `protobuf:"varint,15,opt,name=oriented,proto3" json:"oriented,omitempty"`
@@ -701,6 +725,13 @@ func (x *ExportStats) GetStrideSkipped() int32 {
 func (x *ExportStats) GetDuplicateSkipped() int32 {
 	if x != nil {
 		return x.DuplicateSkipped
+	}
+	return 0
+}
+
+func (x *ExportStats) GetStillSkipped() int32 {
+	if x != nil {
+		return x.StillSkipped
 	}
 	return 0
 }
@@ -1342,12 +1373,16 @@ var File_krill_v1_export_proto protoreflect.FileDescriptor
 
 const file_krill_v1_export_proto_rawDesc = "" +
 	"\n" +
-	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc9\x02\n" +
+	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x03\n" +
 	"\rExportOptions\x12!\n" +
 	"\fval_fraction\x18\x01 \x01(\x02R\vvalFraction\x12\x16\n" +
 	"\x06stride\x18\x02 \x01(\x05R\x06stride\x12\x14\n" +
 	"\x05dedup\x18\x03 \x01(\bR\x05dedup\x12%\n" +
-	"\x0ededup_distance\x18\x04 \x01(\x05R\rdedupDistance\x12\x1b\n" +
+	"\x0ededup_distance\x18\x04 \x01(\x05R\rdedupDistance\x12\x1d\n" +
+	"\n" +
+	"thin_still\x18\n" +
+	" \x01(\bR\tthinStill\x12#\n" +
+	"\rstill_seconds\x18\v \x01(\x02R\fstillSeconds\x12\x1b\n" +
 	"\tvideo_ids\x18\x05 \x03(\x03R\bvideoIds\x12)\n" +
 	"\x10augmented_copies\x18\x06 \x01(\x05R\x0faugmentedCopies\x12:\n" +
 	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\x12\x1b\n" +
@@ -1390,7 +1425,7 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x05split\x18\x03 \x01(\tR\x05split\x12\x16\n" +
 	"\x06pinned\x18\x04 \x01(\bR\x06pinned\x12\x16\n" +
 	"\x06images\x18\x05 \x01(\x05R\x06images\x12\x14\n" +
-	"\x05boxes\x18\x06 \x01(\x05R\x05boxes\"\xd3\x06\n" +
+	"\x05boxes\x18\x06 \x01(\x05R\x05boxes\"\xf8\x06\n" +
 	"\vExportStats\x12!\n" +
 	"\ftrain_images\x18\x01 \x01(\x05R\vtrainImages\x12\x1d\n" +
 	"\n" +
@@ -1404,7 +1439,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x11unverified_frames\x18\b \x01(\x05R\x10unverifiedFrames\x12%\n" +
 	"\x0estride_skipped\x18\t \x01(\x05R\rstrideSkipped\x12+\n" +
 	"\x11duplicate_skipped\x18\n" +
-	" \x01(\x05R\x10duplicateSkipped\x124\n" +
+	" \x01(\x05R\x10duplicateSkipped\x12#\n" +
+	"\rstill_skipped\x18\x17 \x01(\x05R\fstillSkipped\x124\n" +
 	"\aclasses\x18\v \x03(\v2\x1a.krill.v1.ExportClassStatsR\aclasses\x122\n" +
 	"\x06videos\x18\f \x03(\v2\x1a.krill.v1.ExportVideoStatsR\x06videos\x12\x1f\n" +
 	"\vtest_images\x18\r \x01(\x05R\n" +

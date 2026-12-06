@@ -48,6 +48,7 @@ function optionSummary(e: Export): string {
   if (!o) return ''
   const parts = [`${Math.round(o.valFraction * 100)}% val`]
   if (o.stride > 1) parts.push(`stride ${o.stride}`)
+  if (o.thinStill) parts.push(`still every ${o.stillSeconds}s`)
   if (o.dedup) parts.push(`dedup ≤${o.dedupDistance}`)
   if (o.rightEye) parts.push('right eyes')
   if (o.dropBlurry) parts.push('no blurry')

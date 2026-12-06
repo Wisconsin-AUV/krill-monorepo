@@ -60,6 +60,7 @@ export function ExportStatsView({ stats }: { stats: ExportStats }) {
     ['blurry', stats.blurrySkipped],
     ['incomplete', stats.incompleteFrames],
     ['unverified', stats.unverifiedFrames],
+    ['still', stats.stillSkipped],
   ].filter(([, n]) => Number(n) > 0)
 
   return (

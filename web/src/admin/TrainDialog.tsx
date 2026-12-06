@@ -41,6 +41,8 @@ function TrainForm({
   const [stride, setStride] = useState(dataset?.stride ?? 1)
   const [dedup, setDedup] = useState(dataset?.dedup ?? true)
   const [dedupDistance, setDedupDistance] = useState(dataset?.dedupDistance || 4)
+  const [thinStill, setThinStill] = useState(dataset?.thinStill ?? false)
+  const [stillSeconds, setStillSeconds] = useState(dataset?.stillSeconds || 5)
   const [rightEye, setRightEye] = useState(dataset?.rightEye ?? false)
   const [augmentation, setAugmentation] = useState(() => augmentationValues(defaults.augmentation))
   const finished = runs.filter((r) => r.status === TrainingStatus.SUCCEEDED)
@@ -69,6 +71,8 @@ function TrainForm({
               stride,
               dedup,
               dedupDistance: dedup ? dedupDistance : 0,
+              thinStill,
+              stillSeconds: thinStill ? stillSeconds : 0,
               rightEye,
             }),
             augmentation: create(AugmentationSchema, augmentation),
@@ -150,6 +154,22 @@ function TrainForm({
                   onChange={setDedupDistance}
                   min={1}
                   max={16}
+                />
+              )}
+            </div>
+            <div className="mt-6 grid items-end gap-6 sm:grid-cols-2">
+              <CheckboxField>
+                <Checkbox checked={thinStill} onChange={setThinStill} color="sky" />
+                <Label>Thin frames while the camera is still</Label>
+              </CheckboxField>
+              {thinStill && (
+                <NumberField
+                  label="Seconds between still frames"
+                  value={stillSeconds}
+                  onChange={setStillSeconds}
+                  min={0.5}
+                  max={60}
+                  step={0.5}
                 />
               )}
             </div>

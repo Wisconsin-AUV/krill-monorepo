@@ -75,7 +75,7 @@ func TestReportStereoStoresRightEyeBoxesForExports(t *testing.T) {
 
 	q := db.New(pool)
 	opts := &krillv1.ExportOptions{VideoIds: []int64{videoID}, Stride: 1, RightEye: true}
-	plan, err := export.Load(ctx, q, opts)
+	plan, err := export.Load(ctx, q, nil, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestReportStereoStoresRightEyeBoxesForExports(t *testing.T) {
 		t.Errorf("done = %v", err)
 	}
 
-	plan, err = export.Load(ctx, q, opts)
+	plan, err = export.Load(ctx, q, nil, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestReportStereoStoresRightEyeBoxesForExports(t *testing.T) {
 
 	// Moving a box, or correcting the video again, looks for its boxes again.
 	exec(`UPDATE annotations SET x = 0.41 WHERE id = $1`, plain)
-	plan, err = export.Load(ctx, q, opts)
+	plan, err = export.Load(ctx, q, nil, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestReportStereoStoresRightEyeBoxesForExports(t *testing.T) {
 		t.Errorf("after the move pending = %+v, want only the moved box", plan.RightPending)
 	}
 	exec(`UPDATE videos SET camera_profile_version_id = $2 WHERE id = $1`, videoID, profile(2))
-	plan, err = export.Load(ctx, q, opts)
+	plan, err = export.Load(ctx, q, nil, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestReportStereoStoresRightEyeBoxesForExports(t *testing.T) {
 		t.Errorf("after a new profile pending %d dropped %d, want 2 and 0", plan.Stats.GetRightPending(), plan.Stats.GetRightDropped())
 	}
 	exec(`UPDATE camera_profile_versions SET rectify = false WHERE serial = $1`, serial)
-	plan, err = export.Load(ctx, q, opts)
+	plan, err = export.Load(ctx, q, nil, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,7 @@ package export
 import (
 	"context"
 	"fmt"
+	"math"
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 	"github.com/wauv/krill/api/internal/config"
@@ -16,6 +17,9 @@ const (
 	maxDedupDistance     = config.MaxExportDedupDistance
 	maxValFraction       = config.MaxExportValFraction
 	defaultDedupDistance = 4
+	defaultStillSeconds  = 5
+	minStillSeconds      = 0.5
+	maxStillSeconds      = 60
 )
 
 // Normalize fills defaults and rejects out-of-range options.
@@ -25,6 +29,8 @@ func Normalize(o *krillv1.ExportOptions) (*krillv1.ExportOptions, error) {
 		Stride:          o.GetStride(),
 		Dedup:           o.GetDedup(),
 		DedupDistance:   o.GetDedupDistance(),
+		ThinStill:       o.GetThinStill(),
+		StillSeconds:    o.GetStillSeconds(),
 		VideoIds:        o.GetVideoIds(),
 		AugmentedCopies: o.GetAugmentedCopies(),
 		RightEye:        o.GetRightEye(),
@@ -36,6 +42,11 @@ func Normalize(o *krillv1.ExportOptions) (*krillv1.ExportOptions, error) {
 	if out.GetDedup() && out.GetDedupDistance() == 0 {
 		out.DedupDistance = defaultDedupDistance
 	}
+	if !out.GetThinStill() {
+		out.StillSeconds = 0
+	} else if out.GetStillSeconds() == 0 {
+		out.StillSeconds = defaultStillSeconds
+	}
 	if out.GetValFraction() < 0 || out.GetValFraction() > maxValFraction {
 		return nil, fmt.Errorf("val_fraction must be between 0 and %.1f", maxValFraction)
 	}
@@ -44,6 +55,9 @@ func Normalize(o *krillv1.ExportOptions) (*krillv1.ExportOptions, error) {
 	}
 	if out.GetDedupDistance() < 0 || out.GetDedupDistance() > maxDedupDistance {
 		return nil, fmt.Errorf("dedup_distance must be between 0 and %d", maxDedupDistance)
+	}
+	if s := out.GetStillSeconds(); out.GetThinStill() && (math.IsNaN(float64(s)) || s < minStillSeconds || s > maxStillSeconds) {
+		return nil, fmt.Errorf("still_seconds must be between %g and %d", minStillSeconds, maxStillSeconds)
 	}
 	if out.GetAugmentedCopies() < 0 || out.GetAugmentedCopies() > maxAugmentedCopies {
 		return nil, fmt.Errorf("augmented_copies must be between 0 and %d", maxAugmentedCopies)
@@ -55,7 +69,9 @@ func Normalize(o *krillv1.ExportOptions) (*krillv1.ExportOptions, error) {
 	return out, nil
 }
 
-func Load(ctx context.Context, q *db.Queries, o *krillv1.ExportOptions) (Plan, error) {
+// Load plans the export from the database, reading IMU recordings through
+// open when the options thin still runs.
+func Load(ctx context.Context, q *db.Queries, open Opener, o *krillv1.ExportOptions) (Plan, error) {
 	ids := o.GetVideoIds()
 	if ids == nil {
 		ids = []int64{}
@@ -100,6 +116,11 @@ func Load(ctx context.Context, q *db.Queries, o *krillv1.ExportOptions) (Plan, e
 			Blurry: f.Blurry,
 		}
 	}
+	if o.GetThinStill() {
+		if err := markStill(ctx, q, open, ids, frames); err != nil {
+			return Plan{}, err
+		}
+	}
 
 	boxRows, err := q.ListExportAnnotations(ctx, ids)
 	if err != nil {
@@ -128,6 +149,8 @@ func Load(ctx context.Context, q *db.Queries, o *krillv1.ExportOptions) (Plan, e
 		Stride:          int(o.GetStride()),
 		Dedup:           o.GetDedup(),
 		DedupDistance:   int(o.GetDedupDistance()),
+		ThinStill:       o.GetThinStill(),
+		StillSeconds:    float64(o.GetStillSeconds()),
 		AugmentedCopies: int(o.GetAugmentedCopies()),
 		RightEye:        o.GetRightEye(),
 		DropBlurry:      o.GetDropBlurry(),
@@ -174,13 +197,13 @@ type RightEyeMatcher interface {
 // Prepare is Load after the boxes not yet looked for in the right eye are
 // looked for. The plan may still leave out right eyes of boxes that changed
 // meanwhile.
-func Prepare(ctx context.Context, q *db.Queries, o *krillv1.ExportOptions, m RightEyeMatcher) (Plan, error) {
-	plan, err := Load(ctx, q, o)
+func Prepare(ctx context.Context, q *db.Queries, open Opener, o *krillv1.ExportOptions, m RightEyeMatcher) (Plan, error) {
+	plan, err := Load(ctx, q, open, o)
 	if err != nil || len(plan.RightPending) == 0 {
 		return plan, err
 	}
 	if err := m.MatchRightEye(ctx, plan.RightPending); err != nil {
 		return Plan{}, fmt.Errorf("find boxes in the right eye: %w", err)
 	}
-	return Load(ctx, q, o)
+	return Load(ctx, q, open, o)
 }
