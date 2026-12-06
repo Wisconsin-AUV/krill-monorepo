@@ -47,6 +47,9 @@ const (
 	// WorkerServiceReportOrientProcedure is the fully-qualified name of the WorkerService's
 	// ReportOrient RPC.
 	WorkerServiceReportOrientProcedure = "/krill.v1.WorkerService/ReportOrient"
+	// WorkerServiceReportDepthProcedure is the fully-qualified name of the WorkerService's ReportDepth
+	// RPC.
+	WorkerServiceReportDepthProcedure = "/krill.v1.WorkerService/ReportDepth"
 	// WorkerServiceFailTaskProcedure is the fully-qualified name of the WorkerService's FailTask RPC.
 	WorkerServiceFailTaskProcedure = "/krill.v1.WorkerService/FailTask"
 	// WorkerServiceHeartbeatProcedure is the fully-qualified name of the WorkerService's Heartbeat RPC.
@@ -69,6 +72,9 @@ type WorkerServiceClient interface {
 	// ReportOrient saves rotated boxes for an orient task in batches, with done
 	// set on the last one.
 	ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error)
+	// ReportDepth finishes a depth task once every frame's depth and mask are
+	// uploaded.
+	ReportDepth(context.Context, *v1.ReportDepthRequest) (*v1.ReportDepthResponse, error)
 	FailTask(context.Context, *v1.FailTaskRequest) (*v1.FailTaskResponse, error)
 	// Heartbeat reports the worker's state every few seconds for the admin
 	// panel. A worker that stops sending them shows as offline.
@@ -116,6 +122,12 @@ func NewWorkerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(workerServiceMethods.ByName("ReportOrient")),
 			connect.WithClientOptions(opts...),
 		),
+		reportDepth: connect.NewClient[v1.ReportDepthRequest, v1.ReportDepthResponse](
+			httpClient,
+			baseURL+WorkerServiceReportDepthProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("ReportDepth")),
+			connect.WithClientOptions(opts...),
+		),
 		failTask: connect.NewClient[v1.FailTaskRequest, v1.FailTaskResponse](
 			httpClient,
 			baseURL+WorkerServiceFailTaskProcedure,
@@ -138,6 +150,7 @@ type workerServiceClient struct {
 	reportExemplars *connect.Client[v1.ReportExemplarsRequest, v1.ReportExemplarsResponse]
 	reportEmbed     *connect.Client[v1.ReportEmbedRequest, v1.ReportEmbedResponse]
 	reportOrient    *connect.Client[v1.ReportOrientRequest, v1.ReportOrientResponse]
+	reportDepth     *connect.Client[v1.ReportDepthRequest, v1.ReportDepthResponse]
 	failTask        *connect.Client[v1.FailTaskRequest, v1.FailTaskResponse]
 	heartbeat       *connect.Client[v1.HeartbeatRequest, v1.HeartbeatResponse]
 }
@@ -187,6 +200,15 @@ func (c *workerServiceClient) ReportOrient(ctx context.Context, req *v1.ReportOr
 	return nil, err
 }
 
+// ReportDepth calls krill.v1.WorkerService.ReportDepth.
+func (c *workerServiceClient) ReportDepth(ctx context.Context, req *v1.ReportDepthRequest) (*v1.ReportDepthResponse, error) {
+	response, err := c.reportDepth.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // FailTask calls krill.v1.WorkerService.FailTask.
 func (c *workerServiceClient) FailTask(ctx context.Context, req *v1.FailTaskRequest) (*v1.FailTaskResponse, error) {
 	response, err := c.failTask.CallUnary(ctx, connect.NewRequest(req))
@@ -221,6 +243,9 @@ type WorkerServiceHandler interface {
 	// ReportOrient saves rotated boxes for an orient task in batches, with done
 	// set on the last one.
 	ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error)
+	// ReportDepth finishes a depth task once every frame's depth and mask are
+	// uploaded.
+	ReportDepth(context.Context, *v1.ReportDepthRequest) (*v1.ReportDepthResponse, error)
 	FailTask(context.Context, *v1.FailTaskRequest) (*v1.FailTaskResponse, error)
 	// Heartbeat reports the worker's state every few seconds for the admin
 	// panel. A worker that stops sending them shows as offline.
@@ -264,6 +289,12 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(workerServiceMethods.ByName("ReportOrient")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workerServiceReportDepthHandler := connect.NewUnaryHandlerSimple(
+		WorkerServiceReportDepthProcedure,
+		svc.ReportDepth,
+		connect.WithSchema(workerServiceMethods.ByName("ReportDepth")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workerServiceFailTaskHandler := connect.NewUnaryHandlerSimple(
 		WorkerServiceFailTaskProcedure,
 		svc.FailTask,
@@ -288,6 +319,8 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 			workerServiceReportEmbedHandler.ServeHTTP(w, r)
 		case WorkerServiceReportOrientProcedure:
 			workerServiceReportOrientHandler.ServeHTTP(w, r)
+		case WorkerServiceReportDepthProcedure:
+			workerServiceReportDepthHandler.ServeHTTP(w, r)
 		case WorkerServiceFailTaskProcedure:
 			workerServiceFailTaskHandler.ServeHTTP(w, r)
 		case WorkerServiceHeartbeatProcedure:
@@ -319,6 +352,10 @@ func (UnimplementedWorkerServiceHandler) ReportEmbed(context.Context, *v1.Report
 
 func (UnimplementedWorkerServiceHandler) ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.WorkerService.ReportOrient is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) ReportDepth(context.Context, *v1.ReportDepthRequest) (*v1.ReportDepthResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.WorkerService.ReportDepth is not implemented"))
 }
 
 func (UnimplementedWorkerServiceHandler) FailTask(context.Context, *v1.FailTaskRequest) (*v1.FailTaskResponse, error) {

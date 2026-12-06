@@ -35,6 +35,7 @@ import (
 	"github.com/wauv/krill/api/internal/config"
 	"github.com/wauv/krill/api/internal/content"
 	"github.com/wauv/krill/api/internal/db"
+	"github.com/wauv/krill/api/internal/depth"
 	"github.com/wauv/krill/api/internal/distractor"
 	"github.com/wauv/krill/api/internal/email"
 	"github.com/wauv/krill/api/internal/export"
@@ -216,15 +217,17 @@ func run(logHub *logs.Hub) error {
 		}
 		return workersEnabled(pool, live.Load().cfg.WorkerToken)
 	}
+	depthAtIngest := func() bool { return workersEnabled(pool, live.Load().cfg.WorkerToken) }
 	workers := river.NewWorkers()
-	river.AddWorker(workers, ingest.NewWorker(pool, store, embedAtIngest))
-	river.AddWorker(workers, ingest.NewRecorrectWorker(pool, store, embedAtIngest, annotation.MoveLabels))
+	river.AddWorker(workers, ingest.NewWorker(pool, store, embedAtIngest, depthAtIngest))
+	river.AddWorker(workers, ingest.NewRecorrectWorker(pool, store, embedAtIngest, depthAtIngest, annotation.MoveLabels))
 	river.AddWorker(workers, export.NewWorker(pool, store, version))
 	river.AddWorker(workers, distractor.NewWorker(pool, store))
 	river.AddWorker(workers, tracker.NewWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewExemplarWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewEmbedWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewOrientWorker(pool, store, dispatcher))
+	river.AddWorker(workers, tracker.NewDepthWorker(pool, store, dispatcher))
 	liveConfig := func() config.Config { return live.Load().cfg }
 	river.AddWorker(workers, storagescan.NewScanWorker(pool, store))
 	river.AddWorker(workers, storagescan.NewCleanupWorker(pool, store))
@@ -247,6 +250,7 @@ func run(logHub *logs.Hub) error {
 		distractor.Queue:      {MaxWorkers: 1},
 		annotation.TrackQueue: {MaxWorkers: 1},
 		ingest.EmbedQueue:     {MaxWorkers: 1},
+		depth.Queue:           {MaxWorkers: 1},
 		taxonomy.OrientQueue:  {MaxWorkers: 1},
 		storagescan.Queue:     {MaxWorkers: 1},
 		backup.Queue:          {MaxWorkers: 1},
@@ -334,6 +338,7 @@ func run(logHub *logs.Hub) error {
 	mux.Handle(krillv1connect.NewPipelineWorkerServiceHandler(pipeline.NewWorkerService(pipe), rpcOpts))
 	mux.Handle(krillv1connect.NewDistractorServiceHandler(distractor.NewService(pool, store, jobs), rpcOpts))
 	mux.Handle(krillv1connect.NewCameraServiceHandler(camera.NewService(pool), rpcOpts))
+	mux.Handle(krillv1connect.NewDepthServiceHandler(depth.NewService(pool, store, jobs), rpcOpts))
 	if cfg.WebDir != "" {
 		// No method in the pattern: "GET /" would conflict with the RPC routes.
 		mux.Handle("/", web.Handler(cfg.WebDir))

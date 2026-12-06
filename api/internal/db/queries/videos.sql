@@ -68,7 +68,7 @@ WHERE id = @id AND status IN ('ready', 'failed') AND recorrect_version_id IS NUL
 RETURNING *;
 
 -- name: StartProcessing :execrows
-UPDATE videos SET status = 'processing', error = '', ingest_progress = 0
+UPDATE videos SET status = 'processing', error = '', ingest_progress = 0, depth_profile_version_id = NULL
 WHERE id = $1;
 
 -- name: SetVideoProbe :exec

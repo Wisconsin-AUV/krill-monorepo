@@ -15,6 +15,7 @@ import (
 
 	"github.com/wauv/krill/api/internal/camera"
 	"github.com/wauv/krill/api/internal/db"
+	"github.com/wauv/krill/api/internal/depth"
 	"github.com/wauv/krill/api/internal/storage"
 )
 
@@ -55,8 +56,8 @@ type RecorrectWorker struct {
 	move   LabelMover
 }
 
-func NewRecorrectWorker(pool *pgxpool.Pool, store *storage.Store, embed func() bool, move LabelMover) *RecorrectWorker {
-	return &RecorrectWorker{ingest: NewWorker(pool, store, embed), move: move}
+func NewRecorrectWorker(pool *pgxpool.Pool, store *storage.Store, embed, stereoDepth func() bool, move LabelMover) *RecorrectWorker {
+	return &RecorrectWorker{ingest: NewWorker(pool, store, embed, stereoDepth), move: move}
 }
 
 func (w *RecorrectWorker) Timeout(*river.Job[RecorrectArgs]) time.Duration { return 2 * time.Hour }
@@ -224,6 +225,12 @@ func (w *RecorrectWorker) recorrect(ctx context.Context, a RecorrectArgs) (Moved
 			if _, err := river.ClientFromContext[pgx.Tx](ctx).InsertManyTx(ctx, tx, jobs); err != nil {
 				return moved, fmt.Errorf("queue embeddings: %w", err)
 			}
+		}
+	}
+	// The stored depth was worked out from the old frames.
+	if to.Rectify && w.ingest.stereoDepth() {
+		if _, err := river.ClientFromContext[pgx.Tx](ctx).InsertTx(ctx, tx, depth.Args{VideoID: id}, nil); err != nil {
+			return moved, fmt.Errorf("queue depth: %w", err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

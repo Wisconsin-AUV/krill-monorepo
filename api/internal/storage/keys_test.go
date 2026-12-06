@@ -22,3 +22,24 @@ func TestEmbeddingKey(t *testing.T) {
 		t.Error("another video's embedding is under this video's prefix")
 	}
 }
+
+// Re-ingesting removes DepthPrefix and DepthMaskPrefix, and neither may hold
+// the other's files.
+func TestDepthKeys(t *testing.T) {
+	d, m := DepthKey(12, 7), DepthMaskKey(12, 7)
+	if want := "videos/12/depth/000007.png"; d != want {
+		t.Errorf("depth key = %q, want %q", d, want)
+	}
+	if want := "videos/12/depth-mask/000007.png"; m != want {
+		t.Errorf("mask key = %q, want %q", m, want)
+	}
+	if !strings.HasPrefix(d, DepthPrefix(12)) || !strings.HasPrefix(m, DepthMaskPrefix(12)) {
+		t.Error("a depth key is outside its prefix")
+	}
+	if strings.HasPrefix(m, DepthPrefix(12)) || strings.HasPrefix(d, DepthMaskPrefix(12)) {
+		t.Error("the depth and mask prefixes overlap")
+	}
+	if !strings.HasPrefix(DepthInfoKey(12), VideoPrefix(12)) {
+		t.Error("depth.json is outside the video's prefix")
+	}
+}

@@ -447,7 +447,7 @@ func (q *Queries) ListVideoTrialIDs(ctx context.Context, videoID int64) ([]int64
 }
 
 const lockRecorrectingVideo = `-- name: LockRecorrectingVideo :one
-SELECT id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced FROM videos
+SELECT id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id FROM videos
 WHERE id = $1 AND status = 'processing' AND recorrect_version_id = $2::bigint
 FOR UPDATE
 `
@@ -482,6 +482,7 @@ func (q *Queries) LockRecorrectingVideo(ctx context.Context, arg LockRecorrectin
 		&i.CameraProfileVersionID,
 		&i.RecorrectVersionID,
 		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
@@ -580,7 +581,7 @@ const queueRecorrect = `-- name: QueueRecorrect :one
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0, recorrect_version_id = $1::bigint
 WHERE id = $2 AND deleted_at IS NULL
     AND ((status = 'ready' AND recorrect_version_id IS NULL) OR (status = 'failed' AND recorrect_replaced))
-RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced
+RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id
 `
 
 type QueueRecorrectParams struct {
@@ -615,6 +616,7 @@ func (q *Queries) QueueRecorrect(ctx context.Context, arg QueueRecorrectParams) 
 		&i.CameraProfileVersionID,
 		&i.RecorrectVersionID,
 		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
