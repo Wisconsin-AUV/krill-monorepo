@@ -116,6 +116,69 @@ func svo2Frames(rec *zedRecording, extractFPS float64) ([]int, float64, error) {
 	return keep, native, nil
 }
 
+// ExtractZEDFrames writes frames of the ZED SVO2 recording at src, both eyes
+// corrected as an import with a camera profile of conf and settings corrects
+// them, so tools can measure exactly what Krill stores. frames ascend and
+// index the video an import at extractFPS makes (every frame when 0). Frame f
+// is written as %06d.jpg named f in leftDir and rightDir. It returns the
+// camera.json that import stores and the recording's frame index of each of
+// frames.
+func ExtractZEDFrames(ctx context.Context, src, conf string, settings camera.Settings, extractFPS float64, frames []int, leftDir, rightDir string) (camera.Calibration, []int, error) {
+	rec, err := scanSVO2(ctx, src)
+	if err != nil {
+		return camera.Calibration{}, nil, err
+	}
+	parsed, err := camera.ParseConf(conf)
+	if err != nil {
+		return camera.Calibration{}, nil, err
+	}
+	rig, err := parsed.Rig(rec.Width, rec.Height)
+	if err != nil {
+		return camera.Calibration{}, nil, err
+	}
+	c, err := camera.New(rig, settings)
+	if err != nil {
+		return camera.Calibration{}, nil, err
+	}
+	raw, err := extractZEDFrames(ctx, src, rec, c, extractFPS, frames, leftDir, rightDir)
+	if err != nil {
+		return camera.Calibration{}, nil, err
+	}
+	return c.Calibration(rec.Serial, 0), raw, nil
+}
+
+func extractZEDFrames(ctx context.Context, src string, rec *zedRecording, c *camera.Correction, extractFPS float64, frames []int, leftDir, rightDir string) ([]int, error) {
+	keep, _, err := svo2Frames(rec, extractFPS)
+	if err != nil {
+		return nil, err
+	}
+	raw := make([]int, len(frames))
+	prev := -1
+	for i, f := range frames {
+		switch {
+		case f < 0 || f >= len(keep):
+			return nil, fmt.Errorf("frame %d is outside the video's %d frames", f, len(keep))
+		case f <= prev:
+			return nil, fmt.Errorf("frame %d comes after frame %d", f, prev)
+		}
+		raw[i], prev = keep[f], f
+	}
+	if err := decodeSVO2(ctx, src, rec, raw, c.Remapper(), leftDir, rightDir, func(float64) {}); err != nil {
+		return nil, err
+	}
+	// decodeSVO2 numbers frames from zero. Since frames[i] >= i, renaming
+	// from the last down never overwrites a frame not yet renamed.
+	for i := len(frames) - 1; i >= 0; i-- {
+		for _, dir := range []string{leftDir, rightDir} {
+			from, to := filepath.Join(dir, fmt.Sprintf("%06d.jpg", i)), filepath.Join(dir, fmt.Sprintf("%06d.jpg", frames[i]))
+			if err := os.Rename(from, to); err != nil {
+				return nil, fmt.Errorf("rename frame: %w", err)
+			}
+		}
+	}
+	return raw, nil
+}
+
 func mkdir(parent, name string) (string, error) {
 	dir := filepath.Join(parent, name)
 	if err := os.Mkdir(dir, 0o750); err != nil {
