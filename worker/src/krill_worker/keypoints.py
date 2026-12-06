@@ -16,7 +16,7 @@ import numpy as np
 import numpy.typing as npt
 from krill.v1 import annotation_pb2, label_pb2, worker_pb2
 
-from krill_worker.orient import largest, ncc, quad
+from krill_worker.orient import OVERRULE, Gravity, largest, ncc, quad, upright_turn
 from krill_worker.prelabelers import Frame
 from krill_worker.track import Box, Mask
 
@@ -179,6 +179,9 @@ class Design:
     # Where scores compare, leaving out the border, where a fit that is a
     # little off samples the crate around the print.
     window: npt.NDArray[np.bool_]
+    # The design's width over its height, which ink and corners squeeze
+    # into a square.
+    aspect: float = 1.0
 
 
 def load_design(data: bytes) -> Design:
@@ -203,6 +206,7 @@ def load_design(data: bytes) -> Design:
         ink=small,
         corners=np.array([[0, 0], [s, 0], [s, s], [0, s]], np.float32),
         window=window,
+        aspect=rgb.shape[1] / rgb.shape[0],
     )
 
 
@@ -363,11 +367,12 @@ class Fit:
 
 
 def turned(
-    img: Gray, q: Points, design: Design, area: Gray, cuts: bool = True
+    img: Gray, q: Points, design: Design, area: Gray, cuts: bool = True, up: int | None = None
 ) -> tuple[Fit, float]:
     """q starting from whichever corner best matches the design's top left,
-    with cuts one edge pushed out behind a crate's wall if that matches
-    better, and how far ahead of the next best turn that is.
+    or from corner up when gravity says which that is, with cuts one edge
+    pushed out behind a crate's wall if that matches better, and how far
+    ahead of the next best turn that is.
 
     Looking for the wall before the turn: a sheet whose lower half a wall
     hides squeezes the whole design into the half that shows, which matches
@@ -378,7 +383,7 @@ def turned(
         behind_wall(img, t, design, area) if cuts else Fit(t, score(img, t, design, area))
         for t in (np.roll(q, -k, axis=0) for k in range(4))
     ]
-    best = max(fits, key=lambda f: f.score)
+    best = max(fits, key=lambda f: f.score) if up is None else fits[up]
     runner_up = max(f.score for f in fits if f is not best)
     return best, best.score - runner_up
 
@@ -405,6 +410,7 @@ def find_print(
     design: Design,
     guess: Points | None,
     segment: Segment | None = None,
+    gravity: Gravity | None = None,
 ) -> tuple[Points, list[int]] | None:
     """The print's corners in design order and whether each shows, or None.
 
@@ -423,7 +429,7 @@ def find_print(
         if outline is None:
             return None
         q = quad(outline)
-        found, sure = read(img, q, design, area)
+        found, sure = read(img, q, design, area, gravity)
         if not sure or clipped(q, sheet.shape):
             return None
         return found.corners, found.visibility(sheet)
@@ -446,7 +452,9 @@ def find_print(
     return best, cut_off(img, Fit(best, best_score), design, area).visibility(sheet)
 
 
-def read(img: Gray, q: Points, design: Design, area: Gray) -> tuple[Fit, bool]:
+def read(
+    img: Gray, q: Points, design: Design, area: Gray, gravity: Gravity | None = None
+) -> tuple[Fit, bool]:
     """q in the design's order, and whether it reads clearly enough to be
     found unprompted: in full view, or else with a crate's wall cutting it
     off.
@@ -454,13 +462,19 @@ def read(img: Gray, q: Points, design: Design, area: Gray) -> tuple[Fit, bool]:
     Only a sheet that doesn't match in full view has its edges pushed far
     out. One that does has at most a little of it hidden, and pushing its
     edges far out finds walls that aren't there.
+
+    A print gravity shows hanging upright is read from the turn that puts its
+    top up, so a design that matches itself turned needn't pick its own turn,
+    and one that clearly reads turned the other way isn't found.
     """
-    found, margin = turned(img, q, design, area, cuts=False)
-    if found.score >= MIN_FOUND_SCORE and margin >= MIN_TURN_MARGIN:
+    up = None if gravity is None else upright_turn(q, gravity, design.aspect)
+    least = MIN_TURN_MARGIN if up is None else -OVERRULE
+    found, margin = turned(img, q, design, area, cuts=False, up=up)
+    if found.score >= MIN_FOUND_SCORE and margin >= least:
         return cut_off(img, found, design, area), True
-    found, margin = turned(img, q, design, area)
+    found, margin = turned(img, q, design, area, up=up)
     sure = found.cut is not None and found.score >= MIN_CUT_FOUND_SCORE
-    return found, sure and margin >= MIN_TURN_MARGIN
+    return found, sure and margin >= least
 
 
 def cut_off(img: Gray, found: Fit, design: Design, area: Gray) -> Fit:

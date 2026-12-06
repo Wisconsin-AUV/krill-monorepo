@@ -4,6 +4,7 @@ from typing import Any, cast
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 import pytest
 from krill.v1 import annotation_pb2, label_pb2, worker_pb2
 
@@ -17,6 +18,7 @@ from krill_worker.keypoints import (
     VISIBLE,
     Design,
     KeypointTracker,
+    Points,
     Quad,
     Schema,
     center,
@@ -31,6 +33,7 @@ from krill_worker.keypoints import (
     turn_of,
 )
 from krill_worker.main import run_orient, run_track
+from krill_worker.orient import Gravity, upright_turn
 from krill_worker.prelabelers import Frame
 from krill_worker.track import Box, BoxPrompt, Embedding, Mask, PointPrompt, Prompt
 
@@ -158,6 +161,124 @@ def test_find_print_leaves_a_design_that_looks_the_same_turned() -> None:
     assert filled is not None
     nearest = [np.linalg.norm(PAPER - c, axis=1).min() for c in filled[0]]
     assert max(nearest) < 3
+
+
+# A camera 300 pixels across with a 300 pixel focal length.
+CAMERA = np.array([[300, 0, 150], [0, 300, 140], [0, 0, 1]], np.float64)
+
+
+def seen(
+    corners: Sequence[Sequence[float]], roll: float
+) -> tuple[npt.NDArray[np.float32], Gravity]:
+    """A sheet's corners, in meters from a level camera with y down, on the
+    frame of the camera rolled clockwise by roll degrees, and gravity in it."""
+    a = np.radians(roll)
+    c, s = np.cos(a), np.sin(a)
+    turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]], np.float64)
+    pixels = np.asarray(corners, np.float64) @ turn.T @ CAMERA.T
+    down = np.asarray(turn[:, 1], np.float64)
+    return (pixels[:, :2] / pixels[:, 2:]).astype(np.float32), Gravity(down, CAMERA)
+
+
+def hung(roll: float) -> tuple[npt.NDArray[np.float32], Gravity]:
+    """A half meter sheet hung upright 1.6 m ahead, turned 25° away on its
+    right, from its top left clockwise."""
+    x = 0.25 * np.array([-1, 1, 1, -1]) * np.cos(np.radians(25))
+    y = 0.25 * np.array([-1, -1, 1, 1])
+    z = 1.6 + 0.25 * np.array([-1, 1, 1, -1]) * np.sin(np.radians(25))
+    return seen(np.stack([x, y, z], 1), roll)
+
+
+def on_floor(roll: float) -> tuple[npt.NDArray[np.float32], Gravity]:
+    """A half meter sheet on the floor 0.4 m below the camera and 2.2 m
+    ahead, its top away from the camera."""
+    x = 0.25 * np.array([-1, 1, 1, -1])
+    z = 2.2 + 0.25 * np.array([1, 1, -1, -1])
+    return seen(np.stack([x, np.full(4, 0.4), z], 1), roll)
+
+
+def printed(art: Frame, corners: npt.NDArray[np.float32]) -> tuple[Frame, Mask, Design]:
+    """The art printed on a sheet at corners against dark water, tinted as
+    under it, and SAM's mask of the sheet."""
+    rgb = np.full((280, 300, 3), (25, 45, 80), np.uint8)
+    h, w = art.shape[:2]
+    warp = cv2.getPerspectiveTransform(
+        np.array([[0, 0], [w, 0], [w, h], [0, h]], np.float32), corners
+    )
+    sheet = cv2.warpPerspective(cv2.cvtColor(art, cv2.COLOR_BGR2RGB), warp, (300, 280))
+    on = cv2.warpPerspective(np.full((h, w), 255, np.uint8), warp, (300, 280)) > 0
+    rgb[on] = (sheet[on] * np.array([0.7, 0.95, 0.9])).astype(np.uint8)
+    mask = cv2.dilate(on.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+    return rgb, mask, load_design(png(art))
+
+
+def ring() -> Frame:
+    """A design that looks the same at every quarter turn, like a life ring."""
+    art = np.full((240, 240, 3), 255, np.uint8)
+    cv2.circle(art, (120, 120), 70, (60, 20, 220), -1)
+    return art
+
+
+def fire() -> Frame:
+    return np.asarray(cv2.imread(str(FIXTURES / "fire.png")), np.uint8)
+
+
+def find(rgb: Frame, mask: Mask, art: Design, gravity: Gravity | None) -> Points | None:
+    gray = np.asarray(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), np.uint8)
+    found = find_print(rgb, gray, mask, art, None, None, gravity)
+    return None if found is None else found[0]
+
+
+@pytest.mark.parametrize("roll", [0, 30, 90, 180, 270])
+def test_upright_turn_puts_the_top_of_a_hung_print_up(roll: float) -> None:
+    corners, gravity = hung(roll)
+    for k in range(4):
+        # Wherever the outline starts, the turn leads back to the print's
+        # top left.
+        assert upright_turn(np.roll(corners, k, axis=0), gravity) == k
+
+
+@pytest.mark.parametrize("roll", [0, 30, 90, 180, 270])
+def test_upright_turn_has_no_turn_for_a_print_on_the_floor(roll: float) -> None:
+    corners, gravity = on_floor(roll)
+    assert upright_turn(corners, gravity) is None
+
+
+@pytest.mark.parametrize("roll", [0, 30, 90, 180, 270])
+def test_find_print_reads_a_hung_print_that_looks_the_same_turned_by_gravity(
+    roll: float,
+) -> None:
+    corners, gravity = hung(roll)
+    rgb, mask, art = printed(ring(), corners)
+
+    assert find(rgb, mask, art, None) is None
+    found = find(rgb, mask, art, gravity)
+    assert found is not None
+    assert np.abs(found - corners).max() < 3
+
+
+@pytest.mark.parametrize("roll", [0, 90, 180])
+def test_gravity_leaves_prints_on_the_floor_as_they_were(roll: float) -> None:
+    corners, gravity = on_floor(roll)
+    for img in (ring(), fire()):
+        rgb, mask, art = printed(img, corners)
+        without, wth = find(rgb, mask, art, None), find(rgb, mask, art, gravity)
+        assert (without is None) == (wth is None)
+        if without is not None and wth is not None:
+            assert np.array_equal(without, wth)
+
+
+def test_find_print_leaves_a_print_hung_upside_down() -> None:
+    corners, gravity = hung(0)
+    upside_down = np.asarray(cv2.rotate(fire(), cv2.ROTATE_180), np.uint8)
+    rgb, mask, _ = printed(upside_down, corners)
+    art = design()
+
+    # Read alone, the design starts from the sheet's bottom right.
+    found = find(rgb, mask, art, None)
+    assert found is not None
+    assert np.abs(found - np.roll(corners, -2, axis=0)).max() < 3
+    assert find(rgb, mask, art, gravity) is None
 
 
 def walled_crate(top: tuple[int, int] = (178, 194)) -> tuple[Frame, Mask, Design]:
@@ -599,7 +720,10 @@ def test_filling_a_printed_quad_finds_the_paper_in_the_object_not_the_click() ->
     assert np.abs(corners - PRINT_341).max() < 4
 
 
-def test_fit_keypoints_finds_the_print_inside_each_box() -> None:
+def test_fit_keypoints_finds_the_print_inside_each_box(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Frames from cameras without an accelerometer come without gravity, and
+    # are read as they always were, without looking for which way is up.
+    monkeypatch.setattr(kp, "upright_turn", not_called)
     (frame, _) = task_frames()
     task = worker_pb2.OrientTask(
         id=3,
@@ -631,6 +755,54 @@ def test_fit_keypoints_finds_the_print_inside_each_box() -> None:
     assert np.abs(corners - PRINT_341).max() < 4
     assert kps[4].visibility == VISIBLE
     assert kps[5].visibility == UNLABELED
+
+
+def not_called(*args: object) -> None:
+    raise AssertionError("not called")
+
+
+class SheetTracker(BinTracker):
+    def __init__(self, mask: Mask) -> None:
+        super().__init__()
+        self.sheet = mask
+
+    def mask(self, frame: Frame) -> Mask:
+        return self.sheet
+
+
+def test_fit_keypoints_reads_a_hung_print_by_its_frames_gravity(tmp_path: Path) -> None:
+    corners, gravity = hung(90)
+    rgb, mask, _ = printed(ring(), corners)
+    path = tmp_path / "frame.png"
+    cv2.imwrite(str(path), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+    (tmp_path / "ring.png").write_bytes(png(ring()))
+    x, y, w, h = cv2.boundingRect(mask.astype(np.uint8))
+    box = annotation_pb2.Box(x=x / 300, y=y / 280, width=w / 300, height=h / 280)
+    down = worker_pb2.Gravity(
+        x=gravity.down[0], y=gravity.down[1], z=gravity.down[2], fx=1, fy=300 / 280, cx=0.5, cy=0.5
+    )
+
+    def fit(g: worker_pb2.Gravity | None) -> list[worker_pb2.OrientBox]:
+        frame = worker_pb2.OrientFrame(
+            frame=worker_pb2.TaskFrame(id=1, url=path.as_uri()),
+            boxes=[worker_pb2.OrientBox(annotation_id=7, box=box)],
+            gravity=g,
+        )
+        task = worker_pb2.OrientTask(
+            id=3,
+            frames=[frame],
+            reference_url=(tmp_path / "ring.png").as_uri(),
+            keypoint_count=6,
+            quads=quads(),
+        )
+        api = FakeApi()
+        run_orient(cast(Api, api), task, SheetTracker(mask))
+        return [b for r in api.orients for b in r.boxes]
+
+    assert fit(None) == []
+    (got,) = fit(down)
+    found = np.array([(k.x * 300, k.y * 280) for k in got.box.keypoints[:4]])
+    assert np.abs(found - corners).max() < 3
 
 
 def yaw(degrees: float) -> worker_pb2.CameraTurn:

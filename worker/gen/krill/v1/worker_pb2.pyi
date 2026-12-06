@@ -232,12 +232,32 @@ class OrientTask(_message.Message):
     def __init__(self, id: _Optional[int] = ..., frames: _Optional[_Iterable[_Union[OrientFrame, _Mapping]]] = ..., reference_url: _Optional[str] = ..., keypoint_count: _Optional[int] = ..., quads: _Optional[_Iterable[_Union[_label_pb2.KeypointQuad, _Mapping]]] = ...) -> None: ...
 
 class OrientFrame(_message.Message):
-    __slots__ = ("frame", "boxes")
+    __slots__ = ("frame", "boxes", "gravity")
     FRAME_FIELD_NUMBER: _ClassVar[int]
     BOXES_FIELD_NUMBER: _ClassVar[int]
+    GRAVITY_FIELD_NUMBER: _ClassVar[int]
     frame: TaskFrame
     boxes: _containers.RepeatedCompositeFieldContainer[OrientBox]
-    def __init__(self, frame: _Optional[_Union[TaskFrame, _Mapping]] = ..., boxes: _Optional[_Iterable[_Union[OrientBox, _Mapping]]] = ...) -> None: ...
+    gravity: Gravity
+    def __init__(self, frame: _Optional[_Union[TaskFrame, _Mapping]] = ..., boxes: _Optional[_Iterable[_Union[OrientBox, _Mapping]]] = ..., gravity: _Optional[_Union[Gravity, _Mapping]] = ...) -> None: ...
+
+class Gravity(_message.Message):
+    __slots__ = ("x", "y", "z", "fx", "fy", "cx", "cy")
+    X_FIELD_NUMBER: _ClassVar[int]
+    Y_FIELD_NUMBER: _ClassVar[int]
+    Z_FIELD_NUMBER: _ClassVar[int]
+    FX_FIELD_NUMBER: _ClassVar[int]
+    FY_FIELD_NUMBER: _ClassVar[int]
+    CX_FIELD_NUMBER: _ClassVar[int]
+    CY_FIELD_NUMBER: _ClassVar[int]
+    x: float
+    y: float
+    z: float
+    fx: float
+    fy: float
+    cx: float
+    cy: float
+    def __init__(self, x: _Optional[float] = ..., y: _Optional[float] = ..., z: _Optional[float] = ..., fx: _Optional[float] = ..., fy: _Optional[float] = ..., cx: _Optional[float] = ..., cy: _Optional[float] = ...) -> None: ...
 
 class OrientBox(_message.Message):
     __slots__ = ("annotation_id", "box")
