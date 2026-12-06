@@ -27,6 +27,20 @@ small differences in them move tracked corners a lot, so masks are kept in
 cache is keyed by what SAM is asked, so a new first box or model asks again;
 --fresh asks again regardless.
 
+--depth holds each mask against the frame's depth as the worker trims it
+(depth.trim): boxes are also scored on frames where the trim takes at least
+--leak of the mask ("leaks") and the rest ("no leak"), and --trim tracks on
+the trimmed masks instead of SAM's.
+
+--gyro gives tracking how the camera turned between frames, as the API does
+in track tasks for videos with a gyro: integrated from the IMU samples
+zed.json keeps for each video between the frames' capture times, and turned
+into the corrected left camera. Each track's gyro also has every clip frame's
+capture time (frame_ns), and videos holds each video's corrected left camera
+and its IMU samples over the tracks' clips. --step tracks every n-th frame only, as a
+track of a video imported at a lower frame rate would run, on the masks SAM
+found on every frame, and scores the boxes posed on those frames.
+
 --labels takes zed.sql's output, the tracks' boxes as they are in the
 database now, in place of the ones in zed.json, and --write saves the result
 as a new zed.json.
@@ -43,6 +57,7 @@ Run through zed.sh, which starts the worker image.
 """
 
 import argparse
+import bisect
 import hashlib
 import itertools
 import json
@@ -54,14 +69,17 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
+from krill.v1 import worker_pb2
 
-from krill_worker import depth, stereo
+from krill_worker import depth, right_eye
 from krill_worker import keypoints as kp
 from krill_worker.frames import decode_frame
 from krill_worker.prelabelers import Frame
 from krill_worker.track import BoxPrompt, CutOff, Mask, Prompt, mask_box
 
 WORST = 10
+# The API's longest gap between gyro samples to integrate a turn across.
+GYRO_MAX_GAP_NS = 50_000_000
 
 
 class Frames:
@@ -73,11 +91,11 @@ class Frames:
     def get(self, video: int, idx: int) -> bytes:
         return (self.root / f"videos/{video}/frames/{idx:06d}.jpg").read_bytes()
 
-    def geometry(self, video: int) -> stereo.Stereo:
+    def geometry(self, video: int) -> right_eye.Stereo:
         info = json.loads((self.root / f"videos/{video}/depth.json").read_text())
-        return stereo.Stereo(info["focal_length"] / info["frame_width"], info["baseline_m"])
+        return right_eye.Stereo(info["focal_length"] / info["frame_width"], info["baseline_m"])
 
-    def view(self, video: int, idx: int) -> stereo.View:
+    def view(self, video: int, idx: int) -> right_eye.View:
         """The right eye's frame and the depth, as run_track loads them."""
         v = self.root / f"videos/{video}"
         right = decode_frame((v / f"right/{idx:06d}.jpg").read_bytes())
@@ -85,7 +103,45 @@ class Frames:
             (v / f"depth/{idx:06d}.png").read_bytes(),
             (v / f"depth-mask/{idx:06d}.png").read_bytes(),
         )
-        return stereo.View(right, mm, flags)
+        return right_eye.View(right, mm, flags)
+
+
+class Depth:
+    """Depth PNGs in a directory laid out as the bucket is."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def get(self, video: int, idx: int) -> tuple[depth.DepthMm, depth.Flags] | None:
+        d = self.root / f"videos/{video}/depth/{idx:06d}.png"
+        m = self.root / f"videos/{video}/depth-mask/{idx:06d}.png"
+        if not (d.exists() and m.exists()):
+            return None
+        return depth.decode(d.read_bytes(), m.read_bytes())
+
+
+@dataclass
+class Trims:
+    """How a track's masks fared against depth: the share of each frame's
+    mask trim takes off, and the masks it leaves."""
+
+    cut: dict[int, float] = field(default_factory=dict)
+    masks: dict[int, Mask | None] = field(default_factory=dict)
+
+
+def trims(spec: dict[str, Any], masks: dict[str, Mask | None], d: Depth, far: float) -> Trims:
+    out = Trims()
+    first, last = spec["frames"]
+    for i in range(first, last + 1):
+        m = masks[str(i)]
+        out.masks[i] = m
+        found = None if m is None or not m.any() else d.get(spec["video"], i)
+        if m is None or found is None:
+            continue
+        trimmed = depth.trim(m, *found, far=far)
+        out.cut[i] = 1 - np.count_nonzero(trimmed) / np.count_nonzero(m)
+        out.masks[i] = trimmed
+    return out
 
 
 class Sam:
@@ -178,7 +234,7 @@ class Posed:
     turn: bool
     w: float
     h: float
-    eyes: stereo.Check | None = None
+    eyes: right_eye.Check | None = None
 
     def error(self) -> float | None:
         """The farthest keypoint from the posed one, in video pixels."""
@@ -210,7 +266,8 @@ class Result:
                 extra += bool(placed[i] and not hand[i])
             errs = [
                 math.hypot(
-                    (b.hand[i, 0] - b.placed[i, 0]) * b.w, (b.hand[i, 1] - b.placed[i, 1]) * b.h
+                    (b.hand[i, 0] - b.placed[i, 0]) * b.w,
+                    (b.hand[i, 1] - b.placed[i, 1]) * b.h,
                 )
                 for i in range(len(names))
                 if hand[i] and placed[i]
@@ -276,6 +333,81 @@ def normalized(points: list[Any], count: int) -> kp.Keypoints:
     return out
 
 
+def qmul(a: npt.NDArray[np.float64], b: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    return np.array(
+        [
+            a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+            a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+            a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+            a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
+        ]
+    )
+
+
+def conj(q: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    return np.array([q[0], -q[1], -q[2], -q[3]])
+
+
+def rotation_quat(m: list[float]) -> npt.NDArray[np.float64]:
+    """As the API's rotationQuat, for the small turns rectification makes."""
+    tr = m[0] + m[4] + m[8]
+    if tr <= 0:
+        raise ValueError("rectification turns the camera more than a quarter")
+    s = 2 * math.sqrt(1 + tr)
+    q = np.array([s / 4, (m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s])
+    return np.asarray(q / np.linalg.norm(q), np.float64)
+
+
+class Gyro:
+    """How a video's corrected camera turned between frames, from its gyro,
+    as the API's gyroTurns works it out for track tasks."""
+
+    def __init__(self, video: dict[str, Any]) -> None:
+        cam, imu = video["camera"], video["imu"]
+        self.ts: list[int] = imu["timestamp_ns"]
+        self.rates = np.radians(np.array(imu["gyro_deg_s"], np.float64))
+        self.rect = rotation_quat(cam["rotation"])
+        w, h = cam["width"], cam["height"]
+        self.k = (cam["fx"] / w, cam["fy"] / h, cam["cx"] / w, cam["cy"] / h)
+
+    def between(self, t0: int, t1: int) -> worker_pb2.CameraTurn | None:
+        ts = self.ts
+        if t1 <= t0:
+            return None
+        i = bisect.bisect_right(ts, t0) - 1
+        if i < 0 or i + 1 >= len(ts) or ts[-1] < t1:
+            return None
+        body = np.array([1.0, 0, 0, 0])
+        t = t0
+        while t < t1:
+            if ts[i + 1] - ts[i] > GYRO_MAX_GAP_NS:
+                return None
+            end = min(ts[i + 1], t1)
+            v = self.rates[i] * ((end - t) / 1e9)
+            angle = float(np.linalg.norm(v))
+            if angle > 0:
+                half = math.sin(angle / 2) / angle
+                body = qmul(body, np.array([math.cos(angle / 2), *(v * half)]))
+            t = end
+            i += 1
+        q = qmul(qmul(self.rect, conj(body)), conj(self.rect))
+        q = q / np.linalg.norm(q)
+        if q[0] < 0:
+            q = -q
+        fx, fy, cx, cy = self.k
+        return worker_pb2.CameraTurn(w=q[0], x=q[1], y=q[2], z=q[3], fx=fx, fy=fy, cx=cx, cy=cy)
+
+
+def frame_turns(
+    spec: dict[str, Any], gyro: Gyro, idxs: list[int]
+) -> list[worker_pb2.CameraTurn | None]:
+    """The turn a track task gives each of the frames, none on the first."""
+    g = spec["gyro"]
+    at = [g["frame_ns"][i - g["from"]] for i in idxs]
+    turns: list[worker_pb2.CameraTurn | None] = [None]
+    return turns + [gyro.between(a, b) for a, b in itertools.pairwise(at)]
+
+
 def follow(
     name: str,
     spec: dict[str, Any],
@@ -283,14 +415,19 @@ def follow(
     frames: Frames,
     sam: Sam,
     cache: Path,
-    eyes: dict[int, stereo.Check] | None = None,
-) -> dict[int, kp.Keypoints | None]:
-    """Keypoints tracking places on each frame, normalized, as run_track
-    reports them for a tracking check, or None where it drops the box.
+    against: tuple[Depth, float, bool] | None = None,
+    gyro: Gyro | None = None,
+    step: int = 1,
+    eyes: dict[int, right_eye.Check] | None = None,
+) -> tuple[dict[int, kp.Keypoints | None], Trims | None]:
+    """Keypoints tracking places on every step-th frame, normalized, as
+    run_track reports them for a tracking check, or None where it drops the
+    box.
 
-    With eyes, the right eye is tracked too, as run_track does for videos
-    with depth, and how it compares with the left is put there for each
-    frame."""
+    against is the depth to hold SAM's masks against, the far cut, and
+    whether to track on the trimmed masks. With eyes, the right eye is
+    tracked too, as run_track does for videos with depth, and how it compares
+    with the left is put there for each frame."""
     first, last = spec["frames"]
     idxs = list(range(first, last + 1))
     images = [decode_frame(frames.get(spec["video"], i)) for i in idxs]
@@ -323,12 +460,18 @@ def follow(
     segments = Masks(cache / f"{name}-right-segments.npz", "segments")
     eye = None
     if eyes is not None:
-        eye = stereo.RightEye(right, frames.geometry(spec["video"]), schema)
+        eye = right_eye.RightEye(right, frames.geometry(spec["video"]), schema)
     cut_off = CutOff()
     out: dict[int, kp.Keypoints | None] = {}
-    for i, image in zip(idxs, images, strict=True):
+    trimmed = None if against is None else trims(spec, masks.masks, against[0], against[1])
+    idxs, images = idxs[::step], images[::step]
+    turns = frame_turns(spec, gyro, idxs) if gyro is not None else [None] * len(idxs)
+    for i, image, turn in zip(idxs, images, turns, strict=True):
         mask = masks.masks[str(i)]
-        points = tracker.step(image, mask, segment_on(i, image))
+        if trimmed is not None and against is not None and against[2]:
+            mask = trimmed.masks[i]
+        moved = None if turn is None else kp.turn_of(turn, image.shape)
+        points = tracker.step(image, mask, segment_on(i, image), moved)
         if eye is not None and eyes is not None:
             right.at = i
             view = frames.view(spec["video"], i)
@@ -345,7 +488,7 @@ def follow(
     if right.masks is not None:
         right.masks.save((h, w))
     segments.save((h, w))
-    return out
+    return out, trimmed
 
 
 def relabel(spec: dict[str, Any], posed: dict[str, list[dict[str, Any]]]) -> None:
@@ -373,7 +516,7 @@ def relabel(spec: dict[str, Any], posed: dict[str, list[dict[str, Any]]]) -> Non
 def formatted(v: Any, depth: int = 0) -> str:
     """JSON with a line for each frame."""
     nested = isinstance(v, dict) and any(isinstance(x, dict | list) for x in v.values())
-    if not nested or depth >= 4 or set(v) == {"from", "deg_s"}:
+    if not nested or depth >= 4 or set(v) <= {"from", "deg_s", "frame_ns"}:
         return json.dumps(v, separators=(", ", ": "))
     pad = "  " * (depth + 1)
     items = [f"{pad}{json.dumps(k)}: {formatted(x, depth + 1)}" for k, x in v.items()]
@@ -391,7 +534,7 @@ def scored(
     w, h = spec["size"]
     for idx, points in spec["keypoints"].items():
         i = int(idx)
-        if i == first:
+        if i == first or i not in placed:
             continue
         yield Posed(name, i, i - first, normalized(points, count), placed[i], i in turn, w, h)
 
@@ -403,7 +546,9 @@ def rounded(v: float | None) -> float | None:
 def flags(boxes: list[Posed], large: float, width: float) -> list[str]:
     """Each box's error beside how the eyes compared on it, and the share of
     drifted and good boxes each threshold flags."""
-    rows = [(b, e, b.eyes or stereo.Check()) for b in boxes for e in [b.error()] if e is not None]
+    rows = [
+        (b, e, b.eyes or right_eye.Check()) for b in boxes for e in [b.error()] if e is not None
+    ]
     out = ["eyes", "    box                     error  masks  keypoints apart"]
     for b, e, c in sorted(rows, key=lambda r: -r[1]):
         m = "-" if c.masks is None else f"{c.masks:.3f}"
@@ -413,7 +558,7 @@ def flags(boxes: list[Posed], large: float, width: float) -> list[str]:
     good = [c for _, e, c in rows if e < large]
     out.append(f"    {len(drifted)} boxes {large:g} px or more off, {len(good)} closer")
 
-    def share(checks: list[stereo.Check], flagged: Callable[[stereo.Check], bool]) -> str:
+    def share(checks: list[right_eye.Check], flagged: Callable[[right_eye.Check], bool]) -> str:
         n = sum(flagged(c) for c in checks)
         return f"{n:3d}/{len(checks)} ({100 * n / max(len(checks), 1):3.0f}%)"
 
@@ -440,6 +585,14 @@ def main() -> None:
     p.add_argument("--turn", type=float, default=30.0, help="degrees a second (default 30)")
     p.add_argument("--pad", type=int, default=2, help="frames (default 2)")
     p.add_argument("--only", action="append", help="just this track; repeatable")
+    p.add_argument("--gyro", action="store_true", help="start flow from the camera's turns")
+    p.add_argument(
+        "--step",
+        type=int,
+        default=1,
+        help="track every n-th frame, as in a video imported at 1/n the frame rate, "
+        "with the masks of every frame, and score the boxes posed on them (default 1)",
+    )
     p.add_argument("--labels", type=Path, help="zed.sql's output, in place of zed.json's boxes")
     p.add_argument("--write", type=Path, help="save zed.json with --labels' boxes here")
     p.add_argument("--json", type=Path, help="also write each box's keypoints here")
@@ -449,9 +602,18 @@ def main() -> None:
         help="track the right eye too, and score how often its disagreement flags drift",
     )
     p.add_argument(
-        "--large", type=float, default=30.0, help="px of error that is drift (default 30)"
+        "--large",
+        type=float,
+        default=30.0,
+        help="px of error that is drift (default 30)",
     )
+    p.add_argument("--depth", type=Path, help="depth laid out as the bucket, to hold masks against")
+    p.add_argument("--trim", action="store_true", help="track on the masks --depth trims")
+    p.add_argument("--far", type=float, default=depth.FAR, help=f"default {depth.FAR}")
+    p.add_argument("--leak", type=float, default=0.02, help="share of a mask (default 0.02)")
     args = p.parse_args()
+    if args.trim and not args.depth:
+        raise SystemExit("--trim needs --depth")
 
     spec = json.loads(args.tracks.read_text())
     if args.labels:
@@ -481,20 +643,36 @@ def main() -> None:
     for name, t in spec["tracks"].items():
         if args.only and name not in args.only:
             continue
-        eyes: dict[int, stereo.Check] | None = {} if args.stereo else None
-        placed = follow(name, t, schema, frames, sam, args.cache, eyes)
+        against = None if args.depth is None else (Depth(args.depth), args.far, args.trim)
+        gyro = Gyro(spec["videos"][str(t["video"])]) if args.gyro else None
+        eyes: dict[int, right_eye.Check] | None = {} if args.stereo else None
+        placed, trimmed = follow(
+            name, t, schema, frames, sam, args.cache, against, gyro, args.step, eyes
+        )
         turn = turns(t["gyro"], args.turn, args.pad)
+        leaks = set()
+        if trimmed is not None:
+            leaks = {i for i, c in trimmed.cut.items() if c >= args.leak}
+            cut = list(trimmed.cut.values())
+            print(
+                f"{name}: depth on {len(cut)} of {len(trimmed.masks)} frames, "
+                f"cut on {sum(c > 0 for c in cut)}, at least {args.leak:.0%} on {len(leaks)}, "
+                f"mean cut {100 * float(np.mean(cut)) if cut else 0:.2f}%"
+            )
         for b in scored(name, t, placed, turn, schema.count):
             if eyes is not None:
                 b.eyes = eyes[b.idx]
-            for key in ("all", "turns" if b.turn else "elsewhere", name):
+            keys = ["all", "turns" if b.turn else "elsewhere", name]
+            if trimmed is not None:
+                keys.append("leaks" if b.idx in leaks else "no leak")
+            for key in keys:
                 results.setdefault(key, Result()).boxes.append(b)
         dump[name] = {str(i): None if v is None else v.round(5).tolist() for i, v in placed.items()}
         if eyes is not None:
             dump[f"{name}:eyes"] = {
                 str(i): [rounded(c.masks), rounded(c.keypoints)] for i, c in eyes.items()
             }
-    for key in ("all", "turns", "elsewhere", *spec["tracks"]):
+    for key in ("all", "turns", "elsewhere", "leaks", "no leak", *spec["tracks"]):
         if key not in results:
             continue
         lines = results[key].lines(lt["keypoints"], centers)

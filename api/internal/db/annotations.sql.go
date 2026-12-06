@@ -185,12 +185,15 @@ func (q *Queries) DeleteTrack(ctx context.Context, id int64) (int64, error) {
 }
 
 const getFrame = `-- name: GetFrame :one
-SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status, f.status_by, f.status_at, f.timestamp_ns FROM frames f
+SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status, f.status_by, f.status_at, f.timestamp_ns, f.angular_rate, f.blurry FROM frames f
 JOIN clips c ON c.id = f.clip_id
 JOIN videos v ON v.id = c.video_id
-WHERE f.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL
+WHERE f.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL AND v.status = 'ready'
 `
 
+// Only frames that can be labeled: not in the trash, and not about to be
+// replaced, so a box is never placed on a frame whose picture changes under
+// it.
 func (q *Queries) GetFrame(ctx context.Context, id int64) (Frame, error) {
 	row := q.db.QueryRow(ctx, getFrame, id)
 	var i Frame
@@ -204,6 +207,8 @@ func (q *Queries) GetFrame(ctx context.Context, id int64) (Frame, error) {
 		&i.StatusBy,
 		&i.StatusAt,
 		&i.TimestampNs,
+		&i.AngularRate,
+		&i.Blurry,
 	)
 	return i, err
 }

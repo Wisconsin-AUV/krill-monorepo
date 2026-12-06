@@ -4,125 +4,197 @@ from typing import cast
 
 import cv2
 import numpy as np
-import numpy.typing as npt
 import pytest
-from krill.v1 import annotation_pb2, label_pb2, worker_pb2
+from krill.v1 import annotation_pb2, worker_pb2
 
-from krill_worker import depth, stereo
 from krill_worker.api import Api
-from krill_worker.keypoints import UNLABELED, VISIBLE
-from krill_worker.main import run_track
+from krill_worker.main import right_eye_box, run_stereo
 from krill_worker.prelabelers import Frame
+from krill_worker.stereo import (
+    Dropped,
+    Found,
+    Rect,
+    carry_keypoints,
+    compare,
+    disparity,
+    find,
+    to_gray,
+)
 from krill_worker.track import Box, BoxPrompt, Embedding, Mask, Prompt
 
-W, H = 400, 200
-# Disparities in pixels of these frames.
-NEAR, FAR = 30.0, 5.0
+H, W = 240, 400
+# Background and object disparities, in pixels.
+FAR, NEAR = 6, 31
+# The object in the left eye.
+OBJECT: Rect = (180, 70, 280, 170)
 
 
-def rect(x0: int, x1: int, y0: int = 60, y1: int = 140) -> Mask:
+def texture(h: int, w: int, seed: int) -> Frame:
+    rng = np.random.default_rng(seed)
+    noise = rng.integers(0, 256, (h, w, 3), dtype=np.uint8)
+    return np.asarray(cv2.GaussianBlur(noise, (5, 5), 0), dtype=np.uint8)
+
+
+def rect_mask(r: Rect) -> Mask:
     m = np.zeros((H, W), bool)
-    m[y0:y1, x0:x1] = True
+    m[r[1] : r[3], max(0, r[0]) : max(0, r[2])] = True
     return m
 
 
-def scene(object_disparity: float = NEAR) -> npt.NDArray[np.float32]:
-    d = np.full((H, W), FAR, np.float32)
-    d[60:140, 150:250] = object_disparity
-    return d
+def scene(obj: Rect = OBJECT, near: int = NEAR) -> tuple[Frame, Frame]:
+    """A textured object at disparity near in front of a background at FAR."""
+    back = texture(H, W + FAR, 1)
+    thing = texture(obj[3] - obj[1], obj[2] - obj[0], 2)
+    left = back[:, :W].copy()
+    right = back[:, FAR:].copy()
+    x0, y0, x1, y1 = obj
+    left[y0:y1, x0:x1] = thing
+    r0 = x0 - near
+    right[y0:y1, max(0, r0) : x1 - near] = thing[:, max(0, -r0) :]
+    return left, right
 
 
-def test_masks_agree_once_the_right_one_is_moved_by_the_disparity() -> None:
-    # Just left of the sign, the right eye sees the sign where the left eye
-    # sees the floor behind it. That band is left out, or the right mask
-    # would land on it.
-    left = rect(150, 250)
-    right = rect(150 - int(NEAR), 250 - int(NEAR))
-    # Within OCCLUSION_SLACK of the hidden band, two columns still count.
-    assert stereo.agreement(left, right, scene()) == pytest.approx(100 / 102)
+def shifted(r: Rect, d: int) -> Rect:
+    return r[0] - d, r[1], r[2] - d, r[3]
 
 
-def test_masks_disagree_where_the_right_eye_slid_off() -> None:
-    left = rect(150, 250)
-    right = rect(150 - int(NEAR) + 50, 250 - int(NEAR) + 50)
-    agreement = stereo.agreement(left, right, scene())
-    # Its right half lands on the floor, which moves less between the eyes,
-    # so it covers 75 columns there: 50 shared of 125.
-    assert agreement == pytest.approx(50 / 125)
+def iou(a: Rect, b: Rect) -> float:
+    return float((rect_mask(a) & rect_mask(b)).sum() / (rect_mask(a) | rect_mask(b)).sum())
 
 
-def test_a_mask_the_right_eye_never_sees_cant_be_compared() -> None:
-    assert stereo.agreement(rect(0, 4), rect(0, 4), scene()) is None
+def test_disparity_is_found_along_the_rows() -> None:
+    left, right = scene()
+    d, score = disparity(to_gray(left), to_gray(right), OBJECT)
+    assert d == pytest.approx(NEAR, abs=0.5)
+    assert score > 0.9
 
 
-def test_no_right_mask_disagrees() -> None:
-    assert stereo.agreement(rect(150, 250), None, scene()) == 0.0
+def test_disparity_of_an_object_past_the_right_eyes_edge() -> None:
+    obj = (20, 70, 120, 170)
+    left, right = scene(obj, 45)
+    d, _ = disparity(to_gray(left), to_gray(right), obj)
+    assert d == pytest.approx(45, abs=1)
 
 
-def test_keypoints_apart_after_moving_by_the_disparity() -> None:
-    left = np.array([[150.0, 60.0, VISIBLE], [250.0, 140.0, VISIBLE], [0, 0, UNLABELED]])
-    right = left.copy()
-    right[:, 0] -= NEAR
-    assert stereo.apart(left, right, NEAR, W) == pytest.approx(0.0)
-    right[1, 1] += 12
-    assert stereo.apart(left, right, NEAR, W) == pytest.approx(12 / W)
-    right[:, 2] = UNLABELED
-    assert stereo.apart(left, right, NEAR, W) is None
+def test_one_object_in_both_eyes_is_found() -> None:
+    res = compare(rect_mask(OBJECT), rect_mask(shifted(OBJECT, NEAR)), OBJECT, NEAR + 2)
+    assert isinstance(res, Found)
+    assert (res.shift_at(OBJECT[0]), res.shift_at(OBJECT[2])) == (NEAR, NEAR)
 
 
-def frame(shift: int, offset: int = 0) -> Frame:
-    """A textured floor FAR away with a red sign NEAR, seen by the left eye
-    (shift 0) or the right (shift is how far each moves left there). offset
-    moves the sign further, as if tracking had found it somewhere else."""
-    rng = np.random.default_rng(0)
-    floor = cv2.resize(
-        rng.integers(0, 200, (H // 8, (W + 64) // 8), dtype=np.uint8),
-        (W + 64, H),
-        interpolation=cv2.INTER_NEAREST,
-    )
-    img = np.repeat(floor[:, :, None], 3, axis=2)
-    f = int(FAR) if shift else 0
-    out = np.ascontiguousarray(img[:, f : f + W])
-    x0 = 150 - shift + offset
-    out[60:140, x0 : x0 + 100] = (255, 0, 0)
-    return out
+def test_an_object_turned_away_moves_less_on_its_far_side() -> None:
+    x0, y0, x1, y1 = OBJECT
+    res = compare(rect_mask(OBJECT), rect_mask((x0 - NEAR, y0, x1 - NEAR + 8, y1)), OBJECT, NEAR)
+    assert isinstance(res, Found)
+    assert res.shift_at(x0) == pytest.approx(NEAR)
+    assert res.shift_at(x1) == pytest.approx(NEAR - 8)
 
 
-def red(frame: Frame) -> Mask:
-    r, g, b = (frame[:, :, i].astype(int) for i in range(3))
-    return np.asarray((r > 200) & (g < 60) & (b < 60))
+def test_an_object_cut_by_the_right_eyes_edge_is_found() -> None:
+    obj = (20, 70, 120, 170)
+    res = compare(rect_mask(obj), rect_mask(shifted(obj, 45)), obj, 45)
+    assert res == Found(45.0)
 
 
-class SignTracker:
-    """SAM that finds the red sign on whatever frame it's given, or, from
-    the slip-th frame of the right eye on, the same-sized patch off to the
-    side."""
+def test_an_object_cut_by_the_left_eyes_edge_widens_in_the_right() -> None:
+    # The object runs on past the left eye's right edge, to 430.
+    obj = (330, 70, W, 170)
+    res = compare(rect_mask(obj), rect_mask((310, 70, W, 170)), obj, 20)
+    assert res == Found(20.0, right_edge=W)
+    box = right_eye_box(annotation_pb2.Box(x=330 / W, y=0.3, width=70 / W, height=0.4), res, (H, W))
+    assert (box.x, box.width) == pytest.approx((310 / W, 90 / W))
+
+
+@pytest.mark.parametrize(
+    ("right", "reason"),
+    [
+        (None, "no object"),
+        # Another object, lower down.
+        ((150, 100, 250, 200), "rows"),
+        # Half of the object.
+        ((150, 70, 200, 170), "width"),
+        # Its neighbour, the same size, further left than the pixels matched.
+        ((100, 70, 200, 170), "off"),
+    ],
+)
+def test_masks_of_different_things_drop_the_box(right: Rect | None, reason: str) -> None:
+    res = compare(rect_mask(OBJECT), None if right is None else rect_mask(right), OBJECT, NEAR)
+    assert isinstance(res, Dropped)
+    assert reason in res.reason
+
+
+def test_masks_of_different_shapes_drop_the_box() -> None:
+    # A triangle with the object's bounds.
+    x0, y0, x1, y1 = shifted(OBJECT, NEAR)
+    triangle = np.zeros((H, W), np.uint8)
+    cv2.fillPoly(triangle, [np.array([[x0, y1 - 1], [x1 - 1, y1 - 1], [x0, y0]], np.int32)], 1)
+    res = compare(rect_mask(OBJECT), triangle.astype(bool), OBJECT, NEAR)
+    assert isinstance(res, Dropped)
+    assert "shapes" in res.reason
+
+
+def test_a_left_mask_of_something_else_drops_the_box() -> None:
+    res = compare(rect_mask((180, 70, 200, 90)), rect_mask((150, 70, 170, 90)), OBJECT, NEAR)
+    assert isinstance(res, Dropped)
+    assert "left mask" in res.reason
+
+
+def test_keypoints_move_by_their_own_disparity() -> None:
+    left, right = scene()
+    # Visible on the object a little nearer than its middle, hidden, and
+    # unlabeled.
+    points = np.array([[200.0, 90, 2], [250, 150, 1], [0, 0, 0]])
+    moved = carry_keypoints(to_gray(left), to_gray(right), points, Found(NEAR - 4))
+    assert moved is not None
+    assert moved[0, 0] == pytest.approx(200 - NEAR, abs=0.5)
+    assert moved[1].tolist() == [250 - NEAR + 4, 150, 1]
+    assert moved[2].tolist() == [0, 0, 0]
+    assert moved[:, 1].tolist() == points[:, 1].tolist()
+
+
+def test_a_keypoint_far_behind_the_object_drops_the_box() -> None:
+    left, right = scene()
+    points = np.array([[200.0, 90, 2], [100, 120, 2]])
+    assert carry_keypoints(to_gray(left), to_gray(right), points, Found(NEAR)) is None
+
+
+def test_a_keypoint_on_blank_pixels_drops_the_box() -> None:
+    left, right = scene()
+    left[80:120, 190:230] = 128
+    right[80:120, 190 - NEAR : 230 - NEAR] = 128
+    points = np.array([[210.0, 100, 2]])
+    assert carry_keypoints(to_gray(left), to_gray(right), points, Found(NEAR)) is None
+
+
+class StereoTracker:
+    """SAM that finds the object in either eye when the prompt mostly covers
+    it, and nothing otherwise."""
 
     model_id = "facebook/sam2.1-hiera-small"
     supports_exemplars = False
 
-    def __init__(self, slip: int | None = None) -> None:
-        self.slip = slip
-        self.prompts: list[Prompt] = []
-
-    def track(
-        self, frames: Iterable[tuple[Frame, Embedding | None]], prompt: Prompt
-    ) -> Iterator[Mask | None]:
-        self.prompts.append(prompt)
-        right = len(self.prompts) == 2
-        for i, (f, _) in enumerate(frames):
-            m = red(f)
-            if right and self.slip is not None and i >= self.slip:
-                m = np.roll(m, 80, axis=1)
-            yield m
-
-    def features(self, frame: Frame) -> Embedding:
-        return []
+    def __init__(self, left: Frame) -> None:
+        self.left = left
 
     def segment(
         self, frame: Frame, prompts: Sequence[Prompt], embedding: Embedding | None = None
     ) -> list[Mask | None]:
-        return [red(frame) for _ in prompts]
+        obj = OBJECT if np.array_equal(frame, self.left) else shifted(OBJECT, NEAR)
+        out: list[Mask | None] = []
+        for p in prompts:
+            assert isinstance(p, BoxPrompt)
+            x, y, w, h = p.box
+            r = (round(x * W), round(y * H), round((x + w) * W), round((y + h) * H))
+            out.append(rect_mask(obj) if iou(r, obj) > 0.5 else None)
+        return out
+
+    def track(
+        self, frames: Iterable[tuple[Frame, Embedding | None]], prompt: Prompt
+    ) -> Iterator[Mask | None]:
+        raise AssertionError("not called")
+
+    def features(self, frame: Frame) -> Embedding:
+        raise AssertionError("not called")
 
     def find_similar(self, frame: Frame, box: Box) -> list[Box]:
         raise AssertionError("not called")
@@ -134,98 +206,77 @@ class SignTracker:
         raise AssertionError("not called")
 
 
+def test_find_prompts_sam_where_the_pixels_matched() -> None:
+    left, right = scene()
+    tracker = StereoTracker(left)
+
+    def segment(frame: Frame, rects: Sequence[Rect]) -> list[Mask | None]:
+        return tracker.segment(
+            frame, [BoxPrompt((a / W, b / H, (c - a) / W, (d - b) / H)) for a, b, c, d in rects]
+        )
+
+    found, blank = find(left, right, [OBJECT, (10, 10, 40, 40)], [None, None], segment)
+    assert isinstance(found, Found)
+    assert found.shift_at(OBJECT[0]) == NEAR
+    assert isinstance(blank, Dropped)
+
+
 class FakeApi:
     def __init__(self) -> None:
-        self.tracks: list[worker_pb2.ReportTrackRequest] = []
+        self.reports: list[worker_pb2.ReportStereoRequest] = []
 
-    def report_track(self, req: worker_pb2.ReportTrackRequest) -> None:
-        self.tracks.append(req)
-
-
-FOCAL, BASELINE = 0.5, 0.05
+    def report_stereo(self, req: worker_pb2.ReportStereoRequest) -> None:
+        self.reports.append(req)
 
 
-def write(path: Path, img: npt.NDArray[np.uint8]) -> str:
-    ok, data = cv2.imencode(path.suffix, img)
-    assert ok
-    path.write_bytes(data.tobytes())
-    return path.as_uri()
-
-
-def stereo_task(tmp: Path, frames: int, with_stereo: bool = True) -> worker_pb2.TrackTask:
-    # Depth is stored at half the frames' size, as the depth task stores it.
-    mm = np.zeros((H // 2, W // 2), np.uint16)
-    d = scene()[::2, ::2]
-    mm[:] = np.rint(FOCAL * W * BASELINE * 1000 / d)
-    mm_png, mask_png = depth.encode(mm, np.zeros_like(mm, np.uint8))
-    (tmp / "d.png").write_bytes(mm_png)
-    (tmp / "m.png").write_bytes(mask_png)
-    left = write(tmp / "l.png", np.asarray(cv2.cvtColor(frame(0), cv2.COLOR_RGB2BGR), np.uint8))
-    right = write(
-        tmp / "r.png", np.asarray(cv2.cvtColor(frame(int(NEAR)), cv2.COLOR_RGB2BGR), np.uint8)
+def test_run_stereo_reports_every_box(tmp_path: Path) -> None:
+    left, right = scene()
+    urls = []
+    for name, img in (("left", left), ("right", right)):
+        path = tmp_path / f"{name}.png"
+        cv2.imwrite(str(path), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+        urls.append(path.as_uri())
+    x0, y0, x1, y1 = OBJECT
+    box = annotation_pb2.Box(
+        x=x0 / W,
+        y=y0 / H,
+        width=(x1 - x0) / W,
+        height=(y1 - y0) / H,
+        corners=[annotation_pb2.Point(x=x0 / W, y=y0 / H)] * 4,
+        keypoints=[
+            annotation_pb2.Keypoint(
+                x=200 / W, y=90 / H, visibility=annotation_pb2.KEYPOINT_VISIBILITY_VISIBLE
+            ),
+            annotation_pb2.Keypoint(),
+        ],
     )
-    corners = [(150, 60), (249, 60), (249, 139), (150, 139)]
-    task = worker_pb2.TrackTask(
-        id=1,
-        box=annotation_pb2.Box(
-            x=150 / W,
-            y=60 / H,
-            width=100 / W,
-            height=80 / H,
-            keypoints=[
-                annotation_pb2.Keypoint(x=x / W, y=y / H, visibility=VISIBLE) for x, y in corners
-            ],
-        ),
-        keypoint_count=4,
-        quads=[label_pb2.KeypointQuad(corners=[0, 1, 2, 3])],
+    frame = worker_pb2.StereoFrame(
+        frame_id=1,
+        left_url=urls[0],
+        right_url=urls[1],
+        boxes=[
+            worker_pb2.OrientBox(annotation_id=10, box=box),
+            worker_pb2.OrientBox(
+                annotation_id=11, box=annotation_pb2.Box(x=0.02, y=0.05, width=0.1, height=0.1)
+            ),
+        ],
     )
-    for i in range(frames):
-        f = task.frames.add(id=i + 1, url=left)
-        if with_stereo:
-            f.right_url = right
-            f.depth_url = (tmp / "d.png").as_uri()
-            f.depth_mask_url = (tmp / "m.png").as_uri()
-    if with_stereo:
-        task.stereo.focal_length = FOCAL
-        task.stereo.baseline_m = BASELINE
-    return task
-
-
-def test_tracking_in_both_eyes_reports_that_they_agree(tmp_path: Path) -> None:
-    api = FakeApi()
-    tracker = SignTracker()
-
-    run_track(cast(Api, api), tracker, stereo_task(tmp_path, 3))
-
-    # The right eye is prompted where the sign is there.
-    prompt = tracker.prompts[1]
-    assert isinstance(prompt, BoxPrompt)
-    assert prompt.box == pytest.approx(((150 - NEAR) / W, 60 / H, 100 / W, 80 / H), abs=1 / W)
-    boxes = [b for r in api.tracks for b in r.boxes]
-    assert len(boxes) == 3
-    for b in boxes:
-        assert b.HasField("eyes")
-        assert b.eyes.masks > 0.95
-        assert b.eyes.keypoints * W < 3
-
-
-def test_the_eyes_disagree_once_the_right_eye_slides_off(tmp_path: Path) -> None:
     api = FakeApi()
 
-    run_track(cast(Api, api), SignTracker(slip=2), stereo_task(tmp_path, 4))
+    run_stereo(cast(Api, api), StereoTracker(left), worker_pb2.StereoTask(id=3, frames=[frame]))
 
-    boxes = [b for r in api.tracks for b in r.boxes]
-    assert [b.eyes.masks > 0.95 for b in boxes] == [True, True, False, False]
-    assert boxes[3].eyes.keypoints * W > 40
-
-
-def test_tracking_without_stereo_reports_no_eyes(tmp_path: Path) -> None:
-    api = FakeApi()
-    tracker = SignTracker()
-
-    run_track(cast(Api, api), tracker, stereo_task(tmp_path, 2, with_stereo=False))
-
-    assert len(tracker.prompts) == 1
-    boxes = [b for r in api.tracks for b in r.boxes]
-    assert len(boxes) == 2
-    assert not any(b.HasField("eyes") for b in boxes)
+    assert api.reports[-1].done
+    found, dropped = [m for r in api.reports for m in r.matches]
+    assert found.annotation_id == 10
+    assert found.disparity == pytest.approx(NEAR)
+    assert found.box.x == pytest.approx((x0 - NEAR) / W)
+    assert (found.box.y, found.box.width, found.box.height) == pytest.approx(
+        (box.y, box.width, box.height)
+    )
+    assert all(c.x == pytest.approx((x0 - NEAR) / W) for c in found.box.corners)
+    assert found.box.keypoints[0].x == pytest.approx((200 - NEAR) / W, abs=0.5 / W)
+    assert found.box.keypoints[0].visibility == 2
+    assert found.box.keypoints[1].visibility == 0
+    assert dropped.annotation_id == 11
+    assert dropped.dropped
+    assert not dropped.HasField("box")

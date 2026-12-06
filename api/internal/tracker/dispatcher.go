@@ -33,6 +33,8 @@ type task struct {
 	frames  map[int64]bool
 	// orient is set for orient tasks.
 	orient *orientBoxes
+	// stereo is set for stereo tasks, by annotation id.
+	stereo map[int64]stereoBox
 	// tracking is set for track tasks of a tracking check.
 	tracking *trackedRun
 	// model is set by ReportEmbed before done is signaled.
@@ -299,6 +301,8 @@ func (t *task) info() TaskInfo {
 		info.Kind, info.Frames = "orient", len(m.Orient.GetFrames())
 	case *krillv1.NextTaskResponse_Depth:
 		info.Kind, info.Frames = "depth", len(m.Depth.GetFrames())
+	case *krillv1.NextTaskResponse_Stereo:
+		info.Kind, info.Frames = "stereo", len(m.Stereo.GetFrames())
 	case *krillv1.NextTaskResponse_Train:
 		info.Kind = "train"
 	case *krillv1.NextTaskResponse_Prelabel:

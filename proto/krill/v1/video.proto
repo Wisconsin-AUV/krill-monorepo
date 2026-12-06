@@ -63,6 +63,9 @@ message Video {
   // Frames marked labeled or empty.
   int32 labeled_frame_count = 18;
   int32 box_count = 19;
+  // The frames are being corrected again with a newer camera profile
+  // version, or were when that stopped partway.
+  bool recorrecting = 20;
 }
 
 message Clip {

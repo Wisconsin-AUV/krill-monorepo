@@ -74,6 +74,75 @@ What the numbers show:
 - `hammer-near` is the worst track, and its worst boxes are outside the turns. Its top right moves 50–85 px right and 35–60 px up from frame 8985 on, onto the rope the sign hangs from; its top left drifts 25–40 px left and down and its bottom left 30–60 px left. Its bottom right is never placed: it was out of frame on the first box, and tracking only carries keypoints the first box has, so it's missed on all 9 boxes where it shows.
 - The turns aren't worse here, but there are only 11 boxes in them, 8 of them on one track.
 
+## Starting flow from the gyro
+
+Track tasks for ZED videos say how the camera turned since each frame's previous one, from its gyro, and flow starts each feature from where that turn takes it. `--gyro` does the same here, from the IMU samples and corrected camera `zed.json` keeps under `videos`. Its turns match the ones the API puts in a real track task to 1e-16. `--step N` tracks every Nth frame, as a video imported at a lower frame rate would be, on the same masks.
+
+Measured 2026-12-06 with the saved masks, on the agent's keypoints. Without `--gyro` the output is byte for byte the baseline above. Median / 90th percentile, video pixels:
+
+| | Boxes | Without the gyro | With the gyro |
+|---|---|---|---|
+| all | 38 | 33.5 / 75.3 px | 33.5 / 79.7 px |
+| turns | 11 | 27.6 / 42.5 px | 27.6 / 43.3 px |
+| elsewhere | 27 | 35.4 / 79.5 px | 35.4 / 82.8 px |
+| `sos-turn` | 24 | 31.5 / 42.1 px | 31.5 / 42.1 px |
+| `hammer-near` | 10 | 70.2 / 94.1 px | 75.8 / 95.4 px |
+| `sos-crate` | 4 | 20.9 / 36.1 px | 20.9 / 36.1 px |
+
+| Keypoint | turns, without / with | elsewhere, without / with |
+|---|---|---|
+| sign_tl | 18.2 / 38.3 → 18.2 / 39.3 px | 12.1 / 38.6 → 12.1 / 39.3 px |
+| sign_tr | 8.2 / 11.8 → 8.7 / 11.3 px | 12.9 / 79.5 → 12.9 / 82.8 px |
+| sign_br | 27.6 / 38.4 → 27.6 / 38.4 px | 31.1 / 39.1 → 31.1 / 39.1 px |
+| sign_bl | 20.4 / 36.7 → 20.4 / 35.9 px | 27.9 / 48.0 → 27.9 / 48.0 px |
+| sign_center | 6.4 / 8.8 → 6.4 / 8.8 px | 9.3 / 19.0 → 9.3 / 19.0 px |
+
+| Step | Boxes | all, without → with | turns, without → with | elsewhere, without → with |
+|---|---|---|---|---|
+| 2 | 33 | 25.7 / 72.2 → 25.7 / 71.5 px | 21.7 / 37.4 → 21.7 / 37.4 px | 28.8 / 76.9 → 28.8 / 69.8 px |
+| 3 | 19 | 78.1 / 236.6 → 78.1 / 243.9 px | 60.2 / 244.9 → 60.2 / 244.9 px | 79.5 / 175.4 → 79.6 / 221.7 px |
+| 4 | 30 | 56.6 / 69.3 → 59.3 / 73.2 px | 57.3 / 114.1 → 57.3 / 114.1 px | 55.9 / 65.4 → 61.3 / 70.7 px |
+
+The gyro doesn't help on these tracks, because flow wasn't losing the motion:
+
+- The worker tracks frames at most 1024 px wide, and at that size flow's four pyramid levels follow the image through the fastest turns in both recordings, which move it up to 84 px a frame. The 49°/s turn on `sos-turn` moves it about 25 px a frame.
+- On `sos-turn` and `sos-crate`, flow keeps the same features with the gyro and without, and moves them to the same places: the tracked keypoints differ by at most 0.02 px.
+- On `hammer-near`, a different feature passes the round trip on two frames (8968 and 8995), and the homography RANSAC fits there moves the sign by 11 and 25 px. The changes after that are the whole difference above, so they're the noise of fitting one homography to the sign and its rope, not the gyro's.
+- Over the whole frame, on the fastest turns of both recordings (≥50°/s: 67 frame pairs in `run_20261120_212622`, up to 82°/s, and 271 in `run_20261120_224007`, up to 136°/s and 59 of them at 90°/s or more), the gyro keeps 0.1 to 2.5 points more of the features (36.3% → 38.0% at 70°/s and over in the second), and up to 5 times as many on a few frames (15 → 82 of 300 at 83°/s). Flow kept fewer than the 8 features a motion needs on two pairs, with the gyro and without. Wherever both keep a feature they put it in the same place.
+
+So the seed only matters for turns faster than these tracks have. Nothing labeled covers one.
+
+## Depth
+
+    DEPTH=<depth> FRAMES=<frames> CACHE=<cache> scripts/keypoints/zed.sh [--trim] [--far 3] [--leak 0.02]
+
+`DEPTH` holds the frames' depth laid out as the bucket is (`videos/28/depth/` and `videos/28/depth-mask/`). Each cached mask is trimmed as the worker trims it (`depth.trim`). For each track, the harness prints on how many frames the trim cut anything, and on how many it cut at least `--leak` of the mask. Boxes on those frames are scored as `leaks` and the rest as `no leak`. With `--trim`, tracking runs on the trimmed masks. SAM isn't asked again either way.
+
+SW-38's data has only the left eye, so it has no depth. The depth was made from these steps:
+
+1. The 450 frames of the two clips (7875–8099, 8775–8999) were decoded from the SVO2 with the ingest code and the camera's default profile. The left frames came out byte for byte as stored.
+2. The right frames were put at `videos/28/right/` in the restored stack's bucket.
+3. A worker built with `opencv-contrib-python-headless` computed the video's depth.
+
+The result is in `~/krill-agents/SW-43/data/depth` on the GPU box.
+
+With the saved masks and that depth, `--trim` against the baseline above:
+
+| | Before | Trimmed |
+|---|---|---|
+| all | 33.5 / 75.3 px | 32.3 / 75.3 px |
+| turns | 27.6 / 42.5 px | 27.6 / 42.5 px |
+| elsewhere | 35.4 / 79.5 px | 34.4 / 79.5 px |
+| `sos-turn` | 31.5 / 42.1 px | 31.5 / 42.0 px |
+| `hammer-near` | 70.2 / 94.1 px | 70.2 / 94.1 px |
+| `sos-crate` | 20.9 / 36.1 px | 20.6 / 30.5 px |
+
+Median / 90th percentile, keypoints placed by an agent, not a human.
+
+- One box is better: `sos-crate` 8004, from 38.4 to 30.1 px. The other 37 move less than 1 px.
+- SAM's masks on these signs hardly leak. The trim cut something on 80 of `sos-turn`'s 97 frames, 8 of `hammer-near`'s 31 and 4 of `sos-crate`'s 33, on average 0.01–0.16% of the mask.
+- It cut at least 2% only on `sos-crate` 8001 (5%), and what it cut there was bubbles and bad depth on the sign itself, not a spill. No posed box is on that frame, so `leaks` is empty.
+
 ## Checking the right eye
 
 Track tasks on ZED videos with depth also track the object in the right eye, and every proposal records how the eyes compared: the IoU of the left eye's mask with the right eye's warped into the left by the depth, and how far apart the eyes put the keypoint they disagree on most, once the right eye's keypoints are moved into the left by the object's disparity. A proposal is flagged as drift, and the first frame of each stretch of them is queued for review, when the masks overlap less than 0.7 or the keypoints are more than 2.6% of the frame's width apart (50 px in 1920).
@@ -123,3 +192,10 @@ To replace the agent's keypoints with a person's:
 4. Run the Tracking check on both types in Admin > Keypoints and `zed.sh` again, and replace the numbers above. A new first box asks SAM again, on the GPU.
 
 For the in-app check in production, the signs need the same keypoints there: in Admin > Label types, give `gate_sos` and `gate_hammer` the five keypoints and the quad above.
+
+## Tracking in 3D from both eyes
+
+`stereo.sh` is a spike that tracks the same signs as one rigid rectangle in 3D, using the right eye for depth, and scores it beside `zed.sh`'s results on the same boxes. [stereo.md](stereo.md) has the results and a recommendation. It needs the right eye's corrected frames, the import's `camera.json`, `zed.sh`'s masks, and `zed.sh --json`'s output:
+
+    FRAMES=<left frames> RIGHT=<right frames> CAMERA=<camera.json> CACHE=<masks> \
+        BASELINE=<zed.sh --json output> scripts/keypoints/stereo.sh [--mono] [--size first|W,H] [--corners]

@@ -1,200 +1,333 @@
-"""Checks tracking in the left eye against tracking in the right.
+"""Finding a box of a stereo frame's left eye in its right eye.
 
-The right eye sees the object from 5 cm to the side, in frames that differ in
-noise, glints and what's hidden, so tracking there goes wrong in different
-places. The right eye's mask is warped into the left eye along its rows by the
-left eye's stored depth and compared with the left eye's mask, and its
-keypoints are moved into the left eye by the object's disparity and compared
-with the left eye's. Where tracking has slid onto something else in one eye,
-the two disagree.
+The eyes are rectified, so a point on a row of the left eye lies on the same
+row of the right one, shifted left by its disparity. The box is found by
+matching its pixels along those rows, then SAM segments the object in both
+eyes. The masks of one object differ only by that shift, so a pair that
+doesn't line up up to a shift means SAM found something else in one eye, and
+the box is dropped rather than guessed.
 """
 
-from collections import deque
-from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
-from typing import Protocol
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from typing import Any
 
 import cv2
 import numpy as np
 import numpy.typing as npt
 
-from krill_worker import depth
-from krill_worker.keypoints import UNLABELED, Design, Keypoints, KeypointTracker, Schema, Segment
 from krill_worker.prelabelers import Frame
-from krill_worker.track import BoxPrompt, Embedding, Mask, Prompt, mask_box
+from krill_worker.track import Mask
 
-# With fewer of the object's pixels having depth than this, its disparity is
-# carried over from the last frame that had enough.
-MIN_DEPTH_PIXELS = 50
-# How far, in pixels, a left pixel's match in the right eye may land right of
-# a nearer pixel's match before the nearer surface hides it from the right
-# eye. Covers the depth's noise across one surface.
-OCCLUSION_SLACK = 1.0
+Gray = npt.NDArray[np.uint8]
+# Pixel x0, y0, x1, y1, ends exclusive.
+Rect = tuple[int, int, int, int]
+# x, y, visibility per keypoint, in pixels.
+Points = npt.NDArray[np.float64]
 
-Disparity = npt.NDArray[np.float32]
-
-
-class Tracker(Protocol):
-    def track(
-        self, frames: Iterable[tuple[Frame, Embedding | None]], prompt: Prompt
-    ) -> Iterator[Mask | None]: ...
+# The largest disparity looked for, as a share of the frame's width. The ZED
+# X Mini (focal length about 1330 px at 1920 wide, baseline 5 cm) gets there
+# at about 15 cm, closer than anything it can focus on.
+MAX_DISPARITY = 0.25
+# A box's long side while searching all disparities. The match is refined at
+# full size afterwards.
+SEARCH_SIDE = 96
+# Correlation below this matched different pixels. It only places SAM's
+# prompt, which the masks then check, so dark objects behind bubbles still
+# get a chance.
+MIN_MATCH = 0.35
+# A left mask overlapping its box less than this isn't of the labeled object,
+# so it can't tell where that object went.
+MIN_BOX_IOU = 0.5
+# Mask rows may differ by this share of the object's height, at least
+# ROW_SLACK pixels, from SAM's edges and the rectification's ~1 px error.
+ROW_TOLERANCE = 0.1
+ROW_SLACK = 3
+# One object's two masks are the same size up to its turn between eyes 5 cm
+# apart, a few percent at the distances it's labeled at.
+MIN_SIZE_RATIO = 0.85
+# Shifted, the left mask must overlap the right one this much. SAM's masks of
+# one object in the two eyes overlap 0.9 or more, and of neighbours far less.
+MIN_MASK_IOU = 0.75
+# The masks' shift may differ from the matched pixels' by this share of the
+# box's width, at least SHIFT_SLACK pixels, since the box also holds
+# background at other depths.
+SHIFT_TOLERANCE = 0.15
+SHIFT_SLACK = 6
+# A keypoint's patch is this many pixels each way, and it moves along its row
+# at most this share of the object's disparity, at least KEYPOINT_SLACK, from
+# where the object's shift puts it. Corners of a crate's floor and rim lie at
+# different depths.
+KEYPOINT_PATCH = 12
+KEYPOINT_REACH = 0.25
+KEYPOINT_SLACK = 6
+MIN_KEYPOINT_MATCH = 0.6
 
 
 @dataclass(frozen=True)
-class Stereo:
-    """A rectified pair's focal length as a share of the frame's width, and
-    the distance between its eyes in metres."""
+class Found:
+    """A box carried to the right eye.
 
-    focal_length: float
-    baseline_m: float
-
-
-@dataclass(frozen=True)
-class View:
-    """The right eye's frame, and the left eye's depth and why it's invalid."""
-
-    right: Frame
-    mm: depth.DepthMm
-    flags: depth.Flags
-
-
-@dataclass(frozen=True)
-class Check:
-    """How the eyes compare on a frame. Either is None when it can't be told.
-
-    masks is the IoU of the two eyes' masks. keypoints is how far apart the
-    eyes put the keypoint they disagree on most, as a share of the frame's
-    width.
+    Points move left by shift at the left eye's column origin, changing by
+    skew per column, since an object turned away from the eyes is nearer on
+    one side. Keypoints are moved each by its own match. An object cut by the
+    left eye's right edge shows more of itself in the right eye, which ends
+    at right_edge.
     """
 
-    masks: float | None = None
-    keypoints: float | None = None
+    shift: float
+    skew: float = 0.0
+    origin: float = 0.0
+    keypoints: Points | None = None
+    right_edge: int | None = None
+
+    def shift_at(self, x: float) -> float:
+        return self.shift + self.skew * (x - self.origin)
 
 
-def disparity(
-    view: View, stereo: Stereo, shape: tuple[int, ...]
-) -> tuple[Disparity, npt.NDArray[np.bool_]]:
-    """Each left pixel's disparity in pixels of a frame of shape, and where
-    depth gave one."""
+@dataclass(frozen=True)
+class Dropped:
+    reason: str
+
+
+Result = Found | Dropped
+
+
+def to_gray(frame: Frame) -> Gray:
+    return np.asarray(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), dtype=np.uint8)
+
+
+def pixel_rect(box: tuple[float, float, float, float], shape: tuple[int, ...]) -> Rect:
     h, w = shape[:2]
-    mm = cv2.resize(view.mm, (w, h), interpolation=cv2.INTER_NEAREST)
-    flags = cv2.resize(view.flags, (w, h), interpolation=cv2.INTER_NEAREST)
-    valid = np.asarray((flags == 0) & (mm > 0))
-    d = np.zeros((h, w), np.float32)
-    d[valid] = stereo.focal_length * w * stereo.baseline_m * 1000 / mm[valid]
-    return d, valid
+    x, y, bw, bh = box
+    x0, y0 = max(0, round(x * w)), max(0, round(y * h))
+    x1, y1 = min(w, round((x + bw) * w)), min(h, round((y + bh) * h))
+    return x0, y0, max(x1, x0 + 1), max(y1, y0 + 1)
 
 
-def agreement(left: Mask, right: Mask | None, d: Disparity) -> float | None:
-    """IoU of the left mask with the right one warped into the left eye by
-    the disparity d, over the left pixels the right eye sees. None when it
-    sees none of the left mask."""
-    h, w = left.shape
-    xs = np.arange(w, dtype=np.float32)[None, :] - d
-    # The leftmost match of any pixel to the right of each one. A pixel whose
-    # match lands right of that is behind a nearer surface in the right eye.
-    nearer = np.full_like(xs, np.inf)
-    nearer[:, :-1] = np.minimum.accumulate(xs[:, :0:-1], axis=1)[:, ::-1]
-    cols = np.rint(xs).astype(np.intp)
-    seen = (cols >= 0) & (cols < w) & (xs <= nearer + OCCLUSION_SLACK)
-    if not (left & seen).any():
-        return None
-    if right is None:
-        return 0.0
-    warped = np.zeros((h, w), bool)
-    rows = np.nonzero(seen)[0]
-    warped[seen] = right[rows, cols[seen]]
-    union = int(((left | warped) & seen).sum())
-    return float((left & warped & seen).sum() / union)
+def _peak(scores: npt.NDArray[np.float32]) -> tuple[float, float]:
+    """The best score's index, to a fraction by a parabola through its
+    neighbours, and the score."""
+    i = int(np.argmax(scores))
+    best = float(scores[i])
+    if 0 < i < len(scores) - 1:
+        a, b, c = (float(v) for v in scores[i - 1 : i + 2])
+        denom = a - 2 * b + c
+        if denom < 0:
+            return i + 0.5 * (a - c) / denom, best
+    return float(i), best
 
 
-def apart(left: Keypoints, right: Keypoints, disparity: float, width: int) -> float | None:
-    """How far the right eye's keypoints, moved into the left eye, land from
-    the left eye's at most, as a share of width."""
-    both = (left[:, 2] > UNLABELED) & (right[:, 2] > UNLABELED)
-    if not both.any():
-        return None
-    dx = right[both, 0] + disparity - left[both, 0]
-    dy = right[both, 1] - left[both, 1]
-    return float(np.hypot(dx, dy).max() / width)
+def _match_row(
+    template: npt.NDArray[np.integer[Any] | np.floating[Any]],
+    strip: npt.NDArray[np.integer[Any] | np.floating[Any]],
+    offsets: npt.NDArray[np.int64],
+) -> npt.NDArray[np.float32]:
+    """Correlation of template with strip at each column offset, -1 where it
+    doesn't fit."""
+    scores = np.full(len(offsets), -1.0, np.float32)
+    if template.std() < 1:
+        return scores
+    res = cv2.matchTemplate(strip, template, cv2.TM_CCOEFF_NORMED)[0]
+    ok = (offsets >= 0) & (offsets < len(res))
+    scores[ok] = res[offsets[ok]]
+    return np.nan_to_num(scores, nan=-1.0)
 
 
-class RightEye:
-    """Tracks the object in the right eye beside the left, frame by frame.
+def disparity(left: Gray, right: Gray, rect: Rect) -> tuple[float, float]:
+    """How far left the box's pixels sit in the right eye, and how well they
+    match there.
 
-    Tracking starts on the first frame where the left eye's mask has depth:
-    the mask from that mask's box, and keypoints from the left eye's, each
-    moved by the object's disparity. The right eye is then stepped on every
-    frame, as the left is.
+    The right eye is padded on the left, so an object partly past its edge
+    still matches by the part that isn't.
     """
+    w = left.shape[1]
+    x0, y0, x1, y1 = rect
+    reach = int(MAX_DISPARITY * w)
+    template = left[y0:y1, x0:x1]
+    strip = cv2.copyMakeBorder(right[y0:y1], 0, 0, reach, 0, cv2.BORDER_REPLICATE)
+    # Column x of the right eye is column x + reach of strip, so the box at
+    # disparity d starts at x0 - d + reach.
+    scale = min(1.0, SEARCH_SIDE / max(x1 - x0, y1 - y0))
+    small_t = cv2.resize(template, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    small_s = cv2.resize(strip, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    ds = np.arange(0, reach + 1, max(1, round(1 / scale)))
+    coarse = _match_row(small_t, small_s, np.round((x0 - ds + reach) * scale).astype(np.int64))
+    d0 = int(ds[int(np.argmax(coarse))])
+    step = max(2, round(2 / scale))
+    fine_ds = np.arange(max(0, d0 - step), min(reach, d0 + step) + 1)
+    c0 = x0 - int(fine_ds[-1]) + reach
+    sub = strip[:, c0 : x1 - int(fine_ds[0]) + reach]
+    fine = _match_row(template, sub, (x0 - fine_ds + reach - c0).astype(np.int64))
+    i, score = _peak(fine)
+    return float(fine_ds[0] + i), score
 
-    def __init__(
-        self,
-        tracker: Tracker,
-        stereo: Stereo,
-        schema: Schema | None = None,
-        design: Design | None = None,
-    ) -> None:
-        self.tracker = tracker
-        self.stereo = stereo
-        self.schema = schema
-        self.design = design
-        self.frames: deque[tuple[Frame, Embedding | None]] = deque()
-        self.masks: Iterator[Mask | None] | None = None
-        self.keypoints: KeypointTracker | None = None
-        # The object's median disparity on the last frame it had depth.
-        self.object: float | None = None
 
-    def step(
-        self,
-        left: Mask | None,
-        points: Keypoints | None,
-        view: View,
-        segment: Segment | None = None,
-    ) -> Check:
-        """Compare the eyes on this frame, given the left eye's mask and the
-        keypoints it reports. segment is SAM on the right eye's frame."""
-        d, valid = disparity(view, self.stereo, view.right.shape)
-        width = d.shape[1]
-        if left is not None:
-            on = left & valid
-            if on.sum() >= MIN_DEPTH_PIXELS:
-                self.object = float(np.median(d[on]))
-        if self.masks is None:
-            box = None if left is None else mask_box(left)
-            if box is None or self.object is None:
-                return Check()
-            x, y, w, h = box
-            prompt = BoxPrompt((x - self.object / width, y, w, h))
-            self.masks = self.tracker.track(self.feed(), prompt)
-            if self.schema is not None and points is not None:
-                self.keypoints = KeypointTracker(self.schema, self.design, self.moved(points))
-        self.frames.append((view.right, None))
-        right = next(self.masks)
-        theirs = None
-        if self.keypoints is not None:
-            theirs = self.keypoints.step(view.right, right, segment)
-        if left is None or self.object is None or not left.any():
-            return Check()
-        # Pixels without depth are taken to be as far as the object, which is
-        # what decides where its outline lands.
-        masks = agreement(left, right, np.where(valid, d, np.float32(self.object)))
-        keypoints = None
-        if points is not None and theirs is not None:
-            keypoints = apart(points, theirs, self.object, width)
-        return Check(masks, keypoints)
+def bounds(mask: Mask) -> Rect | None:
+    rows = np.flatnonzero(mask.any(axis=1))
+    cols = np.flatnonzero(mask.any(axis=0))
+    if len(rows) == 0:
+        return None
+    return int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1
 
-    def anchor(self, labeled: Keypoints) -> None:
-        """Carry on from keypoints a labeler placed in the left eye."""
-        if self.keypoints is not None and self.object is not None:
-            self.keypoints.anchor(self.moved(labeled))
 
-    def moved(self, points: Keypoints) -> Keypoints:
-        assert self.object is not None
-        out = points.copy()
-        out[:, 0] -= self.object
-        return out
+def rect_iou(a: Rect, b: Rect) -> float:
+    iw = min(a[2], b[2]) - max(a[0], b[0])
+    ih = min(a[3], b[3]) - max(a[1], b[1])
+    if iw <= 0 or ih <= 0:
+        return 0.0
+    inter = iw * ih
+    area = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1])
+    return inter / (area - inter)
 
-    def feed(self) -> Iterator[tuple[Frame, Embedding | None]]:
-        while self.frames:
-            yield self.frames.popleft()
+
+def shifted_iou(left: Mask, right: Mask, rows: slice, shift: int) -> float:
+    """IoU of the right mask with the left one moved shift pixels left, in
+    the right eye's frame, over the columns both eyes see."""
+    lm, rm = left[rows], right[rows]
+    w = lm.shape[1]
+    moved = np.zeros_like(lm)
+    if shift >= 0:
+        moved[:, : w - shift] = lm[:, shift:]
+        rm = rm[:, : w - shift]
+        moved = moved[:, : w - shift]
+    else:
+        moved[:, -shift:] = lm[:, :shift]
+    union = int(np.count_nonzero(moved | rm))
+    return int(np.count_nonzero(moved & rm)) / union if union else 0.0
+
+
+def compare(left: Mask | None, right: Mask | None, box: Rect, guess: float) -> Result:
+    """Whether the masks are one object seen from the two eyes, and if so how
+    far it moved.
+
+    box is the labeled box in the left eye, and guess the disparity its
+    pixels matched at.
+    """
+    if left is None or right is None:
+        return Dropped("SAM found no object")
+    lb, rb = bounds(left), bounds(right)
+    if lb is None or rb is None:
+        return Dropped("SAM found no object")
+    if rect_iou(lb, box) < MIN_BOX_IOU:
+        return Dropped("SAM's left mask doesn't fill the box")
+    w = left.shape[1]
+    lw, lh = lb[2] - lb[0], lb[3] - lb[1]
+    rw = rb[2] - rb[0]
+    tol = max(ROW_SLACK, ROW_TOLERANCE * lh)
+    if abs(rb[1] - lb[1]) > tol or abs(rb[3] - lb[3]) > tol:
+        return Dropped("the masks cover different rows")
+    # An object past the right eye's left edge is cut there, so its width
+    # and left edge say nothing. One past the left eye's right edge shows
+    # more of itself in the right eye, so its right edge says nothing.
+    cut = rb[0] == 0
+    widens = lb[2] == w or box[2] == w
+    if not (cut or widens) and not MIN_SIZE_RATIO <= rw / lw <= 1 / MIN_SIZE_RATIO:
+        return Dropped("the masks differ in width")
+    if cut:
+        first: float = lb[2] - rb[2]
+    elif widens:
+        first = lb[0] - rb[0]
+    else:
+        first = (lb[0] + lb[2] - rb[0] - rb[2]) / 2
+    if abs(first - guess) > max(SHIFT_SLACK, SHIFT_TOLERANCE * (box[2] - box[0])):
+        return Dropped("SAM's right mask is off where the pixels match")
+    rows = slice(min(lb[1], rb[1]), max(lb[3], rb[3]))
+    best, shift = max(
+        (shifted_iou(left, right, rows, s), s) for s in range(round(first) - 3, round(first) + 4)
+    )
+    if best < MIN_MASK_IOU:
+        return Dropped("the masks' shapes differ")
+    if shift < -ROW_SLACK:
+        return Dropped("the object would be behind the camera")
+    if cut or widens:
+        return Found(float(shift), right_edge=rb[2] if widens else None)
+    # The masks' edges tell the shift on each side, which the shapes
+    # matching up to a shift keep close to the one found.
+    s0, s1 = lb[0] - rb[0], lb[2] - rb[2]
+    return Found((s0 + s1) / 2, (s1 - s0) / lw, (lb[0] + lb[2]) / 2)
+
+
+def carry_keypoints(left: Gray, right: Gray, points: Points, found: Found) -> Points | None:
+    """Keypoints moved to the right eye, each along its own row, or None when
+    a visible one can't be found there.
+
+    Hidden keypoints have nothing to match, so they move with the object.
+    """
+    h, w = left.shape
+    r = KEYPOINT_PATCH
+    out = points.copy()
+    for i, (x, y, v) in enumerate(points):
+        if v == 0:
+            continue
+        shift = found.shift_at(x)
+        reach = max(KEYPOINT_SLACK, round(KEYPOINT_REACH * abs(shift)))
+        out[i, 0] = x - shift
+        if v != 2:
+            continue
+        cx, cy = round(x), round(y)
+        if not (r <= cx < w - r and r <= cy < h - r):
+            continue
+        template = left[cy - r : cy + r + 1, cx - r : cx + r + 1]
+        guess = round(cx - shift)
+        lo = guess - reach - r
+        strip = cv2.copyMakeBorder(
+            right[cy - r : cy + r + 1, max(0, lo) : max(0, min(w, guess + reach + r + 1))],
+            0,
+            0,
+            max(0, -lo),
+            0,
+            cv2.BORDER_REPLICATE,
+        )
+        if strip.shape[1] < template.shape[1]:
+            # The keypoint left the right eye, which shows nothing to match.
+            continue
+        offsets = np.arange(0, 2 * reach + 1)
+        scores = _match_row(template, strip, offsets)
+        j, score = _peak(scores)
+        if score < MIN_KEYPOINT_MATCH:
+            return None
+        out[i, 0] = guess - reach + j + (x - cx)
+    return out
+
+
+Segment = Callable[[Frame, Sequence[Rect]], list[Mask | None]]
+
+
+def find(
+    left: Frame,
+    right: Frame,
+    boxes: Sequence[Rect],
+    keypoints: Sequence[Points | None],
+    segment: Segment,
+) -> list[Result]:
+    """Each left-eye box in the right eye.
+
+    segment gives SAM's mask of each box on a frame, encoding the frame once.
+    """
+    lg, rg = to_gray(left), to_gray(right)
+    w = left.shape[1]
+    guesses = [disparity(lg, rg, b) for b in boxes]
+    prompts = [
+        (max(0, round(b[0] - d)), b[1], max(1, min(w, round(b[2] - d))), b[3])
+        for b, (d, _) in zip(boxes, guesses, strict=True)
+    ]
+    left_masks = segment(left, boxes)
+    right_masks = segment(right, prompts)
+    out: list[Result] = []
+    for box, (d, score), lm, rm, pts in zip(
+        boxes, guesses, left_masks, right_masks, keypoints, strict=True
+    ):
+        if score < MIN_MATCH:
+            out.append(Dropped("the box's pixels match nowhere along its rows"))
+            continue
+        res = compare(lm, rm, box, d)
+        if isinstance(res, Found) and pts is not None:
+            moved = carry_keypoints(lg, rg, pts, res)
+            res = (
+                Dropped("a keypoint matches nowhere along its row")
+                if moved is None
+                else replace(res, keypoints=moved)
+            )
+        out.append(res)
+    return out

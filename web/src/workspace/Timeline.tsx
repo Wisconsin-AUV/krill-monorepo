@@ -2,6 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from '@heroico
 import { clsx } from 'clsx'
 import { memo, useRef, useState } from 'react'
 import type { Frame } from '@/gen/krill/v1/clip_pb'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { formatFrameTime } from '@/lib/format'
 import { useWorkspaceStore } from './useWorkspaceStore'
@@ -88,6 +89,7 @@ export function Timeline({
           className="sr-only"
         />
         <FrameRow frames={frames} classes={frameClasses} />
+        <BlurRow frames={frames} />
         {hover !== null && (
           <div
             className="pointer-events-none absolute top-2 h-5 bg-white/30 dark:bg-zinc-900/30"
@@ -107,6 +109,9 @@ export function Timeline({
             <img src={frames[hover].url} alt="" className="block w-40" />
             <div className="px-2 py-1 text-center text-[11px] whitespace-nowrap text-zinc-300 tabular-nums">
               {formatFrameTime(frames[hover].timestampMs)} · frame {hover + 1}
+              {frames[hover].blurry && (
+                <div className="text-violet-300">{blurLabel(frames[hover])}</div>
+              )}
             </div>
           </div>
         )}
@@ -119,6 +124,11 @@ export function Timeline({
         </div>
       </div>
 
+      {current?.blurry && (
+        <Badge color="violet" title="The camera turned fast enough to blur this frame">
+          {blurLabel(current)}
+        </Badge>
+      )}
       <span className="w-28 text-right text-xs/5 text-zinc-500 tabular-nums dark:text-zinc-400">
         <span className="text-zinc-950 dark:text-white">
           {current && formatFrameTime(current.timestampMs)}
@@ -147,6 +157,36 @@ const FrameRow = memo(function FrameRow({
         <div
           key={String(f.id)}
           className={clsx('h-full flex-1', classes?.[i] || 'bg-zinc-200 dark:bg-zinc-800')}
+        />
+      ))}
+    </div>
+  )
+})
+
+function blurLabel(f: Frame) {
+  return f.angularRate === undefined ? 'Blurry' : `Blurry · ${Math.round(f.angularRate)}°/s`
+}
+
+// Stripes over the frames the camera turned fast enough to blur, laid on the
+// frame row so they read as a property of the frame rather than another
+// label.
+const BlurRow = memo(function BlurRow({ frames }: { frames: Frame[] }) {
+  if (!frames.some((f) => f.blurry)) return null
+  return (
+    <div
+      className={clsx(
+        'pointer-events-none absolute inset-x-0 top-2 flex h-5 overflow-hidden rounded-md',
+        frames.length <= MAX_SEGMENT_GAPS && 'gap-px',
+      )}
+    >
+      {frames.map((f) => (
+        <div
+          key={String(f.id)}
+          className={clsx(
+            'h-full flex-1',
+            f.blurry &&
+              'bg-[repeating-linear-gradient(135deg,var(--color-violet-500)_0_2px,transparent_2px_5px)] opacity-80',
+          )}
         />
       ))}
     </div>

@@ -107,7 +107,7 @@ func (s *Service) GetDepth(ctx context.Context, req *krillv1.GetDepthRequest) (*
 	return out, nil
 }
 
-// ReadInfo reads what the video's stored depth is, from its depth.json.
+// ReadInfo loads a video's Info from storage.
 func ReadInfo(ctx context.Context, store *storage.Store, videoID int64) (Info, error) {
 	r, err := store.Get(ctx, storage.DepthInfoKey(videoID))
 	if err != nil {
