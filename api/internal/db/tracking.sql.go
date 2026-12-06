@@ -133,7 +133,7 @@ func (q *Queries) ListFrameBoxes(ctx context.Context, frameID int64) ([]ListFram
 }
 
 const listFramesFrom = `-- name: ListFramesFrom :many
-SELECT id, video_id, clip_id, idx, phash, status, status_by, status_at, timestamp_ns FROM frames WHERE clip_id = $1 AND idx >= $2 ORDER BY idx
+SELECT id, video_id, clip_id, idx, phash, status, status_by, status_at, timestamp_ns, angular_rate, blurry FROM frames WHERE clip_id = $1 AND idx >= $2 ORDER BY idx
 `
 
 type ListFramesFromParams struct {
@@ -160,6 +160,8 @@ func (q *Queries) ListFramesFrom(ctx context.Context, arg ListFramesFromParams) 
 			&i.StatusBy,
 			&i.StatusAt,
 			&i.TimestampNs,
+			&i.AngularRate,
+			&i.Blurry,
 		); err != nil {
 			return nil, err
 		}
@@ -227,7 +229,7 @@ func (q *Queries) ListTrackBoxes(ctx context.Context, trackID int64) ([]ListTrac
 const listVerifiedKeypoints = `-- name: ListVerifiedKeypoints :many
 SELECT a.frame_id, f.idx, a.keypoints FROM annotations a
 JOIN frames f ON f.id = a.frame_id
-WHERE a.track_id = $1 AND a.status = 'verified' AND a.keypoints IS NOT NULL
+WHERE a.track_id = $1 AND a.status = 'verified' AND a.keypoints IS NOT NULL AND NOT f.blurry
 ORDER BY f.idx
 `
 
@@ -237,6 +239,8 @@ type ListVerifiedKeypointsRow struct {
 	Keypoints []float64 `json:"keypoints"`
 }
 
+// Keypoints on blurry frames are left out, since a smeared frame is a poor
+// place for tracking to restart from.
 func (q *Queries) ListVerifiedKeypoints(ctx context.Context, trackID int64) ([]ListVerifiedKeypointsRow, error) {
 	rows, err := q.db.Query(ctx, listVerifiedKeypoints, trackID)
 	if err != nil {

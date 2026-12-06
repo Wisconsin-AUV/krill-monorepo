@@ -24,15 +24,17 @@ from krill_worker.keypoints import (
     from_proto,
     load_design,
     shown,
+    turn_of,
 )
 from krill_worker.keypoints import to_proto as keypoints_proto
 from krill_worker.logs import LogBuffer
 from krill_worker.models import ModelLoadError, Models
-from krill_worker.orient import fit, load_reference
+from krill_worker.orient import fit, gravity_of, load_reference
 from krill_worker.pipeline import YoloModels, run_inspect, run_prelabel, run_preview
 from krill_worker.prelabelers import Frame
 from krill_worker.prelabelers.plugins import PLUGINS
 from krill_worker.stats import accelerator, gpu_stats
+from krill_worker.stereo import Dropped, Found, Rect, find, pixel_rect
 from krill_worker.track import (
     Box,
     BoxPrompt,
@@ -72,6 +74,10 @@ class Tracker(Protocol):
     def load_embedding(self, data: bytes) -> Embedding: ...
 
 
+# A frame's depth in millimetres and its invalid flags, as depth.decode reads them.
+Depth = tuple[depth.DepthMm, depth.Flags]
+
+
 class TaskCancelledError(Exception):
     """The API stopped waiting on the task, so its results would be thrown away."""
 
@@ -106,15 +112,18 @@ def run_track(
 
     use_embeddings = task.embedding_model == tracker.model_id
 
-    def load(f: worker_pb2.TaskFrame) -> tuple[Frame, Embedding | None]:
+    def load(f: worker_pb2.TaskFrame) -> tuple[Frame, Embedding | None, Depth | None]:
         frame = decode_frame(fetch(f.url))
+        return frame, embedding_of(f), depth_of(f)
+
+    def embedding_of(f: worker_pb2.TaskFrame) -> Embedding | None:
         if not (use_embeddings and f.embedding_url):
-            return frame, None
+            return None
         try:
-            return frame, tracker.load_embedding(fetch(f.embedding_url))
+            return tracker.load_embedding(fetch(f.embedding_url))
         except (OSError, ValueError) as e:
             log.warning("embedding for frame %d unusable, encoding it instead: %s", f.id, e)
-            return frame, None
+            return None
 
     reference = None
     if task.oriented and task.reference_url:
@@ -127,13 +136,13 @@ def run_track(
     sheets = schema.reference is not None and bool(task.reference_url)
     # The tracker takes the frames, so the ones it was given wait here for
     # fitting rotated boxes and keypoints to them.
-    given: deque[tuple[Frame, Embedding | None]] = deque()
+    given: deque[tuple[Frame, Embedding | None, Depth | None]] = deque()
 
     def feed() -> Iterator[tuple[Frame, Embedding | None]]:
-        for frame, embedding in prefetch(load, task.frames):
+        for frame, embedding, d in prefetch(load, task.frames):
             if embedding is None and sheets:
                 embedding = tracker.features(frame)
-            given.append((frame, embedding))
+            given.append((frame, embedding, d))
             yield frame, embedding
 
     start = last_report = time.monotonic()
@@ -144,7 +153,9 @@ def run_track(
         if cancelled():
             raise TaskCancelledError
         frame_id = f.id
-        frame, embedding = given.popleft()
+        frame, embedding, d = given.popleft()
+        if mask is not None and d is not None:
+            mask = depth.trim(mask, *d)
         segment = segmenter(tracker, frame, embedding)
         if schema.count and keypoints is None:
             keypoints = start_keypoints(tracker, task, schema, frame, mask, segment)
@@ -152,7 +163,8 @@ def run_track(
         if keypoints is not None:
             # Stepped on every frame, so keypoints follow the object through
             # frames where its box is dropped.
-            points = keypoints.step(frame, mask, segment)
+            turn = turn_of(f.turn, frame.shape) if f.HasField("turn") else None
+            points = keypoints.step(frame, mask, segment, turn)
             if f.keypoints:
                 keypoints.anchor(from_proto(f.keypoints, schema.count, frame.shape))
                 points = keypoints.shown()
@@ -181,6 +193,18 @@ def run_track(
         len(task.frames),
         elapsed,
     )
+
+
+def depth_of(f: worker_pb2.TaskFrame) -> Depth | None:
+    """The frame's depth and why each pixel has none, or None when the task
+    has none for it or it can't be read, which leaves SAM's mask untrimmed."""
+    if not (f.depth_url and f.depth_mask_url):
+        return None
+    try:
+        return depth.decode(fetch(f.depth_url), fetch(f.depth_mask_url))
+    except (OSError, ValueError) as e:
+        log.warning("depth for frame %d unusable, keeping SAM's mask: %s", f.id, e)
+        return None
 
 
 def start_keypoints(
@@ -239,6 +263,7 @@ def run_orient(
         if cancelled():
             raise TaskCancelledError
         boxes = [(b.box.x, b.box.y, b.box.width, b.box.height) for b in f.boxes]
+        gravity = gravity_of(f.gravity, frame.shape) if f.HasField("gravity") else None
         masks: list[Mask | None] = (
             tracker.segment(frame, [BoxPrompt(b) for b in boxes])
             if tracker is not None and reference is None
@@ -248,7 +273,7 @@ def run_orient(
             total += 1
             if reference is None and mask is None:
                 continue
-            corners = fit(frame, box, mask, reference)
+            corners = fit(frame, box, mask, reference, gravity)
             if corners is not None:
                 batch.append(
                     worker_pb2.OrientBox(annotation_id=b.annotation_id, box=to_proto(box, corners))
@@ -294,6 +319,7 @@ def run_fit_keypoints(
             raise TaskCancelledError
         gray = np.asarray(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), np.uint8)
         boxes = [(b.box.x, b.box.y, b.box.width, b.box.height) for b in f.boxes]
+        gravity = gravity_of(f.gravity, frame.shape) if f.HasField("gravity") else None
         embedding = tracker.features(frame)
         masks = tracker.segment(frame, [BoxPrompt(b) for b in boxes], embedding)
         segment = segmenter(tracker, frame, embedding)
@@ -301,7 +327,7 @@ def run_fit_keypoints(
             total += 1
             if mask is None or not mask.any():
                 continue
-            fit_print = find_print(frame, gray, mask, design, None, segment)
+            fit_print = find_print(frame, gray, mask, design, None, segment, gravity)
             if fit_print is None:
                 continue
             corners, visibility = fit_print
@@ -323,6 +349,96 @@ def run_fit_keypoints(
     api.report_orient(worker_pb2.ReportOrientRequest(task_id=task.id, boxes=batch, done=True))
     log.info(
         "fit keypoints task %d: %d of %d boxes in %.1fs",
+        task.id,
+        found,
+        total,
+        time.monotonic() - start,
+    )
+
+
+def right_eye_box(
+    box: annotation_pb2.Box, found: Found, shape: tuple[int, ...]
+) -> annotation_pb2.Box:
+    """box moved to the right eye as found says."""
+    w = shape[1]
+
+    def move(x: float) -> float:
+        return x - found.shift_at(x * w) / w
+
+    x0, x1 = move(box.x), move(box.x + box.width)
+    if found.right_edge is not None:
+        x1 = found.right_edge / w
+    out = annotation_pb2.Box(x=x0, y=box.y, width=x1 - x0, height=box.height)
+    for c in box.corners:
+        out.corners.append(annotation_pb2.Point(x=move(c.x), y=c.y))
+    if found.keypoints is not None:
+        out.keypoints.extend(keypoints_proto(found.keypoints, shape))
+    return out
+
+
+def run_stereo(
+    api: Api,
+    tracker: Tracker,
+    task: worker_pb2.StereoTask,
+    cancelled: Callable[[], bool] = never,
+) -> None:
+    """Find each box of a frame's left eye in its right eye, at full size since
+    the rows have to line up to a pixel."""
+
+    def load(f: worker_pb2.StereoFrame) -> tuple[Frame, Frame]:
+        return decode_frame(fetch(f.left_url), None), decode_frame(fetch(f.right_url), None)
+
+    def segment(frame: Frame, rects: Sequence[Rect]) -> list[Mask | None]:
+        h, w = frame.shape[:2]
+        prompts: list[Prompt] = [
+            BoxPrompt((x0 / w, y0 / h, (x1 - x0) / w, (y1 - y0) / h)) for x0, y0, x1, y1 in rects
+        ]
+        return tracker.segment(frame, prompts) if prompts else []
+
+    start = last_report = time.monotonic()
+    batch: list[worker_pb2.StereoMatch] = []
+    found = total = 0
+    for f, (left, right) in zip(task.frames, prefetch(load, task.frames), strict=True):
+        if cancelled():
+            raise TaskCancelledError
+        if left.shape != right.shape:
+            raise ValueError(f"frame {f.frame_id}'s eyes differ in size")
+        shape = left.shape
+        rects = [pixel_rect((b.box.x, b.box.y, b.box.width, b.box.height), shape) for b in f.boxes]
+        points = [
+            from_proto(b.box.keypoints, len(b.box.keypoints), shape) if b.box.keypoints else None
+            for b in f.boxes
+        ]
+        for b, res in zip(f.boxes, find(left, right, rects, points, segment), strict=True):
+            total += 1
+            if isinstance(res, Dropped):
+                batch.append(
+                    worker_pb2.StereoMatch(annotation_id=b.annotation_id, dropped=res.reason)
+                )
+                continue
+            found += 1
+            batch.append(
+                worker_pb2.StereoMatch(
+                    annotation_id=b.annotation_id,
+                    box=right_eye_box(b.box, res, shape),
+                    disparity=res.shift_at((b.box.x + b.box.width / 2) * shape[1]),
+                )
+            )
+        if time.monotonic() - last_report >= REPORT_EVERY:
+            api.report_stereo(
+                worker_pb2.ReportStereoRequest(
+                    task_id=task.id, model=tracker.model_id, matches=batch
+                )
+            )
+            batch = []
+            last_report = time.monotonic()
+    api.report_stereo(
+        worker_pb2.ReportStereoRequest(
+            task_id=task.id, model=tracker.model_id, matches=batch, done=True
+        )
+    )
+    log.info(
+        "stereo task %d: found %d of %d boxes in the right eye in %.1fs",
         task.id,
         found,
         total,
@@ -432,6 +548,7 @@ Task = (
     | worker_pb2.EmbedTask
     | worker_pb2.DepthTask
     | worker_pb2.OrientTask
+    | worker_pb2.StereoTask
     | pipeline_pb2.TrainTask
     | pipeline_pb2.PrelabelTask
     | pipeline_pb2.PreviewTask
@@ -458,6 +575,8 @@ def run_task(
             run_embed(api, tracker, res.embed, cancelled=cancelled)
         elif kind == "orient":
             run_orient(api, res.orient, tracker, cancelled)
+        elif kind == "stereo":
+            run_stereo(api, tracker, res.stereo, cancelled)
         else:
             raise ValueError(f"this worker cannot run {kind} tasks")
     except TaskCancelledError:

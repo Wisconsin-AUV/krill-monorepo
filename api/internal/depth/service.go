@@ -82,7 +82,7 @@ func (s *Service) GetDepth(ctx context.Context, req *krillv1.GetDepthRequest) (*
 		return out, nil
 	}
 
-	info, err := s.info(ctx, v.ID)
+	info, err := ReadInfo(ctx, s.store, v.ID)
 	if err != nil {
 		return nil, rpc.Internal(err, "load depth info")
 	}
@@ -107,8 +107,9 @@ func (s *Service) GetDepth(ctx context.Context, req *krillv1.GetDepthRequest) (*
 	return out, nil
 }
 
-func (s *Service) info(ctx context.Context, videoID int64) (Info, error) {
-	r, err := s.store.Get(ctx, storage.DepthInfoKey(videoID))
+// ReadInfo loads a video's Info from storage.
+func ReadInfo(ctx context.Context, store *storage.Store, videoID int64) (Info, error) {
+	r, err := store.Get(ctx, storage.DepthInfoKey(videoID))
 	if err != nil {
 		return Info{}, err
 	}
