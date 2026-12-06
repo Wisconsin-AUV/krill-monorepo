@@ -90,6 +90,8 @@ def test_unset_water_is_our_pools() -> None:
     assert some.distance == (water.DISTANCE[0], 8)
     assert w.farther == water.FARTHER == some.farther
     assert augment.water_of(export_pb2.Augmentation(water_farther_max=0)).farther == 0
+    assert w.by_depth == water.BY_DEPTH == some.by_depth
+    assert augment.water_of(export_pb2.Augmentation(water_by_depth=0)).by_depth == 0
 
 
 # A ZED camera's corrected full HD frames, fx 1329.25 px, with a 0.305 m
@@ -222,6 +224,105 @@ def test_vary_sees_through_the_augmentations_water() -> None:
         gray, export_pb2.Augmentation(underwater=1, water_attenuation_r=0), np.random.default_rng(0)
     )
     assert (clear[..., 2] == 128).all()
+
+
+# Depth codes and a frame, BGR, with the pixels haze_test.go checks the API's
+# water by depth against. With k/s = 2 each pixel gets its own distance in
+# water, within 5 m: 0.25, 1, and 2 m across the top half, 4 m and then 5 m
+# across the bottom.
+GOLDEN_CODES = np.array([[1, 65, 97], [129, 161, 255]], np.uint8)
+GOLDEN_FRAME = np.array(
+    [[(40 + 30 * x, 200 - 20 * y, 60 + 40 * x + 10 * y) for x in range(5)] for y in range(4)],
+    np.uint8,
+)
+WATER_BY_DEPTH = [
+    [[43, 198, 55], [71, 198, 92], [103, 192, 101], [131, 192, 131], [160, 185, 117]],
+    [[43, 178, 64], [71, 178, 101], [103, 173, 109], [131, 173, 138], [160, 167, 122]],
+    [[70, 138, 15], [88, 138, 28], [112, 134, 26], [136, 134, 36], [161, 134, 45]],
+    [[70, 122, 18], [88, 122, 31], [112, 119, 29], [136, 119, 38], [161, 119, 47]],
+]
+
+
+def test_depth_codes_match_the_api() -> None:
+    q = np.array([1, 65, 97, 129, 161, 255])
+    assert augment.depth_meters(q).tolist() == [0.25, 1, 2, 4, 8, 61.28660996470872]
+
+
+def test_water_by_depth_matches_the_api() -> None:
+    out = augment.through_water_by_depth(GOLDEN_FRAME, GOLDEN_CODES, 2.5, 1.25)
+    assert out.tolist() == WATER_BY_DEPTH
+
+
+def test_water_by_depth_at_one_distance_is_sized_water() -> None:
+    for z in (0.5, 1, 2.5, 4):
+        q = np.uint8(round(32 * np.log2(z)) + 65)
+        codes = np.full((3, 4), q, np.uint8)
+        d = augment.sized_depth(float(augment.depth_meters(np.array(q))), 2.2, 0.9)
+        want = augment.through_water(GOLDEN_FRAME, d)
+        assert (augment.through_water_by_depth(GOLDEN_FRAME, codes, 2.2, 0.9) == want).all()
+
+
+def test_water_by_depth_with_nothing_farther_leaves_the_frame() -> None:
+    out = augment.through_water_by_depth(GOLDEN_FRAME, GOLDEN_CODES, 1.3, 1.3)
+    assert (out == GOLDEN_FRAME).all()
+
+
+def test_water_by_depth_follows_a_stretch() -> None:
+    near, far = round(32 * np.log2(0.5)) + 65, round(32 * np.log2(4)) + 65
+    codes = np.array([[near, far]], np.uint8)
+    for w in (2, 7, 640):
+        out = augment.through_water_by_depth(np.full((3, w, 3), 128, np.uint8), codes, 2, 1)
+        farther = np.arange(w) >= (w + 1) // 2
+        assert ((out[1, :, 2] < 100) == farther).all()
+
+
+def test_vary_waters_by_depth() -> None:
+    gray = np.full((8, 8, 3), 128, np.uint8)
+    codes = np.array([[65, 161]], np.uint8)
+    aug = export_pb2.Augmentation(underwater=1)
+    out = augment.vary(gray, aug, np.random.default_rng(0), depth=codes)
+    rng = np.random.default_rng(0)
+    rng.random(), rng.random()
+    want = augment.through_water_by_depth(gray, codes, rng.uniform(1.0, water.FARTHER), 1.0)
+    assert (out == want).all()
+    assert out[0, 0, 2] > out[0, 7, 2]
+
+    aug.water_by_depth = 0
+    out = augment.vary(gray, aug, np.random.default_rng(0), depth=codes)
+    assert (out == out[0, 0]).all()
+
+
+def test_wrapper_reads_depth_beside_the_image(tmp_path: Path) -> None:
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    (tmp_path / "depth" / "train").mkdir(parents=True)
+    near, far = np.full((3, 4), 65, np.uint8), np.full((3, 4), 161, np.uint8)
+    far[:, :2] = 65
+    cv2.imwrite(str(tmp_path / "depth" / "train" / "v1_f000001.png"), far)
+    cv2.imwrite(str(tmp_path / "depth" / "train" / "v1_f000002.png"), near)
+    gray = np.full((30, 40, 3), 128, np.uint8)
+
+    def load(name: str, depth: bool) -> augment.Image:
+        def get(_: int) -> dict[str, object]:
+            return {
+                "img": gray,
+                "im_file": str(tmp_path / "images" / "train" / f"{name}.jpg"),
+                "cls": np.zeros((0, 1), np.float32),
+                "instances": Instances(np.zeros((0, 4), np.float32)),
+                "ori_shape": (30, 40),
+                "resized_shape": (30, 40),
+            }
+
+        dataset = SimpleNamespace(get_image_and_label=get)
+        aug = export_pb2.Augmentation(underwater=1)
+        random.seed(3)
+        return np.asarray(augment.varied(dataset, aug, depth=depth)(0)["img"])
+
+    by_depth = load("v1_f000001", True)
+    assert by_depth[:, 30, 2].max() < by_depth[:, 0, 2].min()
+    assert (load("v1_f000001", False) == load("v1_f000001", False)[0, 0]).all()
+    # An image the export wrote no depth for gets one d for all of it.
+    assert (load("v1_f000003", True) == load("v1_f000003", True)[0, 0]).all()
+    assert augment.read_depth(str(tmp_path / "images" / "train" / "v1_f000002.jpg")) is not None
 
 
 RED, GREEN = (0, 0, 255), (0, 255, 0)
