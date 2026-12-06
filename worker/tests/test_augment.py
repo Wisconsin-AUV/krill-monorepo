@@ -72,6 +72,51 @@ def test_underwater_takes_red_away_not_blue() -> None:
         assert b > r
 
 
+def test_unset_water_is_our_pools() -> None:
+    w = augment.water_of(export_pb2.Augmentation())
+    assert w.distance == water.DISTANCE
+    for got, pool in zip(w[:3], augment.POOL_WATER[:3], strict=True):
+        assert got.tolist() == pool.tolist()
+
+    some = augment.water_of(
+        export_pb2.Augmentation(
+            water_veiling_light_b=0, water_attenuation_r=0.3, water_distance_max=8
+        )
+    )
+    assert some.veiling_light.tolist() == [0, *water.VEILING_LIGHT[1:]]
+    assert some.attenuation.tolist() == [*water.ATTENUATION[:2], 0.3]
+    assert some.backscatter.tolist() == water.BACKSCATTER.tolist()
+    assert some.distance == (water.DISTANCE[0], 8)
+
+
+def test_vary_sees_through_the_augmentations_water() -> None:
+    murky = export_pb2.Augmentation(
+        underwater=1,
+        water_attenuation_b=5,
+        water_attenuation_g=5,
+        water_attenuation_r=5,
+        water_backscatter_b=5,
+        water_backscatter_g=5,
+        water_backscatter_r=5,
+        water_veiling_light_b=0.1,
+        water_veiling_light_g=0.5,
+        water_veiling_light_r=0.2,
+        water_distance_min=20,
+        water_distance_max=30,
+    )
+    gray = np.full((8, 8, 3), 128, np.uint8)
+    b = np.array([0.1, 0.5, 0.2])
+    encoded = (1.055 * b ** (1 / 2.4) - 0.055) * 255
+    out = augment.vary(gray, murky, np.random.default_rng(0))
+    assert (np.abs(out - encoded) <= 0.5).all()
+
+    # Red has no veiling light, so without attenuation it passes unchanged.
+    clear = augment.vary(
+        gray, export_pb2.Augmentation(underwater=1, water_attenuation_r=0), np.random.default_rng(0)
+    )
+    assert (clear[..., 2] == 128).all()
+
+
 RED, GREEN = (0, 0, 255), (0, 255, 0)
 BLACK = np.zeros((120, 200, 3), np.uint8)
 DISTRACTOR = np.full((50, 70, 3), GREEN, np.uint8)

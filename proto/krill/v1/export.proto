@@ -87,8 +87,8 @@ message Augmentation {
   // Krill's own, applied to each image before mosaic. The most an image is
   // stretched wider or taller, as a ratio of at least 1.
   float aspect = 12;
-  // Probabilities that an image is seen through up to 5 m more water, gets
-  // patches of light and shadow, or gets sensor noise.
+  // Probabilities that an image is seen through more water, gets patches of
+  // light and shadow, or gets sensor noise.
   float underwater = 13;
   float shadows = 14;
   float noise = 15;
@@ -96,6 +96,23 @@ message Augmentation {
   // random spots on a random distractor image. Does nothing until distractors
   // are added.
   float distractors = 16;
+  // The underwater model, I = J·exp(-β_attn·d) + B_inf·(1 - exp(-β_bs·d)),
+  // applied to each of the blue, green, and red channels in linear light. d
+  // is meters of water added in front of the scene, drawn uniformly per
+  // image. Unset fields take the constants picked for our pool in the
+  // worker's water.py: β_attn 0.03, 0.10, 0.70 and β_bs 0.028, 0.073, 0.17
+  // per meter, B_inf 0.40, 0.08, 0 (linear 0 to 1), d 0 to 5 m.
+  optional double water_attenuation_b = 17;
+  optional double water_attenuation_g = 18;
+  optional double water_attenuation_r = 19;
+  optional double water_backscatter_b = 20;
+  optional double water_backscatter_g = 21;
+  optional double water_backscatter_r = 22;
+  optional double water_veiling_light_b = 23;
+  optional double water_veiling_light_g = 24;
+  optional double water_veiling_light_r = 25;
+  optional double water_distance_min = 26;
+  optional double water_distance_max = 27;
 }
 
 message ExportClassStats {

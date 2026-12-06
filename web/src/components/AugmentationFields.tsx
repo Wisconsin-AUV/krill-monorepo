@@ -3,9 +3,21 @@ import { clsx } from 'clsx'
 import { useState } from 'react'
 import { Field, Fieldset, Label, Legend } from '@/components/ui/Fieldset'
 import { Input } from '@/components/ui/Input'
-import { augmentationFields, type AugmentationKey, type AugmentationValues } from '@/admin/pipeline'
+import { Text } from '@/components/ui/Text'
+import {
+  augmentationFields,
+  waterFields,
+  type AugmentationKey,
+  type AugmentationValues,
+} from '@/admin/pipeline'
 import { AugmentationPreview } from '@/components/AugmentationPreview'
 import type { ExportOptions } from '@/gen/krill/v1/export_pb'
+
+// A distance field bounds the other only while it holds a number, so an empty
+// one does not block typing into it.
+function orBound(v: number, bound: number) {
+  return Number.isFinite(v) ? v : bound
+}
 
 export function NumberField({
   label,
@@ -88,6 +100,43 @@ export function AugmentationFields({
                 step={f.step}
               />
             ))}
+          <div className="col-span-full">
+            <Text>
+              Underwater images are seen through <i>d</i> more meters of water, drawn evenly between
+              the two distances, as{' '}
+              <i>
+                I = J·e
+                <sup>
+                  −β<sub>attn</sub>d
+                </sup>{' '}
+                + B<sub>∞</sub>(1 − e
+                <sup>
+                  −β<sub>bs</sub>d
+                </sup>
+                )
+              </i>{' '}
+              in linear light. Attenuation β<sub>attn</sub>, backscatter β<sub>bs</sub>, and veiling
+              light B<sub>∞</sub> (0 to 1) are set for each channel: B is blue, G green, R red. The
+              defaults are our pool&rsquo;s.
+            </Text>
+            <div className="mt-4 grid grid-cols-3 gap-x-6 gap-y-4">
+              {waterFields.map((f) => (
+                <NumberField
+                  key={f.key}
+                  label={f.label}
+                  value={value[f.key]}
+                  onChange={(v) => onChange({ ...value, [f.key]: v })}
+                  min={
+                    f.key === 'waterDistanceMax' ? orBound(value.waterDistanceMin, f.min) : f.min
+                  }
+                  max={
+                    f.key === 'waterDistanceMin' ? orBound(value.waterDistanceMax, f.max) : f.max
+                  }
+                  step={f.step}
+                />
+              ))}
+            </div>
+          </div>
           {dataset && (
             <AugmentationPreview
               dataset={dataset}

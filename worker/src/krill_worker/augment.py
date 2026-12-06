@@ -10,7 +10,7 @@ import random
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import cv2
 import numpy as np
@@ -61,23 +61,55 @@ def to_image(a: npt.NDArray[Any]) -> Image:
     return np.asarray(np.clip(a, 0, 255), dtype=np.uint8)
 
 
-def through_water(im: Image, d: float) -> Image:
+class Water(NamedTuple):
+    """The water model's constants, in B, G, R order, and the range d is
+    drawn from."""
+
+    attenuation: npt.NDArray[np.float64]
+    backscatter: npt.NDArray[np.float64]
+    veiling_light: npt.NDArray[np.float64]
+    distance: tuple[float, float]
+
+
+POOL_WATER = Water(water.ATTENUATION, water.BACKSCATTER, water.VEILING_LIGHT, water.DISTANCE)
+
+
+def water_of(aug: export_pb2.Augmentation) -> Water:
+    """aug's water, taking our pool's constant for each field it leaves
+    unset."""
+
+    def field(name: str, pool: float) -> float:
+        return float(getattr(aug, name)) if aug.HasField(name) else float(pool)
+
+    def channels(name: str, pool: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        return np.array([field(f"water_{name}_{c}", p) for c, p in zip("bgr", pool, strict=True)])
+
+    return Water(
+        channels("attenuation", water.ATTENUATION),
+        channels("backscatter", water.BACKSCATTER),
+        channels("veiling_light", water.VEILING_LIGHT),
+        (
+            field("water_distance_min", water.DISTANCE[0]),
+            field("water_distance_max", water.DISTANCE[1]),
+        ),
+    )
+
+
+def through_water(im: Image, d: float, w: Water = POOL_WATER) -> Image:
     """im as if seen through d more meters of water, by water.py's model.
     The model is in light, so it applies between decoding sRGB and encoding
     it again; Krill's frames are already underwater, so d only adds to what
     they show. The API's augment.go builds the same table."""
     v = np.arange(256) / 255
     light = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)[:, None]
-    out = light * np.exp(-water.ATTENUATION * d) + water.VEILING_LIGHT * (
-        1 - np.exp(-water.BACKSCATTER * d)
-    )
+    out = light * np.exp(-w.attenuation * d) + w.veiling_light * (1 - np.exp(-w.backscatter * d))
     encoded = np.where(out <= 0.0031308, out * 12.92, 1.055 * out ** (1 / 2.4) - 0.055)
     table = to_image(np.floor(encoded * 255 + 0.5))
     return np.asarray(cv2.LUT(im, table.reshape(1, 256, 3)), dtype=np.uint8)
 
 
-def underwater(im: Image, rng: np.random.Generator) -> Image:
-    return through_water(im, rng.uniform(*water.DISTANCE))
+def underwater(im: Image, rng: np.random.Generator, w: Water = POOL_WATER) -> Image:
+    return through_water(im, rng.uniform(*w.distance), w)
 
 
 def shadows(im: Image, rng: np.random.Generator) -> Image:
@@ -230,7 +262,7 @@ def vary(im: Image, aug: export_pb2.Augmentation, rng: np.random.Generator) -> I
     if im.ndim != 3 or im.shape[2] != 3:
         return im
     if rng.random() < aug.underwater:
-        im = underwater(im, rng)
+        im = underwater(im, rng, water_of(aug))
     if rng.random() < aug.shadows:
         im = shadows(im, rng)
     if rng.random() < aug.noise:

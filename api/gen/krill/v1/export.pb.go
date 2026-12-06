@@ -247,17 +247,34 @@ type Augmentation struct {
 	// Krill's own, applied to each image before mosaic. The most an image is
 	// stretched wider or taller, as a ratio of at least 1.
 	Aspect float32 `protobuf:"fixed32,12,opt,name=aspect,proto3" json:"aspect,omitempty"`
-	// Probabilities that an image is seen through up to 5 m more water, gets
-	// patches of light and shadow, or gets sensor noise.
+	// Probabilities that an image is seen through more water, gets patches of
+	// light and shadow, or gets sensor noise.
 	Underwater float32 `protobuf:"fixed32,13,opt,name=underwater,proto3" json:"underwater,omitempty"`
 	Shadows    float32 `protobuf:"fixed32,14,opt,name=shadows,proto3" json:"shadows,omitempty"`
 	Noise      float32 `protobuf:"fixed32,15,opt,name=noise,proto3" json:"noise,omitempty"`
 	// Probability that an image's objects are cut out and pasted, unchanged, at
 	// random spots on a random distractor image. Does nothing until distractors
 	// are added.
-	Distractors   float32 `protobuf:"fixed32,16,opt,name=distractors,proto3" json:"distractors,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Distractors float32 `protobuf:"fixed32,16,opt,name=distractors,proto3" json:"distractors,omitempty"`
+	// The underwater model, I = J·exp(-β_attn·d) + B_inf·(1 - exp(-β_bs·d)),
+	// applied to each of the blue, green, and red channels in linear light. d
+	// is meters of water added in front of the scene, drawn uniformly per
+	// image. Unset fields take the constants picked for our pool in the
+	// worker's water.py: β_attn 0.03, 0.10, 0.70 and β_bs 0.028, 0.073, 0.17
+	// per meter, B_inf 0.40, 0.08, 0 (linear 0 to 1), d 0 to 5 m.
+	WaterAttenuationB  *float64 `protobuf:"fixed64,17,opt,name=water_attenuation_b,json=waterAttenuationB,proto3,oneof" json:"water_attenuation_b,omitempty"`
+	WaterAttenuationG  *float64 `protobuf:"fixed64,18,opt,name=water_attenuation_g,json=waterAttenuationG,proto3,oneof" json:"water_attenuation_g,omitempty"`
+	WaterAttenuationR  *float64 `protobuf:"fixed64,19,opt,name=water_attenuation_r,json=waterAttenuationR,proto3,oneof" json:"water_attenuation_r,omitempty"`
+	WaterBackscatterB  *float64 `protobuf:"fixed64,20,opt,name=water_backscatter_b,json=waterBackscatterB,proto3,oneof" json:"water_backscatter_b,omitempty"`
+	WaterBackscatterG  *float64 `protobuf:"fixed64,21,opt,name=water_backscatter_g,json=waterBackscatterG,proto3,oneof" json:"water_backscatter_g,omitempty"`
+	WaterBackscatterR  *float64 `protobuf:"fixed64,22,opt,name=water_backscatter_r,json=waterBackscatterR,proto3,oneof" json:"water_backscatter_r,omitempty"`
+	WaterVeilingLightB *float64 `protobuf:"fixed64,23,opt,name=water_veiling_light_b,json=waterVeilingLightB,proto3,oneof" json:"water_veiling_light_b,omitempty"`
+	WaterVeilingLightG *float64 `protobuf:"fixed64,24,opt,name=water_veiling_light_g,json=waterVeilingLightG,proto3,oneof" json:"water_veiling_light_g,omitempty"`
+	WaterVeilingLightR *float64 `protobuf:"fixed64,25,opt,name=water_veiling_light_r,json=waterVeilingLightR,proto3,oneof" json:"water_veiling_light_r,omitempty"`
+	WaterDistanceMin   *float64 `protobuf:"fixed64,26,opt,name=water_distance_min,json=waterDistanceMin,proto3,oneof" json:"water_distance_min,omitempty"`
+	WaterDistanceMax   *float64 `protobuf:"fixed64,27,opt,name=water_distance_max,json=waterDistanceMax,proto3,oneof" json:"water_distance_max,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Augmentation) Reset() {
@@ -398,6 +415,83 @@ func (x *Augmentation) GetNoise() float32 {
 func (x *Augmentation) GetDistractors() float32 {
 	if x != nil {
 		return x.Distractors
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterAttenuationB() float64 {
+	if x != nil && x.WaterAttenuationB != nil {
+		return *x.WaterAttenuationB
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterAttenuationG() float64 {
+	if x != nil && x.WaterAttenuationG != nil {
+		return *x.WaterAttenuationG
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterAttenuationR() float64 {
+	if x != nil && x.WaterAttenuationR != nil {
+		return *x.WaterAttenuationR
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterBackscatterB() float64 {
+	if x != nil && x.WaterBackscatterB != nil {
+		return *x.WaterBackscatterB
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterBackscatterG() float64 {
+	if x != nil && x.WaterBackscatterG != nil {
+		return *x.WaterBackscatterG
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterBackscatterR() float64 {
+	if x != nil && x.WaterBackscatterR != nil {
+		return *x.WaterBackscatterR
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterVeilingLightB() float64 {
+	if x != nil && x.WaterVeilingLightB != nil {
+		return *x.WaterVeilingLightB
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterVeilingLightG() float64 {
+	if x != nil && x.WaterVeilingLightG != nil {
+		return *x.WaterVeilingLightG
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterVeilingLightR() float64 {
+	if x != nil && x.WaterVeilingLightR != nil {
+		return *x.WaterVeilingLightR
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterDistanceMin() float64 {
+	if x != nil && x.WaterDistanceMin != nil {
+		return *x.WaterDistanceMin
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterDistanceMax() float64 {
+	if x != nil && x.WaterDistanceMax != nil {
+		return *x.WaterDistanceMax
 	}
 	return 0
 }
@@ -1649,7 +1743,7 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\x12\x1b\n" +
 	"\tright_eye\x18\b \x01(\bR\brightEye\x12\x1f\n" +
 	"\vdrop_blurry\x18\t \x01(\bR\n" +
-	"dropBlurry\"\xa5\x03\n" +
+	"dropBlurry\"\xfd\t\n" +
 	"\fAugmentation\x12\x18\n" +
 	"\adegrees\x18\x01 \x01(\x02R\adegrees\x12\x1c\n" +
 	"\ttranslate\x18\x02 \x01(\x02R\ttranslate\x12\x14\n" +
@@ -1669,7 +1763,30 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"underwater\x12\x18\n" +
 	"\ashadows\x18\x0e \x01(\x02R\ashadows\x12\x14\n" +
 	"\x05noise\x18\x0f \x01(\x02R\x05noise\x12 \n" +
-	"\vdistractors\x18\x10 \x01(\x02R\vdistractors\"\xc1\x01\n" +
+	"\vdistractors\x18\x10 \x01(\x02R\vdistractors\x123\n" +
+	"\x13water_attenuation_b\x18\x11 \x01(\x01H\x00R\x11waterAttenuationB\x88\x01\x01\x123\n" +
+	"\x13water_attenuation_g\x18\x12 \x01(\x01H\x01R\x11waterAttenuationG\x88\x01\x01\x123\n" +
+	"\x13water_attenuation_r\x18\x13 \x01(\x01H\x02R\x11waterAttenuationR\x88\x01\x01\x123\n" +
+	"\x13water_backscatter_b\x18\x14 \x01(\x01H\x03R\x11waterBackscatterB\x88\x01\x01\x123\n" +
+	"\x13water_backscatter_g\x18\x15 \x01(\x01H\x04R\x11waterBackscatterG\x88\x01\x01\x123\n" +
+	"\x13water_backscatter_r\x18\x16 \x01(\x01H\x05R\x11waterBackscatterR\x88\x01\x01\x126\n" +
+	"\x15water_veiling_light_b\x18\x17 \x01(\x01H\x06R\x12waterVeilingLightB\x88\x01\x01\x126\n" +
+	"\x15water_veiling_light_g\x18\x18 \x01(\x01H\aR\x12waterVeilingLightG\x88\x01\x01\x126\n" +
+	"\x15water_veiling_light_r\x18\x19 \x01(\x01H\bR\x12waterVeilingLightR\x88\x01\x01\x121\n" +
+	"\x12water_distance_min\x18\x1a \x01(\x01H\tR\x10waterDistanceMin\x88\x01\x01\x121\n" +
+	"\x12water_distance_max\x18\x1b \x01(\x01H\n" +
+	"R\x10waterDistanceMax\x88\x01\x01B\x16\n" +
+	"\x14_water_attenuation_bB\x16\n" +
+	"\x14_water_attenuation_gB\x16\n" +
+	"\x14_water_attenuation_rB\x16\n" +
+	"\x14_water_backscatter_bB\x16\n" +
+	"\x14_water_backscatter_gB\x16\n" +
+	"\x14_water_backscatter_rB\x18\n" +
+	"\x16_water_veiling_light_bB\x18\n" +
+	"\x16_water_veiling_light_gB\x18\n" +
+	"\x16_water_veiling_light_rB\x15\n" +
+	"\x13_water_distance_minB\x15\n" +
+	"\x13_water_distance_max\"\xc1\x01\n" +
 	"\x10ExportClassStats\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
@@ -1869,6 +1986,7 @@ func file_krill_v1_export_proto_init() {
 		return
 	}
 	file_krill_v1_annotation_proto_init()
+	file_krill_v1_export_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

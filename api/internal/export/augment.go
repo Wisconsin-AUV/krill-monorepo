@@ -12,15 +12,38 @@ import (
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 )
 
+// waterModel holds the underwater model's constants in RGB order, the
+// reverse of Augmentation's and water.py's BGR, and the range d is drawn
+// from.
+type waterModel struct {
+	attenuation, backscatter, veilingLight [3]float64
+	distance                               [2]float64
+}
+
 // Krill's own effects match the worker's augment.py, which trains with them.
-// The water model's constants are the worker's water.py, which has their
-// sources, in RGB where it has BGR. A test reads water.py to keep them equal.
-var (
-	waterAttenuation  = [3]float64{0.70, 0.10, 0.03}
-	waterBackscatter  = [3]float64{0.17, 0.073, 0.028}
-	waterVeilingLight = [3]float64{0.0, 0.08, 0.40}
-	waterDistance     = [2]float64{0.0, 5.0}
-)
+// poolWater is the worker's water.py, which has the sources of its
+// constants. A test reads water.py to keep them equal.
+var poolWater = waterModel{
+	attenuation:  [3]float64{0.70, 0.10, 0.03},
+	backscatter:  [3]float64{0.17, 0.073, 0.028},
+	veilingLight: [3]float64{0.0, 0.08, 0.40},
+	distance:     [2]float64{0.0, 5.0},
+}
+
+// waterOf is a's water model, taking poolWater's constant for each field a
+// leaves unset.
+func waterOf(a *krillv1.Augmentation) waterModel {
+	w := poolWater
+	if a == nil {
+		return w
+	}
+	for _, f := range waterFields {
+		if v := *f.field(a); v != nil {
+			*f.model(&w) = *v
+		}
+	}
+	return w
+}
 
 const (
 	maxPatchGain = 0.45
@@ -154,7 +177,7 @@ func Augment(img *image.RGBA, boxes []ItemBox, oriented bool, flipIdx []int, a *
 		img = stretch(img, r, float64(a.GetAspect()))
 	}
 	if r.Float64() < float64(a.GetUnderwater()) {
-		underwater(img, r)
+		underwater(img, r, waterOf(a))
 	}
 	if r.Float64() < float64(a.GetShadows()) {
 		shadows(img, r)
@@ -388,19 +411,19 @@ func applyLUT(img *image.RGBA, lut *[3][256]uint8) {
 	}
 }
 
-func underwater(img *image.RGBA, r *rand.Rand) {
-	throughWater(img, uniform(r, waterDistance[0], waterDistance[1]))
+func underwater(img *image.RGBA, r *rand.Rand, w waterModel) {
+	throughWater(img, uniform(r, w.distance[0], w.distance[1]), w)
 }
 
 // throughWater shows img as if through d more meters of water, by the model
 // I = J·exp(-β_attn·d) + B_inf·(1 - exp(-β_bs·d)). The model is in light, so
 // it applies between decoding sRGB and encoding it again. Frames are already
 // underwater, so d only adds to what they show.
-func throughWater(img *image.RGBA, d float64) {
+func throughWater(img *image.RGBA, d float64, w waterModel) {
 	var lut [3][256]uint8
 	for c := range 3 {
-		kept := math.Exp(-waterAttenuation[c] * d)
-		haze := waterVeilingLight[c] * (1 - math.Exp(-waterBackscatter[c]*d))
+		kept := math.Exp(-w.attenuation[c] * d)
+		haze := w.veilingLight[c] * (1 - math.Exp(-w.backscatter[c]*d))
 		for v := range 256 {
 			lut[c][v] = clampByte(math.Floor(encodeSRGB(decodeSRGB(float64(v)/255)*kept+haze)*255 + 0.5))
 		}

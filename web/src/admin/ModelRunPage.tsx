@@ -48,6 +48,7 @@ import {
   runName,
   trainingActive,
   uploaded,
+  waterSummary,
 } from './pipeline'
 
 const POLL = 5000
@@ -237,6 +238,7 @@ function trainDetails(run: TrainingRun, now: number): [string, React.ReactNode][
         ].join(' · '),
     ],
     ['Augmentation', c?.augmentation && augmentationSummary(c.augmentation)],
+    ['Water', c?.augmentation && waterSummary(c.augmentation)],
     ['Verified boxes', formatNumber(run.verifiedBoxes)],
     ['GPU', run.device || '—'],
     ['Queued', run.createdAt && fullDate.format(timestampDate(run.createdAt))],
