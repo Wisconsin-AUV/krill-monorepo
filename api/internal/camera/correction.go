@@ -167,25 +167,38 @@ func (c *Correction) Rotation(e Eye) [9]float64 { return c.eyes[e].rot }
 // from. ok is false when no raw pixel looks that way. A raw point outside the
 // frame is returned as is; callers check bounds.
 func (c *Correction) ToRaw(e Eye, x, y float64) (rx, ry float64, ok bool) {
-	m := &c.eyes[e]
-	ray := m.rot.transpose().apply(vec3{(x - m.out.Cx) / m.out.Fx, (y - m.out.Cy) / m.out.Fy, 1})
-	if ray[2] <= 0 {
+	nx, ny, ok := c.toLens(e, x, y)
+	if !ok {
 		return 0, 0, false
 	}
-	nx, ny := ray[0]/ray[2], ray[1]/ray[2]
-	if m.n != 1 {
-		if nx, ny, ok = waterToAir(nx, ny, m.n); !ok {
-			return 0, 0, false
-		}
-	}
-	rx, ry = m.lens.project(nx, ny)
+	rx, ry = c.eyes[e].lens.project(nx, ny)
 	return rx, ry, true
 }
 
 // ToCorrected maps a pixel in a raw frame to where the correction puts it.
 func (c *Correction) ToCorrected(e Eye, x, y float64) (cx, cy float64, ok bool) {
+	nx, ny := c.eyes[e].lens.unproject(x, y)
+	return c.fromLens(e, nx, ny)
+}
+
+// toLens maps a pixel in a corrected frame to the ray in air, normalized to
+// z = 1 in the raw eye's frame, that the lens bends onto its raw pixel.
+func (c *Correction) toLens(e Eye, x, y float64) (nx, ny float64, ok bool) {
 	m := &c.eyes[e]
-	nx, ny := m.lens.unproject(x, y)
+	ray := m.rot.transpose().apply(vec3{(x - m.out.Cx) / m.out.Fx, (y - m.out.Cy) / m.out.Fy, 1})
+	if ray[2] <= 0 {
+		return 0, 0, false
+	}
+	nx, ny = ray[0]/ray[2], ray[1]/ray[2]
+	if m.n != 1 {
+		return waterToAir(nx, ny, m.n)
+	}
+	return nx, ny, true
+}
+
+// fromLens is toLens's inverse.
+func (c *Correction) fromLens(e Eye, nx, ny float64) (x, y float64, ok bool) {
+	m := &c.eyes[e]
 	if m.n != 1 {
 		nx, ny = airToWater(nx, ny, m.n)
 	}

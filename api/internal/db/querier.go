@@ -30,6 +30,7 @@ type Querier interface {
 	ClearEmptyFrame(ctx context.Context, id int64) error
 	ClearPassword(ctx context.Context, id uuid.UUID) error
 	ClearTrackKeypoints(ctx context.Context, trackID int64) error
+	ClearVideoEmbeddings(ctx context.Context, videoID int64) error
 	CopyAnnotations(ctx context.Context, arg CopyAnnotationsParams) ([]Annotation, error)
 	CountActiveSessions(ctx context.Context) ([]CountActiveSessionsRow, error)
 	CountActiveTrainingRuns(ctx context.Context) (int32, error)
@@ -79,6 +80,7 @@ type Querier interface {
 	CreateWorkerToken(ctx context.Context, arg CreateWorkerTokenParams) (WorkerToken, error)
 	DatabaseSize(ctx context.Context) (int64, error)
 	DeleteAnnotation(ctx context.Context, arg DeleteAnnotationParams) (int64, error)
+	DeleteAnnotationByID(ctx context.Context, id int64) error
 	DeleteBackup(ctx context.Context, id int64) (Backup, error)
 	DeleteClip(ctx context.Context, id int64) (DeleteClipRow, error)
 	DeleteClips(ctx context.Context, videoID int64) error
@@ -96,6 +98,7 @@ type Querier interface {
 	DeleteOpenPrelabels(ctx context.Context, arg DeleteOpenPrelabelsParams) ([]int64, error)
 	DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) error
 	DeleteOwnFlag(ctx context.Context, arg DeleteOwnFlagParams) error
+	DeleteRejectedPrelabel(ctx context.Context, id int64) error
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) (DeleteSessionByIDRow, error)
 	DeleteSetting(ctx context.Context, key string) error
@@ -103,6 +106,7 @@ type Querier interface {
 	DeleteTrackIfEmpty(ctx context.Context, id int64) (int64, error)
 	// Clears what an earlier run proposed on frames the new run covers.
 	DeleteTrackProposalsFrom(ctx context.Context, arg DeleteTrackProposalsFromParams) error
+	DeleteTrialBox(ctx context.Context, id int64) error
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUserEmailCodes(ctx context.Context, userID uuid.UUID) error
 	DeleteUserSessions(ctx context.Context, userID uuid.UUID) error
@@ -139,6 +143,7 @@ type Querier interface {
 	FinishKeypointCheck(ctx context.Context, arg FinishKeypointCheckParams) error
 	FinishModelTrial(ctx context.Context, id int64) (int64, error)
 	FinishPrelabelRun(ctx context.Context, id int64) error
+	FinishRecorrect(ctx context.Context, id int64) error
 	FinishStorageCleanup(ctx context.Context, arg FinishStorageCleanupParams) error
 	FinishStorageScan(ctx context.Context, arg FinishStorageScanParams) error
 	FinishTrainingRun(ctx context.Context, arg FinishTrainingRunParams) (int64, error)
@@ -152,6 +157,9 @@ type Querier interface {
 	GetClipLabelStats(ctx context.Context, clipID int64) (GetClipLabelStatsRow, error)
 	GetDataset(ctx context.Context, id int64) (Dataset, error)
 	GetDistractor(ctx context.Context, id int64) (Distractor, error)
+	// Only frames that can be labeled: not in the trash, and not about to be
+	// replaced, so a box is never placed on a frame whose picture changes under
+	// it.
 	GetFrame(ctx context.Context, id int64) (Frame, error)
 	GetFrameAuditName(ctx context.Context, id int64) (GetFrameAuditNameRow, error)
 	GetGoldAttempt(ctx context.Context, arg GetGoldAttemptParams) (GetGoldAttemptRow, error)
@@ -233,6 +241,9 @@ type Querier interface {
 	Leaderboard(ctx context.Context, since pgtype.Timestamptz) ([]LeaderboardRow, error)
 	LinkSlack(ctx context.Context, arg LinkSlackParams) (User, error)
 	ListAllLabelTypes(ctx context.Context) ([]LabelType, error)
+	// Every clip of the video, trashed ones too.
+	ListAllVideoClipIDs(ctx context.Context, videoID int64) ([]int64, error)
+	ListAnnotationsToMove(ctx context.Context, videoID int64) ([]ListAnnotationsToMoveRow, error)
 	ListApprovedEmails(ctx context.Context) ([]ListApprovedEmailsRow, error)
 	ListAuditActions(ctx context.Context) ([]string, error)
 	ListAuditActors(ctx context.Context) ([]User, error)
@@ -283,7 +294,9 @@ type Querier interface {
 	ListFrameIdxInRange(ctx context.Context, arg ListFrameIdxInRangeParams) ([]int32, error)
 	ListFramesFrom(ctx context.Context, arg ListFramesFromParams) ([]Frame, error)
 	ListGoldAttempts(ctx context.Context, arg ListGoldAttemptsParams) ([]ListGoldAttemptsRow, error)
+	ListGoldAttemptsToMove(ctx context.Context, videoID int64) ([]ListGoldAttemptsToMoveRow, error)
 	ListGoldFrames(ctx context.Context) ([]ListGoldFramesRow, error)
+	ListGoldFramesToMove(ctx context.Context, videoID int64) ([]ListGoldFramesToMoveRow, error)
 	ListGoldLabelers(ctx context.Context, recent int32) ([]ListGoldLabelersRow, error)
 	// Boxes a labeler placed keypoints on.
 	ListHandPosedBoxes(ctx context.Context, labelTypeID int64) ([]ListHandPosedBoxesRow, error)
@@ -315,10 +328,14 @@ type Querier interface {
 	ListPrelabelRuns(ctx context.Context, limit int32) ([]ListPrelabelRunsRow, error)
 	ListPrelabelers(ctx context.Context) ([]ListPrelabelersRow, error)
 	ListReadyDistractorIDs(ctx context.Context, limit int32) ([]int64, error)
+	// What re-correcting each video moves, and who is labeling it. Labels in
+	// the trash move too, so a restored clip still lines up with its frames.
+	ListRecorrectStats(ctx context.Context, arg ListRecorrectStatsParams) ([]ListRecorrectStatsRow, error)
 	// What re-extracting each video throws away. Ingest replaces every clip,
 	// including the ones in the trash.
 	ListReextractStats(ctx context.Context, ids []int64) ([]ListReextractStatsRow, error)
 	ListRejectedPrelabels(ctx context.Context, frameIds []int64) ([]ListRejectedPrelabelsRow, error)
+	ListRejectedPrelabelsToMove(ctx context.Context, videoID int64) ([]ListRejectedPrelabelsToMoveRow, error)
 	// The trial boxes on the frames ListRunTrialFrames returns, at or above the
 	// threshold.
 	ListRunTrialBoxes(ctx context.Context, arg ListRunTrialBoxesParams) ([]ListRunTrialBoxesRow, error)
@@ -340,6 +357,7 @@ type Querier interface {
 	ListTrashedClips(ctx context.Context) ([]ListTrashedClipsRow, error)
 	// Counts cover clips trashed on their own too, since they go with the video.
 	ListTrashedVideos(ctx context.Context) ([]ListTrashedVideosRow, error)
+	ListTrialBoxesToMove(ctx context.Context, videoID int64) ([]ListTrialBoxesToMoveRow, error)
 	// Each track comes with its first verified box, or its middle box when none
 	// is verified yet.
 	ListTypeTracks(ctx context.Context, arg ListTypeTracksParams) ([]ListTypeTracksRow, error)
@@ -351,6 +369,10 @@ type Querier interface {
 	ListVerifiedKeypoints(ctx context.Context, trackID int64) ([]ListVerifiedKeypointsRow, error)
 	ListVideoClipIDs(ctx context.Context, videoID int64) ([]int64, error)
 	ListVideoFrameIdx(ctx context.Context, videoID int64) ([]ListVideoFrameIdxRow, error)
+	// Trashed clips' frames too, which re-correcting replaces like the rest.
+	ListVideoFrameTimes(ctx context.Context, videoID int64) ([]ListVideoFrameTimesRow, error)
+	ListVideoTrackIDs(ctx context.Context, videoID int64) ([]int64, error)
+	ListVideoTrialIDs(ctx context.Context, videoID int64) ([]int64, error)
 	ListVideos(ctx context.Context) ([]ListVideosRow, error)
 	ListWorkerTokens(ctx context.Context) ([]ListWorkerTokensRow, error)
 	LockApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
@@ -359,6 +381,7 @@ type Querier interface {
 	LockLabelTypes(ctx context.Context, ids []int64) ([]LabelType, error)
 	LockLiveClips(ctx context.Context, ids []int64) ([]LockLiveClipsRow, error)
 	LockPrelabelRun(ctx context.Context, id int64) (string, error)
+	LockRecorrectingVideo(ctx context.Context, arg LockRecorrectingVideoParams) (Video, error)
 	LockRunningKeypointCheck(ctx context.Context, arg LockRunningKeypointCheckParams) (KeypointCheck, error)
 	LockTrackAnnotation(ctx context.Context, arg LockTrackAnnotationParams) (LockTrackAnnotationRow, error)
 	LockTrashedVideo(ctx context.Context, id int64) (LockTrashedVideoRow, error)
@@ -374,6 +397,7 @@ type Querier interface {
 	// marked seen in the same statement, so most requests don't write.
 	LookupSession(ctx context.Context, arg LookupSessionParams) (User, error)
 	MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error)
+	MarkRecorrectReplacing(ctx context.Context, id int64) error
 	MergeGoldAttempts(ctx context.Context, arg MergeGoldAttemptsParams) (int64, error)
 	// Rewrites the copied boxes the same way as MergeTracks, so the key keeps
 	// matching what labelers will draw.
@@ -383,6 +407,9 @@ type Querier interface {
 	// @mapping is {"source attribute": {"source option": ["target attribute",
 	// "target option"]}}. Values without a mapping are dropped.
 	MergeTracks(ctx context.Context, arg MergeTracksParams) (int64, error)
+	MoveAnnotation(ctx context.Context, arg MoveAnnotationParams) error
+	MoveRejectedPrelabel(ctx context.Context, arg MoveRejectedPrelabelParams) error
+	MoveTrialBox(ctx context.Context, arg MoveTrialBoxParams) error
 	// Started clips that were abandoned come first so they get finished. After
 	// that, clips come from the video with the fewest clips worked on, so labels
 	// spread across as much footage as possible, and among those the clip with
@@ -405,6 +432,9 @@ type Querier interface {
 	QueueIngest(ctx context.Context, id int64) (Video, error)
 	// Returns no row when the trial exists and is not failed or cancelled.
 	QueueModelTrial(ctx context.Context, arg QueueModelTrialParams) (int64, error)
+	// A video whose last re-correction stopped partway may be re-corrected again
+	// to finish it.
+	QueueRecorrect(ctx context.Context, arg QueueRecorrectParams) (Video, error)
 	QueueReextract(ctx context.Context, arg QueueReextractParams) (Video, error)
 	RecentGoldScore(ctx context.Context, arg RecentGoldScoreParams) (RecentGoldScoreRow, error)
 	// Run before AcceptFrameProposals.
@@ -431,6 +461,9 @@ type Querier interface {
 	RequeueDataset(ctx context.Context, id int64) (int64, error)
 	// RequeueIngest readies a failed ingest for its job to run again.
 	RequeueIngest(ctx context.Context, id int64) (int64, error)
+	// RequeueRecorrect readies a video whose re-correction stopped partway for
+	// its job to run again.
+	RequeueRecorrect(ctx context.Context, arg RequeueRecorrectParams) (int64, error)
 	ResolveReview(ctx context.Context, arg ResolveReviewParams) (int64, error)
 	// Run after ParkClips. A live clip may hold the index the clip had, so it
 	// comes back parked below the others until NumberClips.
@@ -460,8 +493,11 @@ type Querier interface {
 	// @keypoints holds each box's keypoints one after another, with box i's
 	// ending at @keypoint_ends[i].
 	SetFittedKeypoints(ctx context.Context, arg SetFittedKeypointsParams) (int64, error)
+	SetFramePhashes(ctx context.Context, arg SetFramePhashesParams) error
 	// Credit stays with whoever first set the current status.
 	SetFrameStatus(ctx context.Context, arg SetFrameStatusParams) (SetFrameStatusRow, error)
+	SetGoldAttemptBoxes(ctx context.Context, arg SetGoldAttemptBoxesParams) error
+	SetGoldFrameBoxes(ctx context.Context, arg SetGoldFrameBoxesParams) error
 	SetIngestProgress(ctx context.Context, arg SetIngestProgressParams) error
 	// Returns the key it replaced.
 	SetLabelReference(ctx context.Context, arg SetLabelReferenceParams) (pgtype.Text, error)
@@ -483,9 +519,15 @@ type Querier interface {
 	StartDistractor(ctx context.Context, id int64) (int64, error)
 	StartPrelabelRun(ctx context.Context, arg StartPrelabelRunParams) (int64, error)
 	StartProcessing(ctx context.Context, id int64) (int64, error)
+	StartRecorrect(ctx context.Context, arg StartRecorrectParams) (int64, error)
 	StartStorageCleanup(ctx context.Context, id int64) (int64, error)
 	StartStorageScan(ctx context.Context, id int64) (int64, error)
 	StartTrainingRun(ctx context.Context, id int64) (int64, error)
+	StopInterruptedRecorrections(ctx context.Context) (int64, error)
+	// Puts a video whose re-correction stopped before it replaced a frame back
+	// as it was, with @error saying why. One that stopped after fails with
+	// @partial_error, and stays out of labeling until it is re-corrected again.
+	StopRecorrect(ctx context.Context, arg StopRecorrectParams) error
 	// Locks the video row before touching its clips, so two clips trashed or
 	// restored in one video renumber one after the other instead of
 	// deadlocking.

@@ -61,9 +61,9 @@ func extractVideo(ctx context.Context, src, tmp string, extractFPS float64, onPr
 // correcting both eyes with c, and keeps the left eye as the video's frames
 // as the robot sees them and the right eye beside it.
 func extractSVO2(ctx context.Context, src, tmp string, extractFPS float64, rec *zedRecording, c *camera.Correction, onProgress func(float64)) (*extraction, error) {
-	native := rec.fps()
-	if native <= 0 {
-		return nil, errors.New("SVO2 needs two or more frames with rising timestamps to measure its frame rate")
+	keep, fps, err := svo2Frames(rec, extractFPS)
+	if err != nil {
+		return nil, err
 	}
 	leftDir, err := mkdir(tmp, "left")
 	if err != nil {
@@ -76,10 +76,9 @@ func extractSVO2(ctx context.Context, src, tmp string, extractFPS float64, rec *
 
 	ts := rec.Timestamps
 	span := float64(ts[len(ts)-1] - ts[0])
-	keep, fps := keepSVO2(ts, native, extractFPS)
 	e := &extraction{
 		fps:        fps,
-		durationMs: int64(math.Round((span + 1e9/native) / 1e6)),
+		durationMs: int64(math.Round((span + 1e9/rec.fps()) / 1e6)),
 		zed:        rec,
 	}
 	if err := decodeSVO2(ctx, src, rec, keep, c.Remapper(), leftDir, rightDir, onProgress); err != nil {
@@ -100,17 +99,21 @@ func extractSVO2(ctx context.Context, src, tmp string, extractFPS float64, rec *
 	return e, nil
 }
 
-// keepSVO2 picks the frames an import at extractFPS keeps of a recording
-// with timestamps ts, and the video's frame rate.
-func keepSVO2(ts []int64, native, extractFPS float64) ([]int, float64) {
-	if extractFPS > 0 && extractFPS < native {
-		return selectFrames(ts, extractFPS), extractFPS
+// svo2Frames picks the frames of rec an extract at extractFPS keeps, the
+// same ones each time, and the rate they make.
+func svo2Frames(rec *zedRecording, extractFPS float64) ([]int, float64, error) {
+	native := rec.fps()
+	if native <= 0 {
+		return nil, 0, errors.New("SVO2 needs two or more frames with rising timestamps to measure its frame rate")
 	}
-	keep := make([]int, len(ts))
+	if extractFPS > 0 && extractFPS < native {
+		return selectFrames(rec.Timestamps, extractFPS), extractFPS, nil
+	}
+	keep := make([]int, len(rec.Timestamps))
 	for i := range keep {
 		keep[i] = i
 	}
-	return keep, native
+	return keep, native, nil
 }
 
 // ExtractZEDFrames writes frames of the ZED SVO2 recording at src, both eyes
@@ -145,11 +148,10 @@ func ExtractZEDFrames(ctx context.Context, src, conf string, settings camera.Set
 }
 
 func extractZEDFrames(ctx context.Context, src string, rec *zedRecording, c *camera.Correction, extractFPS float64, frames []int, leftDir, rightDir string) ([]int, error) {
-	native := rec.fps()
-	if native <= 0 {
-		return nil, errors.New("SVO2 needs two or more frames with rising timestamps to measure its frame rate")
+	keep, _, err := svo2Frames(rec, extractFPS)
+	if err != nil {
+		return nil, err
 	}
-	keep, _ := keepSVO2(rec.Timestamps, native, extractFPS)
 	raw := make([]int, len(frames))
 	prev := -1
 	for i, f := range frames {
