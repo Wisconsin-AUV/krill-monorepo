@@ -62,6 +62,28 @@ message TaskFrame {
   // this frame, which tracking carries on from instead of its own. Empty on
   // other frames and for other tasks.
   repeated Keypoint keypoints = 4;
+  // How the camera turned since the task's previous frame, from its gyro.
+  // Set on track tasks' frames from cameras with a gyro, except the first.
+  CameraTurn turn = 5;
+}
+
+// CameraTurn is a camera's rotation between two frames, with the pinhole
+// camera that took them, so the image's motion from the turn alone is
+// K·R·K⁻¹.
+message CameraTurn {
+  // A unit quaternion taking points in the camera's axes on the earlier
+  // frame to its axes on the later one: x to the frame's right, y down it,
+  // and z out through the lens.
+  double w = 1;
+  double x = 2;
+  double y = 3;
+  double z = 4;
+  // Focal lengths and image center as shares of the frame's width and
+  // height.
+  double fx = 5;
+  double fy = 6;
+  double cx = 7;
+  double cy = 8;
 }
 
 message TrackTask {

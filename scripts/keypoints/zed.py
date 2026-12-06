@@ -27,6 +27,15 @@ small differences in them move tracked corners a lot, so masks are kept in
 cache is keyed by what SAM is asked, so a new first box or model asks again;
 --fresh asks again regardless.
 
+--gyro gives tracking how the camera turned between frames, as the API does
+in track tasks for videos with a gyro: integrated from the IMU samples
+zed.json keeps for each video between the frames' capture times, and turned
+into the corrected left camera. Each track's gyro also has every clip frame's
+capture time (frame_ns), and videos holds each video's corrected left camera
+and its IMU samples over the tracks' clips. --step tracks every n-th frame only, as a
+track of a video imported at a lower frame rate would run, on the masks SAM
+found on every frame, and scores the boxes posed on those frames.
+
 --labels takes zed.sql's output, the tracks' boxes as they are in the
 database now, in place of the ones in zed.json, and --write saves the result
 as a new zed.json.
@@ -35,6 +44,7 @@ Run through zed.sh, which starts the worker image.
 """
 
 import argparse
+import bisect
 import hashlib
 import itertools
 import json
@@ -46,6 +56,7 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
+from krill.v1 import worker_pb2
 
 from krill_worker import keypoints as kp
 from krill_worker.frames import decode_frame
@@ -53,6 +64,8 @@ from krill_worker.prelabelers import Frame
 from krill_worker.track import BoxPrompt, CutOff, Mask, mask_box
 
 WORST = 10
+# The API's longest gap between gyro samples to integrate a turn across.
+GYRO_MAX_GAP_NS = 50_000_000
 
 
 class Frames:
@@ -209,11 +222,94 @@ def normalized(points: list[Any], count: int) -> kp.Keypoints:
     return out
 
 
+def qmul(a: npt.NDArray[np.float64], b: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    return np.array(
+        [
+            a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+            a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+            a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+            a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
+        ]
+    )
+
+
+def conj(q: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    return np.array([q[0], -q[1], -q[2], -q[3]])
+
+
+def rotation_quat(m: list[float]) -> npt.NDArray[np.float64]:
+    """As the API's rotationQuat, for the small turns rectification makes."""
+    tr = m[0] + m[4] + m[8]
+    if tr <= 0:
+        raise ValueError("rectification turns the camera more than a quarter")
+    s = 2 * math.sqrt(1 + tr)
+    q = np.array([s / 4, (m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s])
+    return np.asarray(q / np.linalg.norm(q), np.float64)
+
+
+class Gyro:
+    """How a video's corrected camera turned between frames, from its gyro,
+    as the API's gyroTurns works it out for track tasks."""
+
+    def __init__(self, video: dict[str, Any]) -> None:
+        cam, imu = video["camera"], video["imu"]
+        self.ts: list[int] = imu["timestamp_ns"]
+        self.rates = np.radians(np.array(imu["gyro_deg_s"], np.float64))
+        self.rect = rotation_quat(cam["rotation"])
+        w, h = cam["width"], cam["height"]
+        self.k = (cam["fx"] / w, cam["fy"] / h, cam["cx"] / w, cam["cy"] / h)
+
+    def between(self, t0: int, t1: int) -> worker_pb2.CameraTurn | None:
+        ts = self.ts
+        if t1 <= t0:
+            return None
+        i = bisect.bisect_right(ts, t0) - 1
+        if i < 0 or i + 1 >= len(ts) or ts[-1] < t1:
+            return None
+        body = np.array([1.0, 0, 0, 0])
+        t = t0
+        while t < t1:
+            if ts[i + 1] - ts[i] > GYRO_MAX_GAP_NS:
+                return None
+            end = min(ts[i + 1], t1)
+            v = self.rates[i] * ((end - t) / 1e9)
+            angle = float(np.linalg.norm(v))
+            if angle > 0:
+                half = math.sin(angle / 2) / angle
+                body = qmul(body, np.array([math.cos(angle / 2), *(v * half)]))
+            t = end
+            i += 1
+        q = qmul(qmul(self.rect, conj(body)), conj(self.rect))
+        q = q / np.linalg.norm(q)
+        if q[0] < 0:
+            q = -q
+        fx, fy, cx, cy = self.k
+        return worker_pb2.CameraTurn(w=q[0], x=q[1], y=q[2], z=q[3], fx=fx, fy=fy, cx=cx, cy=cy)
+
+
+def frame_turns(
+    spec: dict[str, Any], gyro: Gyro, idxs: list[int]
+) -> list[worker_pb2.CameraTurn | None]:
+    """The turn a track task gives each of the frames, none on the first."""
+    g = spec["gyro"]
+    at = [g["frame_ns"][i - g["from"]] for i in idxs]
+    turns: list[worker_pb2.CameraTurn | None] = [None]
+    return turns + [gyro.between(a, b) for a, b in itertools.pairwise(at)]
+
+
 def follow(
-    name: str, spec: dict[str, Any], schema: kp.Schema, frames: Frames, sam: Sam, cache: Path
+    name: str,
+    spec: dict[str, Any],
+    schema: kp.Schema,
+    frames: Frames,
+    sam: Sam,
+    cache: Path,
+    gyro: Gyro | None = None,
+    step: int = 1,
 ) -> dict[int, kp.Keypoints | None]:
-    """Keypoints tracking places on each frame, normalized, as run_track
-    reports them for a tracking check, or None where it drops the box."""
+    """Keypoints tracking places on every step-th frame, normalized, as
+    run_track reports them for a tracking check, or None where it drops the
+    box."""
     first, last = spec["frames"]
     idxs = list(range(first, last + 1))
     images = [decode_frame(frames.get(spec["video"], i)) for i in idxs]
@@ -244,9 +340,12 @@ def follow(
     tracker = kp.KeypointTracker(schema, None, start)
     cut_off = CutOff()
     out: dict[int, kp.Keypoints | None] = {}
-    for i, image in zip(idxs, images, strict=True):
+    idxs, images = idxs[::step], images[::step]
+    turns = frame_turns(spec, gyro, idxs) if gyro is not None else [None] * len(idxs)
+    for i, image, turn in zip(idxs, images, turns, strict=True):
         mask = masks.masks[str(i)]
-        points = tracker.step(image, mask, segment_on(i, image))
+        moved = None if turn is None else kp.turn_of(turn, image.shape)
+        points = tracker.step(image, mask, segment_on(i, image), moved)
         b = None if mask is None else mask_box(mask)
         if b is None or cut_off(b):
             out[i] = None
@@ -284,7 +383,7 @@ def relabel(spec: dict[str, Any], posed: dict[str, list[dict[str, Any]]]) -> Non
 def formatted(v: Any, depth: int = 0) -> str:
     """JSON with a line for each frame."""
     nested = isinstance(v, dict) and any(isinstance(x, dict | list) for x in v.values())
-    if not nested or depth >= 4 or set(v) == {"from", "deg_s"}:
+    if not nested or depth >= 4 or set(v) <= {"from", "deg_s", "frame_ns"}:
         return json.dumps(v, separators=(", ", ": "))
     pad = "  " * (depth + 1)
     items = [f"{pad}{json.dumps(k)}: {formatted(x, depth + 1)}" for k, x in v.items()]
@@ -302,7 +401,7 @@ def scored(
     w, h = spec["size"]
     for idx, points in spec["keypoints"].items():
         i = int(idx)
-        if i == first:
+        if i == first or i not in placed:
             continue
         yield Posed(name, i, i - first, normalized(points, count), placed[i], i in turn, w, h)
 
@@ -319,6 +418,14 @@ def main() -> None:
     p.add_argument("--turn", type=float, default=30.0, help="degrees a second (default 30)")
     p.add_argument("--pad", type=int, default=2, help="frames (default 2)")
     p.add_argument("--only", action="append", help="just this track; repeatable")
+    p.add_argument("--gyro", action="store_true", help="start flow from the camera's turns")
+    p.add_argument(
+        "--step",
+        type=int,
+        default=1,
+        help="track every n-th frame, as in a video imported at 1/n the frame rate, "
+        "with the masks of every frame, and score the boxes posed on them (default 1)",
+    )
     p.add_argument("--labels", type=Path, help="zed.sql's output, in place of zed.json's boxes")
     p.add_argument("--write", type=Path, help="save zed.json with --labels' boxes here")
     p.add_argument("--json", type=Path, help="also write each box's keypoints here")
@@ -352,7 +459,8 @@ def main() -> None:
     for name, t in spec["tracks"].items():
         if args.only and name not in args.only:
             continue
-        placed = follow(name, t, schema, frames, sam, args.cache)
+        gyro = Gyro(spec["videos"][str(t["video"])]) if args.gyro else None
+        placed = follow(name, t, schema, frames, sam, args.cache, gyro, args.step)
         turn = turns(t["gyro"], args.turn, args.pad)
         for b in scored(name, t, placed, turn, schema.count):
             for key in ("all", "turns" if b.turn else "elsewhere", name):

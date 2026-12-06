@@ -370,7 +370,10 @@ type TaskFrame struct {
 	// Keypoints a labeler placed or accepted on the tracked object's box on
 	// this frame, which tracking carries on from instead of its own. Empty on
 	// other frames and for other tasks.
-	Keypoints     []*Keypoint `protobuf:"bytes,4,rep,name=keypoints,proto3" json:"keypoints,omitempty"`
+	Keypoints []*Keypoint `protobuf:"bytes,4,rep,name=keypoints,proto3" json:"keypoints,omitempty"`
+	// How the camera turned since the task's previous frame, from its gyro.
+	// Set on track tasks' frames from cameras with a gyro, except the first.
+	Turn          *CameraTurn `protobuf:"bytes,5,opt,name=turn,proto3" json:"turn,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -433,6 +436,121 @@ func (x *TaskFrame) GetKeypoints() []*Keypoint {
 	return nil
 }
 
+func (x *TaskFrame) GetTurn() *CameraTurn {
+	if x != nil {
+		return x.Turn
+	}
+	return nil
+}
+
+// CameraTurn is a camera's rotation between two frames, with the pinhole
+// camera that took them, so the image's motion from the turn alone is
+// K·R·K⁻¹.
+type CameraTurn struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A unit quaternion taking points in the camera's axes on the earlier
+	// frame to its axes on the later one: x to the frame's right, y down it,
+	// and z out through the lens.
+	W float64 `protobuf:"fixed64,1,opt,name=w,proto3" json:"w,omitempty"`
+	X float64 `protobuf:"fixed64,2,opt,name=x,proto3" json:"x,omitempty"`
+	Y float64 `protobuf:"fixed64,3,opt,name=y,proto3" json:"y,omitempty"`
+	Z float64 `protobuf:"fixed64,4,opt,name=z,proto3" json:"z,omitempty"`
+	// Focal lengths and image center as shares of the frame's width and
+	// height.
+	Fx            float64 `protobuf:"fixed64,5,opt,name=fx,proto3" json:"fx,omitempty"`
+	Fy            float64 `protobuf:"fixed64,6,opt,name=fy,proto3" json:"fy,omitempty"`
+	Cx            float64 `protobuf:"fixed64,7,opt,name=cx,proto3" json:"cx,omitempty"`
+	Cy            float64 `protobuf:"fixed64,8,opt,name=cy,proto3" json:"cy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CameraTurn) Reset() {
+	*x = CameraTurn{}
+	mi := &file_krill_v1_worker_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CameraTurn) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CameraTurn) ProtoMessage() {}
+
+func (x *CameraTurn) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_worker_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CameraTurn.ProtoReflect.Descriptor instead.
+func (*CameraTurn) Descriptor() ([]byte, []int) {
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CameraTurn) GetW() float64 {
+	if x != nil {
+		return x.W
+	}
+	return 0
+}
+
+func (x *CameraTurn) GetX() float64 {
+	if x != nil {
+		return x.X
+	}
+	return 0
+}
+
+func (x *CameraTurn) GetY() float64 {
+	if x != nil {
+		return x.Y
+	}
+	return 0
+}
+
+func (x *CameraTurn) GetZ() float64 {
+	if x != nil {
+		return x.Z
+	}
+	return 0
+}
+
+func (x *CameraTurn) GetFx() float64 {
+	if x != nil {
+		return x.Fx
+	}
+	return 0
+}
+
+func (x *CameraTurn) GetFy() float64 {
+	if x != nil {
+		return x.Fy
+	}
+	return 0
+}
+
+func (x *CameraTurn) GetCx() float64 {
+	if x != nil {
+		return x.Cx
+	}
+	return 0
+}
+
+func (x *CameraTurn) GetCy() float64 {
+	if x != nil {
+		return x.Cy
+	}
+	return 0
+}
+
 type TrackTask struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -467,7 +585,7 @@ type TrackTask struct {
 
 func (x *TrackTask) Reset() {
 	*x = TrackTask{}
-	mi := &file_krill_v1_worker_proto_msgTypes[3]
+	mi := &file_krill_v1_worker_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -479,7 +597,7 @@ func (x *TrackTask) String() string {
 func (*TrackTask) ProtoMessage() {}
 
 func (x *TrackTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[3]
+	mi := &file_krill_v1_worker_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -492,7 +610,7 @@ func (x *TrackTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackTask.ProtoReflect.Descriptor instead.
 func (*TrackTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{3}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TrackTask) GetId() int64 {
@@ -610,7 +728,7 @@ type KeypointSet struct {
 
 func (x *KeypointSet) Reset() {
 	*x = KeypointSet{}
-	mi := &file_krill_v1_worker_proto_msgTypes[4]
+	mi := &file_krill_v1_worker_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +740,7 @@ func (x *KeypointSet) String() string {
 func (*KeypointSet) ProtoMessage() {}
 
 func (x *KeypointSet) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[4]
+	mi := &file_krill_v1_worker_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +753,7 @@ func (x *KeypointSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeypointSet.ProtoReflect.Descriptor instead.
 func (*KeypointSet) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{4}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *KeypointSet) GetKeypoints() []*Keypoint {
@@ -656,7 +774,7 @@ type EmbedTask struct {
 
 func (x *EmbedTask) Reset() {
 	*x = EmbedTask{}
-	mi := &file_krill_v1_worker_proto_msgTypes[5]
+	mi := &file_krill_v1_worker_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -668,7 +786,7 @@ func (x *EmbedTask) String() string {
 func (*EmbedTask) ProtoMessage() {}
 
 func (x *EmbedTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[5]
+	mi := &file_krill_v1_worker_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -681,7 +799,7 @@ func (x *EmbedTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedTask.ProtoReflect.Descriptor instead.
 func (*EmbedTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{5}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *EmbedTask) GetId() int64 {
@@ -711,7 +829,7 @@ type EmbedFrame struct {
 
 func (x *EmbedFrame) Reset() {
 	*x = EmbedFrame{}
-	mi := &file_krill_v1_worker_proto_msgTypes[6]
+	mi := &file_krill_v1_worker_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +841,7 @@ func (x *EmbedFrame) String() string {
 func (*EmbedFrame) ProtoMessage() {}
 
 func (x *EmbedFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[6]
+	mi := &file_krill_v1_worker_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,7 +854,7 @@ func (x *EmbedFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedFrame.ProtoReflect.Descriptor instead.
 func (*EmbedFrame) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{6}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EmbedFrame) GetId() int64 {
@@ -783,7 +901,7 @@ type DepthTask struct {
 
 func (x *DepthTask) Reset() {
 	*x = DepthTask{}
-	mi := &file_krill_v1_worker_proto_msgTypes[7]
+	mi := &file_krill_v1_worker_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +913,7 @@ func (x *DepthTask) String() string {
 func (*DepthTask) ProtoMessage() {}
 
 func (x *DepthTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[7]
+	mi := &file_krill_v1_worker_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +926,7 @@ func (x *DepthTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DepthTask.ProtoReflect.Descriptor instead.
 func (*DepthTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{7}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DepthTask) GetId() int64 {
@@ -875,7 +993,7 @@ type DepthFrame struct {
 
 func (x *DepthFrame) Reset() {
 	*x = DepthFrame{}
-	mi := &file_krill_v1_worker_proto_msgTypes[8]
+	mi := &file_krill_v1_worker_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -887,7 +1005,7 @@ func (x *DepthFrame) String() string {
 func (*DepthFrame) ProtoMessage() {}
 
 func (x *DepthFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[8]
+	mi := &file_krill_v1_worker_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -900,7 +1018,7 @@ func (x *DepthFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DepthFrame.ProtoReflect.Descriptor instead.
 func (*DepthFrame) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{8}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DepthFrame) GetId() int64 {
@@ -957,7 +1075,7 @@ type DepthSettings struct {
 
 func (x *DepthSettings) Reset() {
 	*x = DepthSettings{}
-	mi := &file_krill_v1_worker_proto_msgTypes[9]
+	mi := &file_krill_v1_worker_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +1087,7 @@ func (x *DepthSettings) String() string {
 func (*DepthSettings) ProtoMessage() {}
 
 func (x *DepthSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[9]
+	mi := &file_krill_v1_worker_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +1100,7 @@ func (x *DepthSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DepthSettings.ProtoReflect.Descriptor instead.
 func (*DepthSettings) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{9}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DepthSettings) GetScale() float64 {
@@ -1036,7 +1154,7 @@ type ReportDepthRequest struct {
 
 func (x *ReportDepthRequest) Reset() {
 	*x = ReportDepthRequest{}
-	mi := &file_krill_v1_worker_proto_msgTypes[10]
+	mi := &file_krill_v1_worker_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1048,7 +1166,7 @@ func (x *ReportDepthRequest) String() string {
 func (*ReportDepthRequest) ProtoMessage() {}
 
 func (x *ReportDepthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[10]
+	mi := &file_krill_v1_worker_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1061,7 +1179,7 @@ func (x *ReportDepthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportDepthRequest.ProtoReflect.Descriptor instead.
 func (*ReportDepthRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{10}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReportDepthRequest) GetTaskId() int64 {
@@ -1079,7 +1197,7 @@ type ReportDepthResponse struct {
 
 func (x *ReportDepthResponse) Reset() {
 	*x = ReportDepthResponse{}
-	mi := &file_krill_v1_worker_proto_msgTypes[11]
+	mi := &file_krill_v1_worker_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1091,7 +1209,7 @@ func (x *ReportDepthResponse) String() string {
 func (*ReportDepthResponse) ProtoMessage() {}
 
 func (x *ReportDepthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[11]
+	mi := &file_krill_v1_worker_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1104,7 +1222,7 @@ func (x *ReportDepthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportDepthResponse.ProtoReflect.Descriptor instead.
 func (*ReportDepthResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{11}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{12}
 }
 
 // ExemplarTask finds every object on a frame that looks like the one in box.
@@ -1119,7 +1237,7 @@ type ExemplarTask struct {
 
 func (x *ExemplarTask) Reset() {
 	*x = ExemplarTask{}
-	mi := &file_krill_v1_worker_proto_msgTypes[12]
+	mi := &file_krill_v1_worker_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1131,7 +1249,7 @@ func (x *ExemplarTask) String() string {
 func (*ExemplarTask) ProtoMessage() {}
 
 func (x *ExemplarTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[12]
+	mi := &file_krill_v1_worker_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1144,7 +1262,7 @@ func (x *ExemplarTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExemplarTask.ProtoReflect.Descriptor instead.
 func (*ExemplarTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{12}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ExemplarTask) GetId() int64 {
@@ -1188,7 +1306,7 @@ type OrientTask struct {
 
 func (x *OrientTask) Reset() {
 	*x = OrientTask{}
-	mi := &file_krill_v1_worker_proto_msgTypes[13]
+	mi := &file_krill_v1_worker_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1200,7 +1318,7 @@ func (x *OrientTask) String() string {
 func (*OrientTask) ProtoMessage() {}
 
 func (x *OrientTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[13]
+	mi := &file_krill_v1_worker_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1213,7 +1331,7 @@ func (x *OrientTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrientTask.ProtoReflect.Descriptor instead.
 func (*OrientTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{13}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *OrientTask) GetId() int64 {
@@ -1261,7 +1379,7 @@ type OrientFrame struct {
 
 func (x *OrientFrame) Reset() {
 	*x = OrientFrame{}
-	mi := &file_krill_v1_worker_proto_msgTypes[14]
+	mi := &file_krill_v1_worker_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1273,7 +1391,7 @@ func (x *OrientFrame) String() string {
 func (*OrientFrame) ProtoMessage() {}
 
 func (x *OrientFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[14]
+	mi := &file_krill_v1_worker_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1286,7 +1404,7 @@ func (x *OrientFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrientFrame.ProtoReflect.Descriptor instead.
 func (*OrientFrame) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{14}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *OrientFrame) GetFrame() *TaskFrame {
@@ -1313,7 +1431,7 @@ type OrientBox struct {
 
 func (x *OrientBox) Reset() {
 	*x = OrientBox{}
-	mi := &file_krill_v1_worker_proto_msgTypes[15]
+	mi := &file_krill_v1_worker_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1325,7 +1443,7 @@ func (x *OrientBox) String() string {
 func (*OrientBox) ProtoMessage() {}
 
 func (x *OrientBox) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[15]
+	mi := &file_krill_v1_worker_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1338,7 +1456,7 @@ func (x *OrientBox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrientBox.ProtoReflect.Descriptor instead.
 func (*OrientBox) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{15}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *OrientBox) GetAnnotationId() int64 {
@@ -1368,7 +1486,7 @@ type ReportOrientRequest struct {
 
 func (x *ReportOrientRequest) Reset() {
 	*x = ReportOrientRequest{}
-	mi := &file_krill_v1_worker_proto_msgTypes[16]
+	mi := &file_krill_v1_worker_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1380,7 +1498,7 @@ func (x *ReportOrientRequest) String() string {
 func (*ReportOrientRequest) ProtoMessage() {}
 
 func (x *ReportOrientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[16]
+	mi := &file_krill_v1_worker_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1393,7 +1511,7 @@ func (x *ReportOrientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportOrientRequest.ProtoReflect.Descriptor instead.
 func (*ReportOrientRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{16}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReportOrientRequest) GetTaskId() int64 {
@@ -1425,7 +1543,7 @@ type ReportOrientResponse struct {
 
 func (x *ReportOrientResponse) Reset() {
 	*x = ReportOrientResponse{}
-	mi := &file_krill_v1_worker_proto_msgTypes[17]
+	mi := &file_krill_v1_worker_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1437,7 +1555,7 @@ func (x *ReportOrientResponse) String() string {
 func (*ReportOrientResponse) ProtoMessage() {}
 
 func (x *ReportOrientResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[17]
+	mi := &file_krill_v1_worker_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1450,7 +1568,7 @@ func (x *ReportOrientResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportOrientResponse.ProtoReflect.Descriptor instead.
 func (*ReportOrientResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{17}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{18}
 }
 
 type TrackedBox struct {
@@ -1463,7 +1581,7 @@ type TrackedBox struct {
 
 func (x *TrackedBox) Reset() {
 	*x = TrackedBox{}
-	mi := &file_krill_v1_worker_proto_msgTypes[18]
+	mi := &file_krill_v1_worker_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1475,7 +1593,7 @@ func (x *TrackedBox) String() string {
 func (*TrackedBox) ProtoMessage() {}
 
 func (x *TrackedBox) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[18]
+	mi := &file_krill_v1_worker_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1488,7 +1606,7 @@ func (x *TrackedBox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackedBox.ProtoReflect.Descriptor instead.
 func (*TrackedBox) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{18}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TrackedBox) GetFrameId() int64 {
@@ -1518,7 +1636,7 @@ type ReportTrackRequest struct {
 
 func (x *ReportTrackRequest) Reset() {
 	*x = ReportTrackRequest{}
-	mi := &file_krill_v1_worker_proto_msgTypes[19]
+	mi := &file_krill_v1_worker_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1530,7 +1648,7 @@ func (x *ReportTrackRequest) String() string {
 func (*ReportTrackRequest) ProtoMessage() {}
 
 func (x *ReportTrackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[19]
+	mi := &file_krill_v1_worker_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1543,7 +1661,7 @@ func (x *ReportTrackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportTrackRequest.ProtoReflect.Descriptor instead.
 func (*ReportTrackRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{19}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ReportTrackRequest) GetTaskId() int64 {
@@ -1582,7 +1700,7 @@ type ReportTrackResponse struct {
 
 func (x *ReportTrackResponse) Reset() {
 	*x = ReportTrackResponse{}
-	mi := &file_krill_v1_worker_proto_msgTypes[20]
+	mi := &file_krill_v1_worker_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1594,7 +1712,7 @@ func (x *ReportTrackResponse) String() string {
 func (*ReportTrackResponse) ProtoMessage() {}
 
 func (x *ReportTrackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[20]
+	mi := &file_krill_v1_worker_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1607,7 +1725,7 @@ func (x *ReportTrackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportTrackResponse.ProtoReflect.Descriptor instead.
 func (*ReportTrackResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{20}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{21}
 }
 
 type ReportExemplarsRequest struct {
@@ -1622,7 +1740,7 @@ type ReportExemplarsRequest struct {
 
 func (x *ReportExemplarsRequest) Reset() {
 	*x = ReportExemplarsRequest{}
-	mi := &file_krill_v1_worker_proto_msgTypes[21]
+	mi := &file_krill_v1_worker_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1634,7 +1752,7 @@ func (x *ReportExemplarsRequest) String() string {
 func (*ReportExemplarsRequest) ProtoMessage() {}
 
 func (x *ReportExemplarsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[21]
+	mi := &file_krill_v1_worker_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1647,7 +1765,7 @@ func (x *ReportExemplarsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportExemplarsRequest.ProtoReflect.Descriptor instead.
 func (*ReportExemplarsRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{21}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReportExemplarsRequest) GetTaskId() int64 {
@@ -1679,7 +1797,7 @@ type ReportExemplarsResponse struct {
 
 func (x *ReportExemplarsResponse) Reset() {
 	*x = ReportExemplarsResponse{}
-	mi := &file_krill_v1_worker_proto_msgTypes[22]
+	mi := &file_krill_v1_worker_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1691,7 +1809,7 @@ func (x *ReportExemplarsResponse) String() string {
 func (*ReportExemplarsResponse) ProtoMessage() {}
 
 func (x *ReportExemplarsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[22]
+	mi := &file_krill_v1_worker_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1704,7 +1822,7 @@ func (x *ReportExemplarsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportExemplarsResponse.ProtoReflect.Descriptor instead.
 func (*ReportExemplarsResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{22}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{23}
 }
 
 type ReportEmbedRequest struct {
@@ -1717,7 +1835,7 @@ type ReportEmbedRequest struct {
 
 func (x *ReportEmbedRequest) Reset() {
 	*x = ReportEmbedRequest{}
-	mi := &file_krill_v1_worker_proto_msgTypes[23]
+	mi := &file_krill_v1_worker_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1729,7 +1847,7 @@ func (x *ReportEmbedRequest) String() string {
 func (*ReportEmbedRequest) ProtoMessage() {}
 
 func (x *ReportEmbedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[23]
+	mi := &file_krill_v1_worker_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1742,7 +1860,7 @@ func (x *ReportEmbedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportEmbedRequest.ProtoReflect.Descriptor instead.
 func (*ReportEmbedRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{23}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ReportEmbedRequest) GetTaskId() int64 {
@@ -1767,7 +1885,7 @@ type ReportEmbedResponse struct {
 
 func (x *ReportEmbedResponse) Reset() {
 	*x = ReportEmbedResponse{}
-	mi := &file_krill_v1_worker_proto_msgTypes[24]
+	mi := &file_krill_v1_worker_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1779,7 +1897,7 @@ func (x *ReportEmbedResponse) String() string {
 func (*ReportEmbedResponse) ProtoMessage() {}
 
 func (x *ReportEmbedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[24]
+	mi := &file_krill_v1_worker_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1792,7 +1910,7 @@ func (x *ReportEmbedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportEmbedResponse.ProtoReflect.Descriptor instead.
 func (*ReportEmbedResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{24}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{25}
 }
 
 type FailTaskRequest struct {
@@ -1805,7 +1923,7 @@ type FailTaskRequest struct {
 
 func (x *FailTaskRequest) Reset() {
 	*x = FailTaskRequest{}
-	mi := &file_krill_v1_worker_proto_msgTypes[25]
+	mi := &file_krill_v1_worker_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +1935,7 @@ func (x *FailTaskRequest) String() string {
 func (*FailTaskRequest) ProtoMessage() {}
 
 func (x *FailTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[25]
+	mi := &file_krill_v1_worker_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +1948,7 @@ func (x *FailTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailTaskRequest.ProtoReflect.Descriptor instead.
 func (*FailTaskRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{25}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *FailTaskRequest) GetTaskId() int64 {
@@ -1855,7 +1973,7 @@ type FailTaskResponse struct {
 
 func (x *FailTaskResponse) Reset() {
 	*x = FailTaskResponse{}
-	mi := &file_krill_v1_worker_proto_msgTypes[26]
+	mi := &file_krill_v1_worker_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1867,7 +1985,7 @@ func (x *FailTaskResponse) String() string {
 func (*FailTaskResponse) ProtoMessage() {}
 
 func (x *FailTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[26]
+	mi := &file_krill_v1_worker_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1880,7 +1998,7 @@ func (x *FailTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailTaskResponse.ProtoReflect.Descriptor instead.
 func (*FailTaskResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{26}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{27}
 }
 
 type HeartbeatRequest struct {
@@ -1920,7 +2038,7 @@ type HeartbeatRequest struct {
 
 func (x *HeartbeatRequest) Reset() {
 	*x = HeartbeatRequest{}
-	mi := &file_krill_v1_worker_proto_msgTypes[27]
+	mi := &file_krill_v1_worker_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1932,7 +2050,7 @@ func (x *HeartbeatRequest) String() string {
 func (*HeartbeatRequest) ProtoMessage() {}
 
 func (x *HeartbeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[27]
+	mi := &file_krill_v1_worker_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1945,7 +2063,7 @@ func (x *HeartbeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatRequest.ProtoReflect.Descriptor instead.
 func (*HeartbeatRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{27}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *HeartbeatRequest) GetInstanceId() string {
@@ -2090,7 +2208,7 @@ type HeartbeatResponse struct {
 
 func (x *HeartbeatResponse) Reset() {
 	*x = HeartbeatResponse{}
-	mi := &file_krill_v1_worker_proto_msgTypes[28]
+	mi := &file_krill_v1_worker_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2102,7 +2220,7 @@ func (x *HeartbeatResponse) String() string {
 func (*HeartbeatResponse) ProtoMessage() {}
 
 func (x *HeartbeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[28]
+	mi := &file_krill_v1_worker_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2115,7 +2233,7 @@ func (x *HeartbeatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatResponse.ProtoReflect.Descriptor instead.
 func (*HeartbeatResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{28}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *HeartbeatResponse) GetModel() string {
@@ -2149,7 +2267,7 @@ type WorkerCommand struct {
 
 func (x *WorkerCommand) Reset() {
 	*x = WorkerCommand{}
-	mi := &file_krill_v1_worker_proto_msgTypes[29]
+	mi := &file_krill_v1_worker_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2161,7 +2279,7 @@ func (x *WorkerCommand) String() string {
 func (*WorkerCommand) ProtoMessage() {}
 
 func (x *WorkerCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_worker_proto_msgTypes[29]
+	mi := &file_krill_v1_worker_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2174,7 +2292,7 @@ func (x *WorkerCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerCommand.ProtoReflect.Descriptor instead.
 func (*WorkerCommand) Descriptor() ([]byte, []int) {
-	return file_krill_v1_worker_proto_rawDescGZIP(), []int{29}
+	return file_krill_v1_worker_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *WorkerCommand) GetId() uint64 {
@@ -2208,12 +2326,23 @@ const file_krill_v1_worker_proto_rawDesc = "" +
 	"\bprelabel\x18\v \x01(\v2\x16.krill.v1.PrelabelTaskH\x00R\bprelabel\x121\n" +
 	"\apreview\x18\f \x01(\v2\x15.krill.v1.PreviewTaskH\x00R\apreview\x121\n" +
 	"\ainspect\x18\r \x01(\v2\x15.krill.v1.InspectTaskH\x00R\ainspectB\x06\n" +
-	"\x04task\"\x84\x01\n" +
+	"\x04task\"\xae\x01\n" +
 	"\tTaskFrame\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12#\n" +
 	"\rembedding_url\x18\x03 \x01(\tR\fembeddingUrl\x120\n" +
-	"\tkeypoints\x18\x04 \x03(\v2\x12.krill.v1.KeypointR\tkeypoints\"\xc5\x03\n" +
+	"\tkeypoints\x18\x04 \x03(\v2\x12.krill.v1.KeypointR\tkeypoints\x12(\n" +
+	"\x04turn\x18\x05 \x01(\v2\x14.krill.v1.CameraTurnR\x04turn\"\x84\x01\n" +
+	"\n" +
+	"CameraTurn\x12\f\n" +
+	"\x01w\x18\x01 \x01(\x01R\x01w\x12\f\n" +
+	"\x01x\x18\x02 \x01(\x01R\x01x\x12\f\n" +
+	"\x01y\x18\x03 \x01(\x01R\x01y\x12\f\n" +
+	"\x01z\x18\x04 \x01(\x01R\x01z\x12\x0e\n" +
+	"\x02fx\x18\x05 \x01(\x01R\x02fx\x12\x0e\n" +
+	"\x02fy\x18\x06 \x01(\x01R\x02fy\x12\x0e\n" +
+	"\x02cx\x18\a \x01(\x01R\x02cx\x12\x0e\n" +
+	"\x02cy\x18\b \x01(\x01R\x02cy\"\xc5\x03\n" +
 	"\tTrackTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12+\n" +
 	"\x06frames\x18\x02 \x03(\v2\x13.krill.v1.TaskFrameR\x06frames\x12'\n" +
@@ -2377,114 +2506,116 @@ func file_krill_v1_worker_proto_rawDescGZIP() []byte {
 }
 
 var file_krill_v1_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_krill_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_krill_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_krill_v1_worker_proto_goTypes = []any{
 	(ModelLoadState)(0),             // 0: krill.v1.ModelLoadState
 	(WorkerAction)(0),               // 1: krill.v1.WorkerAction
 	(*NextTaskRequest)(nil),         // 2: krill.v1.NextTaskRequest
 	(*NextTaskResponse)(nil),        // 3: krill.v1.NextTaskResponse
 	(*TaskFrame)(nil),               // 4: krill.v1.TaskFrame
-	(*TrackTask)(nil),               // 5: krill.v1.TrackTask
-	(*KeypointSet)(nil),             // 6: krill.v1.KeypointSet
-	(*EmbedTask)(nil),               // 7: krill.v1.EmbedTask
-	(*EmbedFrame)(nil),              // 8: krill.v1.EmbedFrame
-	(*DepthTask)(nil),               // 9: krill.v1.DepthTask
-	(*DepthFrame)(nil),              // 10: krill.v1.DepthFrame
-	(*DepthSettings)(nil),           // 11: krill.v1.DepthSettings
-	(*ReportDepthRequest)(nil),      // 12: krill.v1.ReportDepthRequest
-	(*ReportDepthResponse)(nil),     // 13: krill.v1.ReportDepthResponse
-	(*ExemplarTask)(nil),            // 14: krill.v1.ExemplarTask
-	(*OrientTask)(nil),              // 15: krill.v1.OrientTask
-	(*OrientFrame)(nil),             // 16: krill.v1.OrientFrame
-	(*OrientBox)(nil),               // 17: krill.v1.OrientBox
-	(*ReportOrientRequest)(nil),     // 18: krill.v1.ReportOrientRequest
-	(*ReportOrientResponse)(nil),    // 19: krill.v1.ReportOrientResponse
-	(*TrackedBox)(nil),              // 20: krill.v1.TrackedBox
-	(*ReportTrackRequest)(nil),      // 21: krill.v1.ReportTrackRequest
-	(*ReportTrackResponse)(nil),     // 22: krill.v1.ReportTrackResponse
-	(*ReportExemplarsRequest)(nil),  // 23: krill.v1.ReportExemplarsRequest
-	(*ReportExemplarsResponse)(nil), // 24: krill.v1.ReportExemplarsResponse
-	(*ReportEmbedRequest)(nil),      // 25: krill.v1.ReportEmbedRequest
-	(*ReportEmbedResponse)(nil),     // 26: krill.v1.ReportEmbedResponse
-	(*FailTaskRequest)(nil),         // 27: krill.v1.FailTaskRequest
-	(*FailTaskResponse)(nil),        // 28: krill.v1.FailTaskResponse
-	(*HeartbeatRequest)(nil),        // 29: krill.v1.HeartbeatRequest
-	(*HeartbeatResponse)(nil),       // 30: krill.v1.HeartbeatResponse
-	(*WorkerCommand)(nil),           // 31: krill.v1.WorkerCommand
-	(*TrainTask)(nil),               // 32: krill.v1.TrainTask
-	(*PrelabelTask)(nil),            // 33: krill.v1.PrelabelTask
-	(*PreviewTask)(nil),             // 34: krill.v1.PreviewTask
-	(*InspectTask)(nil),             // 35: krill.v1.InspectTask
-	(*Keypoint)(nil),                // 36: krill.v1.Keypoint
-	(*Point)(nil),                   // 37: krill.v1.Point
-	(*Box)(nil),                     // 38: krill.v1.Box
-	(*KeypointQuad)(nil),            // 39: krill.v1.KeypointQuad
-	(*QuadPrompt)(nil),              // 40: krill.v1.QuadPrompt
-	(*timestamppb.Timestamp)(nil),   // 41: google.protobuf.Timestamp
-	(*HostStats)(nil),               // 42: krill.v1.HostStats
-	(*GpuStats)(nil),                // 43: krill.v1.GpuStats
-	(*LogRecord)(nil),               // 44: krill.v1.LogRecord
+	(*CameraTurn)(nil),              // 5: krill.v1.CameraTurn
+	(*TrackTask)(nil),               // 6: krill.v1.TrackTask
+	(*KeypointSet)(nil),             // 7: krill.v1.KeypointSet
+	(*EmbedTask)(nil),               // 8: krill.v1.EmbedTask
+	(*EmbedFrame)(nil),              // 9: krill.v1.EmbedFrame
+	(*DepthTask)(nil),               // 10: krill.v1.DepthTask
+	(*DepthFrame)(nil),              // 11: krill.v1.DepthFrame
+	(*DepthSettings)(nil),           // 12: krill.v1.DepthSettings
+	(*ReportDepthRequest)(nil),      // 13: krill.v1.ReportDepthRequest
+	(*ReportDepthResponse)(nil),     // 14: krill.v1.ReportDepthResponse
+	(*ExemplarTask)(nil),            // 15: krill.v1.ExemplarTask
+	(*OrientTask)(nil),              // 16: krill.v1.OrientTask
+	(*OrientFrame)(nil),             // 17: krill.v1.OrientFrame
+	(*OrientBox)(nil),               // 18: krill.v1.OrientBox
+	(*ReportOrientRequest)(nil),     // 19: krill.v1.ReportOrientRequest
+	(*ReportOrientResponse)(nil),    // 20: krill.v1.ReportOrientResponse
+	(*TrackedBox)(nil),              // 21: krill.v1.TrackedBox
+	(*ReportTrackRequest)(nil),      // 22: krill.v1.ReportTrackRequest
+	(*ReportTrackResponse)(nil),     // 23: krill.v1.ReportTrackResponse
+	(*ReportExemplarsRequest)(nil),  // 24: krill.v1.ReportExemplarsRequest
+	(*ReportExemplarsResponse)(nil), // 25: krill.v1.ReportExemplarsResponse
+	(*ReportEmbedRequest)(nil),      // 26: krill.v1.ReportEmbedRequest
+	(*ReportEmbedResponse)(nil),     // 27: krill.v1.ReportEmbedResponse
+	(*FailTaskRequest)(nil),         // 28: krill.v1.FailTaskRequest
+	(*FailTaskResponse)(nil),        // 29: krill.v1.FailTaskResponse
+	(*HeartbeatRequest)(nil),        // 30: krill.v1.HeartbeatRequest
+	(*HeartbeatResponse)(nil),       // 31: krill.v1.HeartbeatResponse
+	(*WorkerCommand)(nil),           // 32: krill.v1.WorkerCommand
+	(*TrainTask)(nil),               // 33: krill.v1.TrainTask
+	(*PrelabelTask)(nil),            // 34: krill.v1.PrelabelTask
+	(*PreviewTask)(nil),             // 35: krill.v1.PreviewTask
+	(*InspectTask)(nil),             // 36: krill.v1.InspectTask
+	(*Keypoint)(nil),                // 37: krill.v1.Keypoint
+	(*Point)(nil),                   // 38: krill.v1.Point
+	(*Box)(nil),                     // 39: krill.v1.Box
+	(*KeypointQuad)(nil),            // 40: krill.v1.KeypointQuad
+	(*QuadPrompt)(nil),              // 41: krill.v1.QuadPrompt
+	(*timestamppb.Timestamp)(nil),   // 42: google.protobuf.Timestamp
+	(*HostStats)(nil),               // 43: krill.v1.HostStats
+	(*GpuStats)(nil),                // 44: krill.v1.GpuStats
+	(*LogRecord)(nil),               // 45: krill.v1.LogRecord
 }
 var file_krill_v1_worker_proto_depIdxs = []int32{
-	5,  // 0: krill.v1.NextTaskResponse.track:type_name -> krill.v1.TrackTask
-	14, // 1: krill.v1.NextTaskResponse.exemplar:type_name -> krill.v1.ExemplarTask
-	7,  // 2: krill.v1.NextTaskResponse.embed:type_name -> krill.v1.EmbedTask
-	15, // 3: krill.v1.NextTaskResponse.orient:type_name -> krill.v1.OrientTask
-	9,  // 4: krill.v1.NextTaskResponse.depth:type_name -> krill.v1.DepthTask
-	32, // 5: krill.v1.NextTaskResponse.train:type_name -> krill.v1.TrainTask
-	33, // 6: krill.v1.NextTaskResponse.prelabel:type_name -> krill.v1.PrelabelTask
-	34, // 7: krill.v1.NextTaskResponse.preview:type_name -> krill.v1.PreviewTask
-	35, // 8: krill.v1.NextTaskResponse.inspect:type_name -> krill.v1.InspectTask
-	36, // 9: krill.v1.TaskFrame.keypoints:type_name -> krill.v1.Keypoint
-	4,  // 10: krill.v1.TrackTask.frames:type_name -> krill.v1.TaskFrame
-	37, // 11: krill.v1.TrackTask.point:type_name -> krill.v1.Point
-	38, // 12: krill.v1.TrackTask.box:type_name -> krill.v1.Box
-	39, // 13: krill.v1.TrackTask.quads:type_name -> krill.v1.KeypointQuad
-	40, // 14: krill.v1.TrackTask.fill:type_name -> krill.v1.QuadPrompt
-	6,  // 15: krill.v1.TrackTask.labeled_before:type_name -> krill.v1.KeypointSet
-	36, // 16: krill.v1.KeypointSet.keypoints:type_name -> krill.v1.Keypoint
-	8,  // 17: krill.v1.EmbedTask.frames:type_name -> krill.v1.EmbedFrame
-	10, // 18: krill.v1.DepthTask.frames:type_name -> krill.v1.DepthFrame
-	11, // 19: krill.v1.DepthTask.settings:type_name -> krill.v1.DepthSettings
-	4,  // 20: krill.v1.ExemplarTask.frame:type_name -> krill.v1.TaskFrame
-	38, // 21: krill.v1.ExemplarTask.box:type_name -> krill.v1.Box
-	16, // 22: krill.v1.OrientTask.frames:type_name -> krill.v1.OrientFrame
-	39, // 23: krill.v1.OrientTask.quads:type_name -> krill.v1.KeypointQuad
-	4,  // 24: krill.v1.OrientFrame.frame:type_name -> krill.v1.TaskFrame
-	17, // 25: krill.v1.OrientFrame.boxes:type_name -> krill.v1.OrientBox
-	38, // 26: krill.v1.OrientBox.box:type_name -> krill.v1.Box
-	17, // 27: krill.v1.ReportOrientRequest.boxes:type_name -> krill.v1.OrientBox
-	38, // 28: krill.v1.TrackedBox.box:type_name -> krill.v1.Box
-	20, // 29: krill.v1.ReportTrackRequest.boxes:type_name -> krill.v1.TrackedBox
-	38, // 30: krill.v1.ReportExemplarsRequest.boxes:type_name -> krill.v1.Box
-	41, // 31: krill.v1.HeartbeatRequest.started_at:type_name -> google.protobuf.Timestamp
-	42, // 32: krill.v1.HeartbeatRequest.host:type_name -> krill.v1.HostStats
-	43, // 33: krill.v1.HeartbeatRequest.gpus:type_name -> krill.v1.GpuStats
-	44, // 34: krill.v1.HeartbeatRequest.logs:type_name -> krill.v1.LogRecord
-	0,  // 35: krill.v1.HeartbeatRequest.model_state:type_name -> krill.v1.ModelLoadState
-	31, // 36: krill.v1.HeartbeatResponse.command:type_name -> krill.v1.WorkerCommand
-	1,  // 37: krill.v1.WorkerCommand.action:type_name -> krill.v1.WorkerAction
-	2,  // 38: krill.v1.WorkerService.NextTask:input_type -> krill.v1.NextTaskRequest
-	21, // 39: krill.v1.WorkerService.ReportTrack:input_type -> krill.v1.ReportTrackRequest
-	23, // 40: krill.v1.WorkerService.ReportExemplars:input_type -> krill.v1.ReportExemplarsRequest
-	25, // 41: krill.v1.WorkerService.ReportEmbed:input_type -> krill.v1.ReportEmbedRequest
-	18, // 42: krill.v1.WorkerService.ReportOrient:input_type -> krill.v1.ReportOrientRequest
-	12, // 43: krill.v1.WorkerService.ReportDepth:input_type -> krill.v1.ReportDepthRequest
-	27, // 44: krill.v1.WorkerService.FailTask:input_type -> krill.v1.FailTaskRequest
-	29, // 45: krill.v1.WorkerService.Heartbeat:input_type -> krill.v1.HeartbeatRequest
-	3,  // 46: krill.v1.WorkerService.NextTask:output_type -> krill.v1.NextTaskResponse
-	22, // 47: krill.v1.WorkerService.ReportTrack:output_type -> krill.v1.ReportTrackResponse
-	24, // 48: krill.v1.WorkerService.ReportExemplars:output_type -> krill.v1.ReportExemplarsResponse
-	26, // 49: krill.v1.WorkerService.ReportEmbed:output_type -> krill.v1.ReportEmbedResponse
-	19, // 50: krill.v1.WorkerService.ReportOrient:output_type -> krill.v1.ReportOrientResponse
-	13, // 51: krill.v1.WorkerService.ReportDepth:output_type -> krill.v1.ReportDepthResponse
-	28, // 52: krill.v1.WorkerService.FailTask:output_type -> krill.v1.FailTaskResponse
-	30, // 53: krill.v1.WorkerService.Heartbeat:output_type -> krill.v1.HeartbeatResponse
-	46, // [46:54] is the sub-list for method output_type
-	38, // [38:46] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	6,  // 0: krill.v1.NextTaskResponse.track:type_name -> krill.v1.TrackTask
+	15, // 1: krill.v1.NextTaskResponse.exemplar:type_name -> krill.v1.ExemplarTask
+	8,  // 2: krill.v1.NextTaskResponse.embed:type_name -> krill.v1.EmbedTask
+	16, // 3: krill.v1.NextTaskResponse.orient:type_name -> krill.v1.OrientTask
+	10, // 4: krill.v1.NextTaskResponse.depth:type_name -> krill.v1.DepthTask
+	33, // 5: krill.v1.NextTaskResponse.train:type_name -> krill.v1.TrainTask
+	34, // 6: krill.v1.NextTaskResponse.prelabel:type_name -> krill.v1.PrelabelTask
+	35, // 7: krill.v1.NextTaskResponse.preview:type_name -> krill.v1.PreviewTask
+	36, // 8: krill.v1.NextTaskResponse.inspect:type_name -> krill.v1.InspectTask
+	37, // 9: krill.v1.TaskFrame.keypoints:type_name -> krill.v1.Keypoint
+	5,  // 10: krill.v1.TaskFrame.turn:type_name -> krill.v1.CameraTurn
+	4,  // 11: krill.v1.TrackTask.frames:type_name -> krill.v1.TaskFrame
+	38, // 12: krill.v1.TrackTask.point:type_name -> krill.v1.Point
+	39, // 13: krill.v1.TrackTask.box:type_name -> krill.v1.Box
+	40, // 14: krill.v1.TrackTask.quads:type_name -> krill.v1.KeypointQuad
+	41, // 15: krill.v1.TrackTask.fill:type_name -> krill.v1.QuadPrompt
+	7,  // 16: krill.v1.TrackTask.labeled_before:type_name -> krill.v1.KeypointSet
+	37, // 17: krill.v1.KeypointSet.keypoints:type_name -> krill.v1.Keypoint
+	9,  // 18: krill.v1.EmbedTask.frames:type_name -> krill.v1.EmbedFrame
+	11, // 19: krill.v1.DepthTask.frames:type_name -> krill.v1.DepthFrame
+	12, // 20: krill.v1.DepthTask.settings:type_name -> krill.v1.DepthSettings
+	4,  // 21: krill.v1.ExemplarTask.frame:type_name -> krill.v1.TaskFrame
+	39, // 22: krill.v1.ExemplarTask.box:type_name -> krill.v1.Box
+	17, // 23: krill.v1.OrientTask.frames:type_name -> krill.v1.OrientFrame
+	40, // 24: krill.v1.OrientTask.quads:type_name -> krill.v1.KeypointQuad
+	4,  // 25: krill.v1.OrientFrame.frame:type_name -> krill.v1.TaskFrame
+	18, // 26: krill.v1.OrientFrame.boxes:type_name -> krill.v1.OrientBox
+	39, // 27: krill.v1.OrientBox.box:type_name -> krill.v1.Box
+	18, // 28: krill.v1.ReportOrientRequest.boxes:type_name -> krill.v1.OrientBox
+	39, // 29: krill.v1.TrackedBox.box:type_name -> krill.v1.Box
+	21, // 30: krill.v1.ReportTrackRequest.boxes:type_name -> krill.v1.TrackedBox
+	39, // 31: krill.v1.ReportExemplarsRequest.boxes:type_name -> krill.v1.Box
+	42, // 32: krill.v1.HeartbeatRequest.started_at:type_name -> google.protobuf.Timestamp
+	43, // 33: krill.v1.HeartbeatRequest.host:type_name -> krill.v1.HostStats
+	44, // 34: krill.v1.HeartbeatRequest.gpus:type_name -> krill.v1.GpuStats
+	45, // 35: krill.v1.HeartbeatRequest.logs:type_name -> krill.v1.LogRecord
+	0,  // 36: krill.v1.HeartbeatRequest.model_state:type_name -> krill.v1.ModelLoadState
+	32, // 37: krill.v1.HeartbeatResponse.command:type_name -> krill.v1.WorkerCommand
+	1,  // 38: krill.v1.WorkerCommand.action:type_name -> krill.v1.WorkerAction
+	2,  // 39: krill.v1.WorkerService.NextTask:input_type -> krill.v1.NextTaskRequest
+	22, // 40: krill.v1.WorkerService.ReportTrack:input_type -> krill.v1.ReportTrackRequest
+	24, // 41: krill.v1.WorkerService.ReportExemplars:input_type -> krill.v1.ReportExemplarsRequest
+	26, // 42: krill.v1.WorkerService.ReportEmbed:input_type -> krill.v1.ReportEmbedRequest
+	19, // 43: krill.v1.WorkerService.ReportOrient:input_type -> krill.v1.ReportOrientRequest
+	13, // 44: krill.v1.WorkerService.ReportDepth:input_type -> krill.v1.ReportDepthRequest
+	28, // 45: krill.v1.WorkerService.FailTask:input_type -> krill.v1.FailTaskRequest
+	30, // 46: krill.v1.WorkerService.Heartbeat:input_type -> krill.v1.HeartbeatRequest
+	3,  // 47: krill.v1.WorkerService.NextTask:output_type -> krill.v1.NextTaskResponse
+	23, // 48: krill.v1.WorkerService.ReportTrack:output_type -> krill.v1.ReportTrackResponse
+	25, // 49: krill.v1.WorkerService.ReportExemplars:output_type -> krill.v1.ReportExemplarsResponse
+	27, // 50: krill.v1.WorkerService.ReportEmbed:output_type -> krill.v1.ReportEmbedResponse
+	20, // 51: krill.v1.WorkerService.ReportOrient:output_type -> krill.v1.ReportOrientResponse
+	14, // 52: krill.v1.WorkerService.ReportDepth:output_type -> krill.v1.ReportDepthResponse
+	29, // 53: krill.v1.WorkerService.FailTask:output_type -> krill.v1.FailTaskResponse
+	31, // 54: krill.v1.WorkerService.Heartbeat:output_type -> krill.v1.HeartbeatResponse
+	47, // [47:55] is the sub-list for method output_type
+	39, // [39:47] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_krill_v1_worker_proto_init() }
@@ -2508,7 +2639,7 @@ func file_krill_v1_worker_proto_init() {
 		(*NextTaskResponse_Preview)(nil),
 		(*NextTaskResponse_Inspect)(nil),
 	}
-	file_krill_v1_worker_proto_msgTypes[3].OneofWrappers = []any{
+	file_krill_v1_worker_proto_msgTypes[4].OneofWrappers = []any{
 		(*TrackTask_Point)(nil),
 		(*TrackTask_Box)(nil),
 	}
@@ -2518,7 +2649,7 @@ func file_krill_v1_worker_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_krill_v1_worker_proto_rawDesc), len(file_krill_v1_worker_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   30,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
