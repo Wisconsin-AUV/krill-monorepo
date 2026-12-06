@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createDataset = `-- name: CreateDataset :one
@@ -113,7 +115,7 @@ func (q *Queries) GetDataset(ctx context.Context, id int64) (Dataset, error) {
 }
 
 const listAllLabelTypes = `-- name: ListAllLabelTypes :many
-SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges FROM label_types ORDER BY position, id
+SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size FROM label_types ORDER BY position, id
 `
 
 func (q *Queries) ListAllLabelTypes(ctx context.Context) ([]LabelType, error) {
@@ -140,6 +142,7 @@ func (q *Queries) ListAllLabelTypes(ctx context.Context) ([]LabelType, error) {
 			&i.Keypoints,
 			&i.Quads,
 			&i.KeypointEdges,
+			&i.Size,
 		); err != nil {
 			return nil, err
 		}
@@ -305,7 +308,7 @@ func (q *Queries) ListExportFrames(ctx context.Context, videoIds []int64) ([]Lis
 }
 
 const listExportVideos = `-- name: ListExportVideos :many
-SELECT id, name, split FROM videos
+SELECT id, name, split, field_of_view FROM videos
 WHERE status = 'ready'
     AND deleted_at IS NULL
     AND (cardinality($1::bigint[]) = 0 OR id = ANY($1::bigint[]))
@@ -313,9 +316,10 @@ ORDER BY id
 `
 
 type ListExportVideosRow struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Split string `json:"split"`
+	ID          int64         `json:"id"`
+	Name        string        `json:"name"`
+	Split       string        `json:"split"`
+	FieldOfView pgtype.Float8 `json:"field_of_view"`
 }
 
 func (q *Queries) ListExportVideos(ctx context.Context, videoIds []int64) ([]ListExportVideosRow, error) {
@@ -327,7 +331,12 @@ func (q *Queries) ListExportVideos(ctx context.Context, videoIds []int64) ([]Lis
 	var items []ListExportVideosRow
 	for rows.Next() {
 		var i ListExportVideosRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Split); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Split,
+			&i.FieldOfView,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

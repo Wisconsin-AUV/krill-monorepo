@@ -120,6 +120,15 @@ def data_yaml(root: Path, classes: Sequence[str], has_test: bool, export: dict[s
     return path
 
 
+def read_manifest(root: Path) -> dict[str, Any]:
+    """The export's manifest.json, or nothing for a dataset without one."""
+    path = root / "manifest.json"
+    if not path.exists():
+        return {}
+    manifest: dict[str, Any] = json.loads(path.read_text())
+    return manifest
+
+
 def eval_metrics(m: Any) -> pipeline_pb2.EvalMetrics:
     """Convert Ultralytics' DetMetrics, OBBMetrics, or PoseMetrics, with one
     row per class in the split."""
@@ -275,9 +284,12 @@ def run_train(
             if task.HasField("augmentation"):
                 base_trainer = model.task_map[model.task]["trainer"]
                 distractors = download_distractors(task.distractor_urls, root / "distractors")
+                sights = augment.Sights.of(read_manifest(root / "data"))
                 aug = {
                     **augment.ultralytics_args(task.augmentation),
-                    "trainer": augment.trainer(base_trainer, task.augmentation, distractors),
+                    "trainer": augment.trainer(
+                        base_trainer, task.augmentation, distractors, sights
+                    ),
                 }
             model.train(
                 **aug,

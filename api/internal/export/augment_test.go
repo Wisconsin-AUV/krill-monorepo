@@ -5,8 +5,14 @@ import (
 	"image/color"
 	"math"
 	"math/rand/v2"
+	"os"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 )
@@ -129,7 +135,7 @@ func TestAugmentFlipLR(t *testing.T) {
 	fill(img, image.Rect(10, 20, 30, 40), white)
 	boxes := []ItemBox{{Class: 0, X: 0.1, Y: 0.2, W: 0.2, H: 0.2, Corners: []float64{0.1, 0.2, 0.3, 0.2, 0.3, 0.4, 0.1, 0.4}}}
 	a := &krillv1.Augmentation{Fliplr: 1, Aspect: 1}
-	out, got := Augment(img, boxes, true, nil, a, testRand(), nil)
+	out, got := Augment(img, boxes, Sight{}, true, nil, a, testRand(), nil)
 	if len(got) != 1 {
 		t.Fatalf("%d boxes, want 1", len(got))
 	}
@@ -241,7 +247,7 @@ func TestAugmentPasteSkipsOverlaps(t *testing.T) {
 	a := &krillv1.Augmentation{Distractors: 1, Aspect: 1}
 	r := testRand()
 	for range 10 {
-		out, got := Augment(img, boxes, false, nil, a, r, distractor)
+		out, got := Augment(img, boxes, Sight{}, false, nil, a, r, distractor)
 		if len(got) == 0 || len(got) == len(boxes) {
 			t.Fatalf("%d of %d boxes placed", len(got), len(boxes))
 		}
@@ -280,7 +286,7 @@ func TestAugmentPasteLeavesInputs(t *testing.T) {
 	}
 
 	distractor := func(*rand.Rand) *image.RGBA { return back }
-	out, got := Augment(img, nil, false, nil, &krillv1.Augmentation{Distractors: 1, Aspect: 1}, testRand(), distractor)
+	out, got := Augment(img, nil, Sight{}, false, nil, &krillv1.Augmentation{Distractors: 1, Aspect: 1}, testRand(), distractor)
 	if len(got) != 0 || out.Rect.Dx() != 100 || out.Rect.Dy() != 80 {
 		t.Fatalf("frame without boxes: %d boxes, size %v", len(got), out.Rect)
 	}
@@ -308,13 +314,144 @@ func TestOverlappingShadowsStayWithinThePatchGain(t *testing.T) {
 	}
 }
 
+func TestNoWaterLeavesTheFrameUnchanged(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * 7)
+	}
+	want := slices.Clone(img.Pix)
+	throughWater(img, 0, poolWater)
+	if !slices.Equal(img.Pix, want) {
+		t.Error("zero meters of water changed the frame")
+	}
+}
+
+func TestDeepWaterIsTheVeilingLight(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * 7)
+	}
+	throughWater(img, 1000, poolWater)
+	for i, c := range img.Pix {
+		if ch := i % 4; ch != 3 && math.Abs(float64(c)-encodeSRGB(poolWater.veilingLight[ch])*255) > 0.5 {
+			t.Fatalf("pixel channel %d = %d, want B_inf %v", i, c, poolWater.veilingLight)
+		}
+	}
+}
+
+// TestWaterMatchesTheWorker checks the pixels test_augment.py checks, there
+// in BGR order.
+func TestWaterMatchesTheWorker(t *testing.T) {
+	pixels := []color.RGBA{{0, 0, 0, 255}, {255, 255, 255, 255}, {100, 150, 200, 255}, {160, 90, 40, 255}}
+	want := map[float64][][3]uint8{
+		1.0: {{0, 17, 27}, {187, 245, 253}, {71, 145, 199}, {116, 88, 50}},
+		2.5: {{0, 31, 46}, {116, 230, 250}, {41, 137, 198}, {70, 86, 61}},
+		5.0: {{0, 43, 65}, {49, 208, 245}, {12, 126, 196}, {26, 83, 75}},
+	}
+	for d, w := range want {
+		img := image.NewRGBA(image.Rect(0, 0, len(pixels), 1))
+		for x, c := range pixels {
+			img.SetRGBA(x, 0, c)
+		}
+		throughWater(img, d, poolWater)
+		for x := range pixels {
+			if got := [3]uint8(img.Pix[4*x : 4*x+3]); got != w[x] {
+				t.Errorf("d = %v, pixel %d = %v, want %v", d, x, got, w[x])
+			}
+		}
+	}
+}
+
+func TestAugmentSeesThroughTheAugmentationsWater(t *testing.T) {
+	gray := color.RGBA{128, 128, 128, 255}
+	murky := &krillv1.Augmentation{
+		Aspect: 1, Underwater: 1,
+		WaterAttenuationB: proto.Float64(5), WaterAttenuationG: proto.Float64(5), WaterAttenuationR: proto.Float64(5),
+		WaterBackscatterB: proto.Float64(5), WaterBackscatterG: proto.Float64(5), WaterBackscatterR: proto.Float64(5),
+		WaterVeilingLightB: proto.Float64(0.1), WaterVeilingLightG: proto.Float64(0.5), WaterVeilingLightR: proto.Float64(0.2),
+		WaterDistanceMin: proto.Float64(20), WaterDistanceMax: proto.Float64(30),
+	}
+	img, _ := Augment(solid(8, 8, gray), nil, Sight{}, false, nil, murky, testRand(), nil)
+	want := [3]float64{0.2, 0.5, 0.1}
+	for i, c := range img.Pix {
+		if ch := i % 4; ch != 3 && math.Abs(float64(c)-encodeSRGB(want[ch])*255) > 0.5 {
+			t.Fatalf("pixel channel %d = %d, want B_inf %v", i, c, want)
+		}
+	}
+
+	unset, _ := Augment(solid(8, 8, gray), nil, Sight{}, false, nil, &krillv1.Augmentation{Aspect: 1, Underwater: 1}, testRand(), nil)
+	ours := &krillv1.Augmentation{Aspect: 1, Underwater: 1}
+	fillWater(ours)
+	pool, _ := Augment(solid(8, 8, gray), nil, Sight{}, false, nil, ours, testRand(), nil)
+	if !slices.Equal(unset.Pix, pool.Pix) {
+		t.Error("unset water differs from our pool's")
+	}
+	if pool.Pix[0] >= gray.R {
+		t.Fatalf("our pool's water left red at %d", pool.Pix[0])
+	}
+	// Red has no veiling light, so without attenuation it passes unchanged.
+	ours.WaterAttenuationR = proto.Float64(0)
+	clean, _ := Augment(solid(8, 8, gray), nil, Sight{}, false, nil, ours, testRand(), nil)
+	if clean.Pix[0] != gray.R {
+		t.Errorf("red without attenuation = %d, want %d", clean.Pix[0], gray.R)
+	}
+}
+
+func TestWaterConstantsMatchTheWorker(t *testing.T) {
+	src, err := os.ReadFile("../../../worker/src/krill_worker/water.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := func(name, open, close string) []float64 {
+		m := regexp.MustCompile(`(?m)^` + name + ` = ` + regexp.QuoteMeta(open) + `([^)\]]*)` + regexp.QuoteMeta(close)).FindSubmatch(src)
+		if m == nil {
+			t.Fatalf("no %s in water.py", name)
+		}
+		var out []float64
+		for _, f := range strings.Split(string(m[1]), ",") {
+			v, err := strconv.ParseFloat(strings.TrimSpace(f), 64)
+			if err != nil {
+				t.Fatalf("%s in water.py: %v", name, err)
+			}
+			out = append(out, v)
+		}
+		return out
+	}
+	rgb := func(bgr []float64) []float64 {
+		out := slices.Clone(bgr)
+		slices.Reverse(out)
+		return out
+	}
+	for _, c := range []struct {
+		name string
+		got  []float64
+		want []float64
+	}{
+		{"ATTENUATION", poolWater.attenuation[:], rgb(values("ATTENUATION", "np.array([", "])"))},
+		{"BACKSCATTER", poolWater.backscatter[:], rgb(values("BACKSCATTER", "np.array([", "])"))},
+		{"VEILING_LIGHT", poolWater.veilingLight[:], rgb(values("VEILING_LIGHT", "np.array([", "])"))},
+		{"DISTANCE", poolWater.distance[:], values("DISTANCE", "(", ")")},
+	} {
+		if !slices.Equal(c.got, c.want) {
+			t.Errorf("%s = %v, water.py has %v", c.name, c.got, c.want)
+		}
+	}
+	m := regexp.MustCompile(`(?m)^FARTHER = ([0-9.]+)$`).FindSubmatch(src)
+	if m == nil {
+		t.Fatal("no FARTHER in water.py")
+	}
+	if v, err := strconv.ParseFloat(string(m[1]), 64); err != nil || v != poolWater.farther {
+		t.Errorf("farther = %v, water.py has %s", poolWater.farther, m[1])
+	}
+}
+
 func TestAugmentFlipLRSwapsKeypoints(t *testing.T) {
 	img := solid(100, 100, black)
 	// Left and right corners of a sheet, and its center, which mirrors onto
 	// itself.
 	boxes := []ItemBox{{Class: 0, X: 0.1, Y: 0.2, W: 0.4, H: 0.2, Keypoints: []float64{0.1, 0.3, 2, 0.5, 0.3, 1, 0, 0, 0}}}
 	a := &krillv1.Augmentation{Fliplr: 1, Aspect: 1}
-	_, got := Augment(img, boxes, false, []int{1, 0, 2}, a, testRand(), nil)
+	_, got := Augment(img, boxes, Sight{}, false, []int{1, 0, 2}, a, testRand(), nil)
 	if len(got) != 1 {
 		t.Fatalf("%d boxes, want 1", len(got))
 	}

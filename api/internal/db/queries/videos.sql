@@ -40,7 +40,8 @@ SELECT count(*)::int FROM clips WHERE video_id = $1 AND deleted_at IS NULL;
 UPDATE videos SET
     name = coalesce(sqlc.narg('name'), name),
     notes = coalesce(sqlc.narg('notes'), notes),
-    split = coalesce(sqlc.narg('split'), split)
+    split = coalesce(sqlc.narg('split'), split),
+    field_of_view = CASE WHEN sqlc.arg('set_field_of_view')::bool THEN sqlc.narg('field_of_view') ELSE field_of_view END
 WHERE id = sqlc.arg('id') AND deleted_at IS NULL
 RETURNING *;
 

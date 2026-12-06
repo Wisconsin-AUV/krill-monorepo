@@ -1,6 +1,7 @@
 import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from krill.v1 import annotation_pb2 as _annotation_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -42,7 +43,7 @@ class ExportOptions(_message.Message):
     def __init__(self, val_fraction: _Optional[float] = ..., stride: _Optional[int] = ..., dedup: _Optional[bool] = ..., dedup_distance: _Optional[int] = ..., video_ids: _Optional[_Iterable[int]] = ..., augmented_copies: _Optional[int] = ..., augmentation: _Optional[_Union[Augmentation, _Mapping]] = ...) -> None: ...
 
 class Augmentation(_message.Message):
-    __slots__ = ("degrees", "translate", "scale", "shear", "perspective", "hsv_h", "hsv_s", "hsv_v", "fliplr", "flipud", "mosaic", "aspect", "underwater", "shadows", "noise", "distractors")
+    __slots__ = ("degrees", "translate", "scale", "shear", "perspective", "hsv_h", "hsv_s", "hsv_v", "fliplr", "flipud", "mosaic", "aspect", "underwater", "shadows", "noise", "distractors", "water_attenuation_b", "water_attenuation_g", "water_attenuation_r", "water_backscatter_b", "water_backscatter_g", "water_backscatter_r", "water_veiling_light_b", "water_veiling_light_g", "water_veiling_light_r", "water_distance_min", "water_distance_max", "water_farther_max")
     DEGREES_FIELD_NUMBER: _ClassVar[int]
     TRANSLATE_FIELD_NUMBER: _ClassVar[int]
     SCALE_FIELD_NUMBER: _ClassVar[int]
@@ -59,6 +60,18 @@ class Augmentation(_message.Message):
     SHADOWS_FIELD_NUMBER: _ClassVar[int]
     NOISE_FIELD_NUMBER: _ClassVar[int]
     DISTRACTORS_FIELD_NUMBER: _ClassVar[int]
+    WATER_ATTENUATION_B_FIELD_NUMBER: _ClassVar[int]
+    WATER_ATTENUATION_G_FIELD_NUMBER: _ClassVar[int]
+    WATER_ATTENUATION_R_FIELD_NUMBER: _ClassVar[int]
+    WATER_BACKSCATTER_B_FIELD_NUMBER: _ClassVar[int]
+    WATER_BACKSCATTER_G_FIELD_NUMBER: _ClassVar[int]
+    WATER_BACKSCATTER_R_FIELD_NUMBER: _ClassVar[int]
+    WATER_VEILING_LIGHT_B_FIELD_NUMBER: _ClassVar[int]
+    WATER_VEILING_LIGHT_G_FIELD_NUMBER: _ClassVar[int]
+    WATER_VEILING_LIGHT_R_FIELD_NUMBER: _ClassVar[int]
+    WATER_DISTANCE_MIN_FIELD_NUMBER: _ClassVar[int]
+    WATER_DISTANCE_MAX_FIELD_NUMBER: _ClassVar[int]
+    WATER_FARTHER_MAX_FIELD_NUMBER: _ClassVar[int]
     degrees: float
     translate: float
     scale: float
@@ -75,7 +88,19 @@ class Augmentation(_message.Message):
     shadows: float
     noise: float
     distractors: float
-    def __init__(self, degrees: _Optional[float] = ..., translate: _Optional[float] = ..., scale: _Optional[float] = ..., shear: _Optional[float] = ..., perspective: _Optional[float] = ..., hsv_h: _Optional[float] = ..., hsv_s: _Optional[float] = ..., hsv_v: _Optional[float] = ..., fliplr: _Optional[float] = ..., flipud: _Optional[float] = ..., mosaic: _Optional[float] = ..., aspect: _Optional[float] = ..., underwater: _Optional[float] = ..., shadows: _Optional[float] = ..., noise: _Optional[float] = ..., distractors: _Optional[float] = ...) -> None: ...
+    water_attenuation_b: float
+    water_attenuation_g: float
+    water_attenuation_r: float
+    water_backscatter_b: float
+    water_backscatter_g: float
+    water_backscatter_r: float
+    water_veiling_light_b: float
+    water_veiling_light_g: float
+    water_veiling_light_r: float
+    water_distance_min: float
+    water_distance_max: float
+    water_farther_max: float
+    def __init__(self, degrees: _Optional[float] = ..., translate: _Optional[float] = ..., scale: _Optional[float] = ..., shear: _Optional[float] = ..., perspective: _Optional[float] = ..., hsv_h: _Optional[float] = ..., hsv_s: _Optional[float] = ..., hsv_v: _Optional[float] = ..., fliplr: _Optional[float] = ..., flipud: _Optional[float] = ..., mosaic: _Optional[float] = ..., aspect: _Optional[float] = ..., underwater: _Optional[float] = ..., shadows: _Optional[float] = ..., noise: _Optional[float] = ..., distractors: _Optional[float] = ..., water_attenuation_b: _Optional[float] = ..., water_attenuation_g: _Optional[float] = ..., water_attenuation_r: _Optional[float] = ..., water_backscatter_b: _Optional[float] = ..., water_backscatter_g: _Optional[float] = ..., water_backscatter_r: _Optional[float] = ..., water_veiling_light_b: _Optional[float] = ..., water_veiling_light_g: _Optional[float] = ..., water_veiling_light_r: _Optional[float] = ..., water_distance_min: _Optional[float] = ..., water_distance_max: _Optional[float] = ..., water_farther_max: _Optional[float] = ...) -> None: ...
 
 class ExportClassStats(_message.Message):
     __slots__ = ("id", "name", "train_boxes", "val_boxes", "clips", "videos", "test_boxes")
@@ -230,3 +255,45 @@ class GetExportDefaultsResponse(_message.Message):
     OPTIONS_FIELD_NUMBER: _ClassVar[int]
     options: ExportOptions
     def __init__(self, options: _Optional[_Union[ExportOptions, _Mapping]] = ...) -> None: ...
+
+class PreviewAugmentationRequest(_message.Message):
+    __slots__ = ("options", "frame_ids", "count")
+    OPTIONS_FIELD_NUMBER: _ClassVar[int]
+    FRAME_IDS_FIELD_NUMBER: _ClassVar[int]
+    COUNT_FIELD_NUMBER: _ClassVar[int]
+    options: ExportOptions
+    frame_ids: _containers.RepeatedScalarFieldContainer[int]
+    count: int
+    def __init__(self, options: _Optional[_Union[ExportOptions, _Mapping]] = ..., frame_ids: _Optional[_Iterable[int]] = ..., count: _Optional[int] = ...) -> None: ...
+
+class AugmentedBox(_message.Message):
+    __slots__ = ("class_name", "color", "box")
+    CLASS_NAME_FIELD_NUMBER: _ClassVar[int]
+    COLOR_FIELD_NUMBER: _ClassVar[int]
+    BOX_FIELD_NUMBER: _ClassVar[int]
+    class_name: str
+    color: str
+    box: _annotation_pb2.Box
+    def __init__(self, class_name: _Optional[str] = ..., color: _Optional[str] = ..., box: _Optional[_Union[_annotation_pb2.Box, _Mapping]] = ...) -> None: ...
+
+class AugmentedSample(_message.Message):
+    __slots__ = ("frame_id", "video_id", "video_name", "frame_index", "image", "boxes")
+    FRAME_ID_FIELD_NUMBER: _ClassVar[int]
+    VIDEO_ID_FIELD_NUMBER: _ClassVar[int]
+    VIDEO_NAME_FIELD_NUMBER: _ClassVar[int]
+    FRAME_INDEX_FIELD_NUMBER: _ClassVar[int]
+    IMAGE_FIELD_NUMBER: _ClassVar[int]
+    BOXES_FIELD_NUMBER: _ClassVar[int]
+    frame_id: int
+    video_id: int
+    video_name: str
+    frame_index: int
+    image: bytes
+    boxes: _containers.RepeatedCompositeFieldContainer[AugmentedBox]
+    def __init__(self, frame_id: _Optional[int] = ..., video_id: _Optional[int] = ..., video_name: _Optional[str] = ..., frame_index: _Optional[int] = ..., image: _Optional[bytes] = ..., boxes: _Optional[_Iterable[_Union[AugmentedBox, _Mapping]]] = ...) -> None: ...
+
+class PreviewAugmentationResponse(_message.Message):
+    __slots__ = ("samples",)
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    samples: _containers.RepeatedCompositeFieldContainer[AugmentedSample]
+    def __init__(self, samples: _Optional[_Iterable[_Union[AugmentedSample, _Mapping]]] = ...) -> None: ...

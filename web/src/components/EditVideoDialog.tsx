@@ -15,6 +15,8 @@ function EditVideoForm({ video, onClose }: { video: Video; onClose: () => void }
   const [name, setName] = useState(video.name)
   const [notes, setNotes] = useState(video.notes)
   const [split, setSplit] = useState(video.split)
+  // Degrees as typed; empty for unknown.
+  const [fov, setFov] = useState(video.fieldOfView ? String(video.fieldOfView) : '')
   const update = useMutation(VideoService.method.updateVideo, {
     onSuccess: async () => {
       await invalidateService(VideoService)
@@ -26,7 +28,7 @@ function EditVideoForm({ video, onClose }: { video: Video; onClose: () => void }
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        update.mutate({ id: video.id, name, notes, split })
+        update.mutate({ id: video.id, name, notes, split, fieldOfView: Number(fov) || 0 })
       }}
     >
       <DialogTitle>Edit video</DialogTitle>
@@ -59,6 +61,23 @@ function EditVideoForm({ video, onClose }: { video: Video; onClose: () => void }
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field>
+            <Label>Field of view (°)</Label>
+            <Description>
+              Horizontal, as the camera sees underwater. With label types&rsquo; sizes it tells how
+              far away boxes are, for the water underwater augmentation adds. Leave it empty to use
+              a ZED camera&rsquo;s calibration, or when unknown.
+            </Description>
+            <Input
+              type="number"
+              min={1}
+              max={179}
+              step="any"
+              value={fov}
+              onChange={(e) => setFov(e.target.value)}
+              className="max-w-40"
+            />
           </Field>
           <FormError error={update.error} />
         </FieldGroup>

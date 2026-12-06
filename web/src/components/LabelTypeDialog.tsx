@@ -58,6 +58,8 @@ function LabelTypeForm({ type, onClose }: { type?: LabelType; onClose: () => voi
   const [description, setDescription] = useState(type?.description ?? '')
   const [guideline, setGuideline] = useState(type?.guideline ?? '')
   const [oriented, setOriented] = useState(type?.oriented ?? false)
+  // Meters as typed; empty for unknown.
+  const [size, setSize] = useState(type?.size ? String(type.size) : '')
   const [keypoints, setKeypoints] = useState(() => toKeypointsDraft(type))
   const [attributes, setAttributes] = useState<AttributeDraft[]>(() => toDrafts(type))
 
@@ -85,6 +87,7 @@ function LabelTypeForm({ type, onClose }: { type?: LabelType; onClose: () => voi
       description,
       guideline,
       oriented,
+      size: Number(size) || 0,
       attributes: parsed,
       ...keypointsBody(keypoints),
     }
@@ -164,6 +167,25 @@ function LabelTypeForm({ type, onClose }: { type?: LabelType; onClose: () => voi
               onChange={(e) => setGuideline(e.target.value)}
               rows={4}
               maxLength={4000}
+            />
+          </Field>
+
+          <Field>
+            <Label>Size (m)</Label>
+            <Description>
+              The object&rsquo;s longest side, measured. Underwater augmentation tells from it how
+              far away a box is, and adds more water to far objects than near ones. Leave it empty
+              when unknown.
+            </Description>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              step="any"
+              value={size}
+              onChange={(e) => setSize(e.target.value)}
+              placeholder="0.305"
+              className="max-w-40"
             />
           </Field>
 

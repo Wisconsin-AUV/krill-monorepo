@@ -1,6 +1,7 @@
 package export
 
 import (
+	"errors"
 	"fmt"
 	"math"
 
@@ -12,9 +13,10 @@ import (
 const maxAugmentedCopies = 10
 
 // DefaultAugmentation keeps Ultralytics' defaults except for mirroring, and
-// varies saturation less so classes told apart by color stay apart.
+// varies saturation less so classes told apart by color stay apart. Its water
+// is our pool's.
 func DefaultAugmentation() *krillv1.Augmentation {
-	return &krillv1.Augmentation{
+	a := &krillv1.Augmentation{
 		Translate:   0.1,
 		Scale:       0.5,
 		HsvH:        0.015,
@@ -26,6 +28,49 @@ func DefaultAugmentation() *krillv1.Augmentation {
 		Shadows:     0.3,
 		Noise:       0.2,
 		Distractors: 0.2,
+	}
+	fillWater(a)
+	return a
+}
+
+const (
+	// Past these, a few centimeters of water leave only the veiling light,
+	// or d runs past the length of a 50 m pool.
+	maxWaterCoefficient = 10
+	maxWaterDistance    = 100
+	maxWaterFarther     = 10
+)
+
+// waterField ties an Augmentation field to its constant in a waterModel.
+type waterField struct {
+	name     string
+	field    func(*krillv1.Augmentation) **float64
+	model    func(*waterModel) *float64
+	min, max float64
+}
+
+var waterFields = []waterField{
+	{"water attenuation B", func(a *krillv1.Augmentation) **float64 { return &a.WaterAttenuationB }, func(w *waterModel) *float64 { return &w.attenuation[2] }, 0, maxWaterCoefficient},
+	{"water attenuation G", func(a *krillv1.Augmentation) **float64 { return &a.WaterAttenuationG }, func(w *waterModel) *float64 { return &w.attenuation[1] }, 0, maxWaterCoefficient},
+	{"water attenuation R", func(a *krillv1.Augmentation) **float64 { return &a.WaterAttenuationR }, func(w *waterModel) *float64 { return &w.attenuation[0] }, 0, maxWaterCoefficient},
+	{"water backscatter B", func(a *krillv1.Augmentation) **float64 { return &a.WaterBackscatterB }, func(w *waterModel) *float64 { return &w.backscatter[2] }, 0, maxWaterCoefficient},
+	{"water backscatter G", func(a *krillv1.Augmentation) **float64 { return &a.WaterBackscatterG }, func(w *waterModel) *float64 { return &w.backscatter[1] }, 0, maxWaterCoefficient},
+	{"water backscatter R", func(a *krillv1.Augmentation) **float64 { return &a.WaterBackscatterR }, func(w *waterModel) *float64 { return &w.backscatter[0] }, 0, maxWaterCoefficient},
+	{"water veiling light B", func(a *krillv1.Augmentation) **float64 { return &a.WaterVeilingLightB }, func(w *waterModel) *float64 { return &w.veilingLight[2] }, 0, 1},
+	{"water veiling light G", func(a *krillv1.Augmentation) **float64 { return &a.WaterVeilingLightG }, func(w *waterModel) *float64 { return &w.veilingLight[1] }, 0, 1},
+	{"water veiling light R", func(a *krillv1.Augmentation) **float64 { return &a.WaterVeilingLightR }, func(w *waterModel) *float64 { return &w.veilingLight[0] }, 0, 1},
+	{"water distance min", func(a *krillv1.Augmentation) **float64 { return &a.WaterDistanceMin }, func(w *waterModel) *float64 { return &w.distance[0] }, 0, maxWaterDistance},
+	{"water distance max", func(a *krillv1.Augmentation) **float64 { return &a.WaterDistanceMax }, func(w *waterModel) *float64 { return &w.distance[1] }, 0, maxWaterDistance},
+	{"water farther max", func(a *krillv1.Augmentation) **float64 { return &a.WaterFartherMax }, func(w *waterModel) *float64 { return &w.farther }, 0, maxWaterFarther},
+}
+
+// fillWater sets each water field a leaves unset to our pool's constant.
+func fillWater(a *krillv1.Augmentation) {
+	for _, f := range waterFields {
+		if p := f.field(a); *p == nil {
+			v := *f.model(&poolWater)
+			*p = &v
+		}
 	}
 }
 
@@ -56,8 +101,9 @@ var augmentLimits = []augmentLimit{
 }
 
 // NormalizeAugmentation returns the defaults for an unset augmentation, and
-// otherwise a copy, rejecting out-of-range values. An aspect of 0 means no
-// stretch, since the field can't be told apart from unset.
+// otherwise a copy with our pool's water wherever it sets none, rejecting
+// out-of-range values. An aspect of 0 means no stretch, since the field can't
+// be told apart from unset.
 func NormalizeAugmentation(in *krillv1.Augmentation) (*krillv1.Augmentation, error) {
 	if in == nil {
 		return DefaultAugmentation(), nil
@@ -66,11 +112,23 @@ func NormalizeAugmentation(in *krillv1.Augmentation) (*krillv1.Augmentation, err
 	if a.GetAspect() == 0 {
 		a.Aspect = 1
 	}
+	fillWater(a)
 	for _, l := range augmentLimits {
 		v := l.get(a)
 		if math.IsNaN(float64(v)) || v < l.min || v > l.max {
 			return nil, fmt.Errorf("%s must be between %g and %g", l.name, l.min, l.max)
 		}
+	}
+	for _, f := range waterFields {
+		if v := **f.field(a); math.IsNaN(v) || v < f.min || v > f.max {
+			return nil, fmt.Errorf("%s must be between %g and %g", f.name, f.min, f.max)
+		}
+	}
+	if a.GetWaterDistanceMin() > a.GetWaterDistanceMax() {
+		return nil, errors.New("water distance min must be at most water distance max")
+	}
+	if f := a.GetWaterFartherMax(); f > 0 && f < 1 {
+		return nil, errors.New("water farther max must be 0, for d drawn over its range alone, or at least 1")
 	}
 	return a, nil
 }
