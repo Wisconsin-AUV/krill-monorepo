@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -55,6 +56,7 @@ func (s *Service) ListCameraProfiles(ctx context.Context, _ *krillv1.ListCameraP
 			ID: r.ID, Serial: r.Serial, Version: r.Version, Conf: r.Conf, ConfFilename: r.ConfFilename,
 			Rectify: r.Rectify, Snell: r.Snell, RefractiveIndex: r.RefractiveIndex, WaterFocalLength: r.WaterFocalLength,
 			CenterX: r.CenterX, CenterY: r.CenterY, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt,
+			HousingMask: r.HousingMask,
 		}, r.CreatedByName.String, r.VideoCount)
 	}
 	return &krillv1.ListCameraProfilesResponse{Profiles: out}, nil
@@ -123,10 +125,23 @@ func (s *Service) SaveCameraProfile(ctx context.Context, req *krillv1.SaveCamera
 	if !usable {
 		return nil, rpc.Invalid("%s: %s", first.GetResolution(), first.GetError())
 	}
+	var housing []byte
+	switch {
+	case req.GetRemoveHousingMask():
+	case len(req.GetHousingMask()) > 0:
+		housing = req.GetHousingMask()
+	case exists:
+		housing = current.HousingMask
+	}
+	if housing != nil {
+		if err := CheckHousingMask(parsed, housing); err != nil {
+			return nil, rpc.Invalid("%s", err.Error())
+		}
+	}
 
 	params := db.CreateCameraProfileVersionParams{
 		Serial: serial, Conf: conf, ConfFilename: filename, Rectify: settings.Rectify,
-		Snell: settings.Snell != nil, RefractiveIndex: 1.333,
+		Snell: settings.Snell != nil, RefractiveIndex: 1.333, HousingMask: housing,
 	}
 	if sn := settings.Snell; sn != nil {
 		params.RefractiveIndex, params.WaterFocalLength = sn.N, sn.FocalLength
@@ -154,6 +169,7 @@ func (s *Service) SaveCameraProfile(ctx context.Context, req *krillv1.SaveCamera
 		Details: map[string]any{
 			"version": v.Version, "conf_changed": !exists || conf != current.Conf, "rectify": v.Rectify,
 			"snell": v.Snell, "refractive_index": v.RefractiveIndex, "water_focal_length": v.WaterFocalLength,
+			"housing_mask": v.HousingMask != nil, "housing_mask_changed": !bytes.Equal(v.HousingMask, current.HousingMask),
 		},
 	})
 	if err != nil {
@@ -202,6 +218,7 @@ func toProto(v db.CameraProfileVersion, by string, videos int32) *krillv1.Camera
 		UpdatedBy:    by,
 		UpdatedAt:    timestamppb.New(v.CreatedAt.Time),
 		VideoCount:   videos,
+		HousingMask:  v.HousingMask,
 	}
 	if conf, err := ParseConf(v.Conf); err == nil {
 		out.Outputs = outputs(conf, s)

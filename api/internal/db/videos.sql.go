@@ -50,7 +50,7 @@ func (q *Queries) CreateClip(ctx context.Context, arg CreateClipParams) (int64, 
 const createVideo = `-- name: CreateVideo :one
 INSERT INTO videos (name, filename, extract_fps)
 VALUES ($1, $2, $3)
-RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id
+RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id
 `
 
 type CreateVideoParams struct {
@@ -82,6 +82,9 @@ func (q *Queries) CreateVideo(ctx context.Context, arg CreateVideoParams) (Video
 		&i.DeletedBy,
 		&i.CameraSerial,
 		&i.CameraProfileVersionID,
+		&i.RecorrectVersionID,
+		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
@@ -123,7 +126,7 @@ func (q *Queries) FailIngest(ctx context.Context, arg FailIngestParams) error {
 
 const failInterruptedIngests = `-- name: FailInterruptedIngests :execrows
 UPDATE videos SET status = 'failed', error = 'Ingest was interrupted by an API restart.'
-WHERE status = 'processing'
+WHERE status = 'processing' AND recorrect_version_id IS NULL
 `
 
 func (q *Queries) FailInterruptedIngests(ctx context.Context) (int64, error) {
@@ -150,7 +153,7 @@ func (q *Queries) FinishIngest(ctx context.Context, arg FinishIngestParams) erro
 }
 
 const getVideo = `-- name: GetVideo :one
-SELECT id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id FROM videos WHERE id = $1 AND deleted_at IS NULL
+SELECT id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id FROM videos WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetVideo(ctx context.Context, id int64) (Video, error) {
@@ -176,12 +179,15 @@ func (q *Queries) GetVideo(ctx context.Context, id int64) (Video, error) {
 		&i.DeletedBy,
 		&i.CameraSerial,
 		&i.CameraProfileVersionID,
+		&i.RecorrectVersionID,
+		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
 
 const getVideoInTrash = `-- name: GetVideoInTrash :one
-SELECT id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id FROM videos WHERE id = $1
+SELECT id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id FROM videos WHERE id = $1
 `
 
 // Also finds trashed videos, for ingest and the trash itself.
@@ -208,6 +214,9 @@ func (q *Queries) GetVideoInTrash(ctx context.Context, id int64) (Video, error) 
 		&i.DeletedBy,
 		&i.CameraSerial,
 		&i.CameraProfileVersionID,
+		&i.RecorrectVersionID,
+		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
@@ -302,7 +311,7 @@ func (q *Queries) ListClips(ctx context.Context, videoID int64) ([]ListClipsRow,
 
 const listVideos = `-- name: ListVideos :many
 SELECT
-    v.id, v.name, v.filename, v.notes, v.status, v.error, v.ingest_progress, v.split, v.extract_fps, v.width, v.height, v.fps, v.duration_ms, v.frame_count, v.created_at, v.deleted_at, v.deleted_by, v.camera_serial, v.camera_profile_version_id,
+    v.id, v.name, v.filename, v.notes, v.status, v.error, v.ingest_progress, v.split, v.extract_fps, v.width, v.height, v.fps, v.duration_ms, v.frame_count, v.created_at, v.deleted_at, v.deleted_by, v.camera_serial, v.camera_profile_version_id, v.recorrect_version_id, v.recorrect_replaced, v.depth_profile_version_id,
     (SELECT count(*) FROM clips c WHERE c.video_id = v.id AND c.deleted_at IS NULL)::int AS clip_count,
     (
         SELECT count(*) FROM frames f JOIN clips c ON c.id = f.clip_id
@@ -361,6 +370,9 @@ func (q *Queries) ListVideos(ctx context.Context) ([]ListVideosRow, error) {
 			&i.Video.DeletedBy,
 			&i.Video.CameraSerial,
 			&i.Video.CameraProfileVersionID,
+			&i.Video.RecorrectVersionID,
+			&i.Video.RecorrectReplaced,
+			&i.Video.DepthProfileVersionID,
 			&i.ClipCount,
 			&i.LabeledFrameCount,
 			&i.BoxCount,
@@ -378,8 +390,8 @@ func (q *Queries) ListVideos(ctx context.Context) ([]ListVideosRow, error) {
 
 const queueIngest = `-- name: QueueIngest :one
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0
-WHERE id = $1 AND status IN ('uploading', 'failed') AND deleted_at IS NULL
-RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id
+WHERE id = $1 AND status IN ('uploading', 'failed') AND recorrect_version_id IS NULL AND deleted_at IS NULL
+RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id
 `
 
 func (q *Queries) QueueIngest(ctx context.Context, id int64) (Video, error) {
@@ -405,14 +417,17 @@ func (q *Queries) QueueIngest(ctx context.Context, id int64) (Video, error) {
 		&i.DeletedBy,
 		&i.CameraSerial,
 		&i.CameraProfileVersionID,
+		&i.RecorrectVersionID,
+		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
 
 const queueReextract = `-- name: QueueReextract :one
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0, extract_fps = $1
-WHERE id = $2 AND status IN ('ready', 'failed') AND deleted_at IS NULL
-RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id
+WHERE id = $2 AND status IN ('ready', 'failed') AND recorrect_version_id IS NULL AND deleted_at IS NULL
+RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id
 `
 
 type QueueReextractParams struct {
@@ -443,6 +458,9 @@ func (q *Queries) QueueReextract(ctx context.Context, arg QueueReextractParams) 
 		&i.DeletedBy,
 		&i.CameraSerial,
 		&i.CameraProfileVersionID,
+		&i.RecorrectVersionID,
+		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
@@ -450,7 +468,7 @@ func (q *Queries) QueueReextract(ctx context.Context, arg QueueReextractParams) 
 const restoreVideo = `-- name: RestoreVideo :one
 UPDATE videos SET deleted_at = NULL, deleted_by = NULL
 WHERE id = $1 AND deleted_at IS NOT NULL
-RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id
+RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id
 `
 
 func (q *Queries) RestoreVideo(ctx context.Context, id int64) (Video, error) {
@@ -476,6 +494,9 @@ func (q *Queries) RestoreVideo(ctx context.Context, id int64) (Video, error) {
 		&i.DeletedBy,
 		&i.CameraSerial,
 		&i.CameraProfileVersionID,
+		&i.RecorrectVersionID,
+		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
@@ -525,7 +546,7 @@ func (q *Queries) SetVideoProbe(ctx context.Context, arg SetVideoProbeParams) er
 }
 
 const startProcessing = `-- name: StartProcessing :execrows
-UPDATE videos SET status = 'processing', error = '', ingest_progress = 0
+UPDATE videos SET status = 'processing', error = '', ingest_progress = 0, depth_profile_version_id = NULL
 WHERE id = $1
 `
 
@@ -540,7 +561,7 @@ func (q *Queries) StartProcessing(ctx context.Context, id int64) (int64, error) 
 const trashVideo = `-- name: TrashVideo :one
 UPDATE videos SET deleted_at = now(), deleted_by = $1::uuid
 WHERE id = $2 AND deleted_at IS NULL
-RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id
+RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id
 `
 
 type TrashVideoParams struct {
@@ -571,6 +592,9 @@ func (q *Queries) TrashVideo(ctx context.Context, arg TrashVideoParams) (Video, 
 		&i.DeletedBy,
 		&i.CameraSerial,
 		&i.CameraProfileVersionID,
+		&i.RecorrectVersionID,
+		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }
@@ -581,7 +605,7 @@ UPDATE videos SET
     notes = coalesce($2, notes),
     split = coalesce($3, split)
 WHERE id = $4 AND deleted_at IS NULL
-RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id
+RETURNING id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id
 `
 
 type UpdateVideoParams struct {
@@ -619,6 +643,9 @@ func (q *Queries) UpdateVideo(ctx context.Context, arg UpdateVideoParams) (Video
 		&i.DeletedBy,
 		&i.CameraSerial,
 		&i.CameraProfileVersionID,
+		&i.RecorrectVersionID,
+		&i.RecorrectReplaced,
+		&i.DepthProfileVersionID,
 	)
 	return i, err
 }

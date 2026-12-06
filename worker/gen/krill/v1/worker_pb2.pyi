@@ -42,11 +42,12 @@ class NextTaskRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class NextTaskResponse(_message.Message):
-    __slots__ = ("track", "exemplar", "embed", "orient", "train", "prelabel", "preview", "inspect")
+    __slots__ = ("track", "exemplar", "embed", "orient", "depth", "train", "prelabel", "preview", "inspect")
     TRACK_FIELD_NUMBER: _ClassVar[int]
     EXEMPLAR_FIELD_NUMBER: _ClassVar[int]
     EMBED_FIELD_NUMBER: _ClassVar[int]
     ORIENT_FIELD_NUMBER: _ClassVar[int]
+    DEPTH_FIELD_NUMBER: _ClassVar[int]
     TRAIN_FIELD_NUMBER: _ClassVar[int]
     PRELABEL_FIELD_NUMBER: _ClassVar[int]
     PREVIEW_FIELD_NUMBER: _ClassVar[int]
@@ -55,11 +56,12 @@ class NextTaskResponse(_message.Message):
     exemplar: ExemplarTask
     embed: EmbedTask
     orient: OrientTask
+    depth: DepthTask
     train: _pipeline_pb2.TrainTask
     prelabel: _pipeline_pb2.PrelabelTask
     preview: _pipeline_pb2.PreviewTask
     inspect: _pipeline_pb2.InspectTask
-    def __init__(self, track: _Optional[_Union[TrackTask, _Mapping]] = ..., exemplar: _Optional[_Union[ExemplarTask, _Mapping]] = ..., embed: _Optional[_Union[EmbedTask, _Mapping]] = ..., orient: _Optional[_Union[OrientTask, _Mapping]] = ..., train: _Optional[_Union[_pipeline_pb2.TrainTask, _Mapping]] = ..., prelabel: _Optional[_Union[_pipeline_pb2.PrelabelTask, _Mapping]] = ..., preview: _Optional[_Union[_pipeline_pb2.PreviewTask, _Mapping]] = ..., inspect: _Optional[_Union[_pipeline_pb2.InspectTask, _Mapping]] = ...) -> None: ...
+    def __init__(self, track: _Optional[_Union[TrackTask, _Mapping]] = ..., exemplar: _Optional[_Union[ExemplarTask, _Mapping]] = ..., embed: _Optional[_Union[EmbedTask, _Mapping]] = ..., orient: _Optional[_Union[OrientTask, _Mapping]] = ..., depth: _Optional[_Union[DepthTask, _Mapping]] = ..., train: _Optional[_Union[_pipeline_pb2.TrainTask, _Mapping]] = ..., prelabel: _Optional[_Union[_pipeline_pb2.PrelabelTask, _Mapping]] = ..., preview: _Optional[_Union[_pipeline_pb2.PreviewTask, _Mapping]] = ..., inspect: _Optional[_Union[_pipeline_pb2.InspectTask, _Mapping]] = ...) -> None: ...
 
 class TaskFrame(_message.Message):
     __slots__ = ("id", "url", "embedding_url", "keypoints", "turn")
@@ -144,6 +146,64 @@ class EmbedFrame(_message.Message):
     url: str
     upload_url: str
     def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., upload_url: _Optional[str] = ...) -> None: ...
+
+class DepthTask(_message.Message):
+    __slots__ = ("id", "frames", "settings", "focal_length", "baseline_m", "housing_left", "housing_right")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    FRAMES_FIELD_NUMBER: _ClassVar[int]
+    SETTINGS_FIELD_NUMBER: _ClassVar[int]
+    FOCAL_LENGTH_FIELD_NUMBER: _ClassVar[int]
+    BASELINE_M_FIELD_NUMBER: _ClassVar[int]
+    HOUSING_LEFT_FIELD_NUMBER: _ClassVar[int]
+    HOUSING_RIGHT_FIELD_NUMBER: _ClassVar[int]
+    id: int
+    frames: _containers.RepeatedCompositeFieldContainer[DepthFrame]
+    settings: DepthSettings
+    focal_length: float
+    baseline_m: float
+    housing_left: bytes
+    housing_right: bytes
+    def __init__(self, id: _Optional[int] = ..., frames: _Optional[_Iterable[_Union[DepthFrame, _Mapping]]] = ..., settings: _Optional[_Union[DepthSettings, _Mapping]] = ..., focal_length: _Optional[float] = ..., baseline_m: _Optional[float] = ..., housing_left: _Optional[bytes] = ..., housing_right: _Optional[bytes] = ...) -> None: ...
+
+class DepthFrame(_message.Message):
+    __slots__ = ("id", "left_url", "right_url", "depth_upload_url", "mask_upload_url")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    LEFT_URL_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_URL_FIELD_NUMBER: _ClassVar[int]
+    DEPTH_UPLOAD_URL_FIELD_NUMBER: _ClassVar[int]
+    MASK_UPLOAD_URL_FIELD_NUMBER: _ClassVar[int]
+    id: int
+    left_url: str
+    right_url: str
+    depth_upload_url: str
+    mask_upload_url: str
+    def __init__(self, id: _Optional[int] = ..., left_url: _Optional[str] = ..., right_url: _Optional[str] = ..., depth_upload_url: _Optional[str] = ..., mask_upload_url: _Optional[str] = ...) -> None: ...
+
+class DepthSettings(_message.Message):
+    __slots__ = ("scale", "num_disparities", "block_size", "wls_lambda", "wls_sigma", "min_confidence")
+    SCALE_FIELD_NUMBER: _ClassVar[int]
+    NUM_DISPARITIES_FIELD_NUMBER: _ClassVar[int]
+    BLOCK_SIZE_FIELD_NUMBER: _ClassVar[int]
+    WLS_LAMBDA_FIELD_NUMBER: _ClassVar[int]
+    WLS_SIGMA_FIELD_NUMBER: _ClassVar[int]
+    MIN_CONFIDENCE_FIELD_NUMBER: _ClassVar[int]
+    scale: float
+    num_disparities: int
+    block_size: int
+    wls_lambda: float
+    wls_sigma: float
+    min_confidence: float
+    def __init__(self, scale: _Optional[float] = ..., num_disparities: _Optional[int] = ..., block_size: _Optional[int] = ..., wls_lambda: _Optional[float] = ..., wls_sigma: _Optional[float] = ..., min_confidence: _Optional[float] = ...) -> None: ...
+
+class ReportDepthRequest(_message.Message):
+    __slots__ = ("task_id",)
+    TASK_ID_FIELD_NUMBER: _ClassVar[int]
+    task_id: int
+    def __init__(self, task_id: _Optional[int] = ...) -> None: ...
+
+class ReportDepthResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
 
 class ExemplarTask(_message.Message):
     __slots__ = ("id", "frame", "box")
