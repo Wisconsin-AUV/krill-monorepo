@@ -135,7 +135,7 @@ func TestAugmentFlipLR(t *testing.T) {
 	fill(img, image.Rect(10, 20, 30, 40), white)
 	boxes := []ItemBox{{Class: 0, X: 0.1, Y: 0.2, W: 0.2, H: 0.2, Corners: []float64{0.1, 0.2, 0.3, 0.2, 0.3, 0.4, 0.1, 0.4}}}
 	a := &krillv1.Augmentation{Fliplr: 1, Aspect: 1}
-	out, got := Augment(img, boxes, true, nil, a, testRand(), nil)
+	out, got := Augment(img, boxes, Sight{}, true, nil, a, testRand(), nil)
 	if len(got) != 1 {
 		t.Fatalf("%d boxes, want 1", len(got))
 	}
@@ -247,7 +247,7 @@ func TestAugmentPasteSkipsOverlaps(t *testing.T) {
 	a := &krillv1.Augmentation{Distractors: 1, Aspect: 1}
 	r := testRand()
 	for range 10 {
-		out, got := Augment(img, boxes, false, nil, a, r, distractor)
+		out, got := Augment(img, boxes, Sight{}, false, nil, a, r, distractor)
 		if len(got) == 0 || len(got) == len(boxes) {
 			t.Fatalf("%d of %d boxes placed", len(got), len(boxes))
 		}
@@ -286,7 +286,7 @@ func TestAugmentPasteLeavesInputs(t *testing.T) {
 	}
 
 	distractor := func(*rand.Rand) *image.RGBA { return back }
-	out, got := Augment(img, nil, false, nil, &krillv1.Augmentation{Distractors: 1, Aspect: 1}, testRand(), distractor)
+	out, got := Augment(img, nil, Sight{}, false, nil, &krillv1.Augmentation{Distractors: 1, Aspect: 1}, testRand(), distractor)
 	if len(got) != 0 || out.Rect.Dx() != 100 || out.Rect.Dy() != 80 {
 		t.Fatalf("frame without boxes: %d boxes, size %v", len(got), out.Rect)
 	}
@@ -371,7 +371,7 @@ func TestAugmentSeesThroughTheAugmentationsWater(t *testing.T) {
 		WaterVeilingLightB: proto.Float64(0.1), WaterVeilingLightG: proto.Float64(0.5), WaterVeilingLightR: proto.Float64(0.2),
 		WaterDistanceMin: proto.Float64(20), WaterDistanceMax: proto.Float64(30),
 	}
-	img, _ := Augment(solid(8, 8, gray), nil, false, nil, murky, testRand(), nil)
+	img, _ := Augment(solid(8, 8, gray), nil, Sight{}, false, nil, murky, testRand(), nil)
 	want := [3]float64{0.2, 0.5, 0.1}
 	for i, c := range img.Pix {
 		if ch := i % 4; ch != 3 && math.Abs(float64(c)-encodeSRGB(want[ch])*255) > 0.5 {
@@ -379,10 +379,10 @@ func TestAugmentSeesThroughTheAugmentationsWater(t *testing.T) {
 		}
 	}
 
-	unset, _ := Augment(solid(8, 8, gray), nil, false, nil, &krillv1.Augmentation{Aspect: 1, Underwater: 1}, testRand(), nil)
+	unset, _ := Augment(solid(8, 8, gray), nil, Sight{}, false, nil, &krillv1.Augmentation{Aspect: 1, Underwater: 1}, testRand(), nil)
 	ours := &krillv1.Augmentation{Aspect: 1, Underwater: 1}
 	fillWater(ours)
-	pool, _ := Augment(solid(8, 8, gray), nil, false, nil, ours, testRand(), nil)
+	pool, _ := Augment(solid(8, 8, gray), nil, Sight{}, false, nil, ours, testRand(), nil)
 	if !slices.Equal(unset.Pix, pool.Pix) {
 		t.Error("unset water differs from our pool's")
 	}
@@ -391,7 +391,7 @@ func TestAugmentSeesThroughTheAugmentationsWater(t *testing.T) {
 	}
 	// Red has no veiling light, so without attenuation it passes unchanged.
 	ours.WaterAttenuationR = proto.Float64(0)
-	clean, _ := Augment(solid(8, 8, gray), nil, false, nil, ours, testRand(), nil)
+	clean, _ := Augment(solid(8, 8, gray), nil, Sight{}, false, nil, ours, testRand(), nil)
 	if clean.Pix[0] != gray.R {
 		t.Errorf("red without attenuation = %d, want %d", clean.Pix[0], gray.R)
 	}
@@ -436,6 +436,13 @@ func TestWaterConstantsMatchTheWorker(t *testing.T) {
 			t.Errorf("%s = %v, water.py has %v", c.name, c.got, c.want)
 		}
 	}
+	m := regexp.MustCompile(`(?m)^FARTHER = ([0-9.]+)$`).FindSubmatch(src)
+	if m == nil {
+		t.Fatal("no FARTHER in water.py")
+	}
+	if v, err := strconv.ParseFloat(string(m[1]), 64); err != nil || v != poolWater.farther {
+		t.Errorf("farther = %v, water.py has %s", poolWater.farther, m[1])
+	}
 }
 
 func TestAugmentFlipLRSwapsKeypoints(t *testing.T) {
@@ -444,7 +451,7 @@ func TestAugmentFlipLRSwapsKeypoints(t *testing.T) {
 	// itself.
 	boxes := []ItemBox{{Class: 0, X: 0.1, Y: 0.2, W: 0.4, H: 0.2, Keypoints: []float64{0.1, 0.3, 2, 0.5, 0.3, 1, 0, 0, 0}}}
 	a := &krillv1.Augmentation{Fliplr: 1, Aspect: 1}
-	_, got := Augment(img, boxes, false, []int{1, 0, 2}, a, testRand(), nil)
+	_, got := Augment(img, boxes, Sight{}, false, []int{1, 0, 2}, a, testRand(), nil)
 	if len(got) != 1 {
 		t.Fatalf("%d boxes, want 1", len(got))
 	}

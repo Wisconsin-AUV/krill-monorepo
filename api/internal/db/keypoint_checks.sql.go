@@ -273,7 +273,7 @@ func (q *Queries) ListHandPosedTrackBoxes(ctx context.Context, labelTypeID int64
 
 const listKeypointCheckTypes = `-- name: ListKeypointCheckTypes :many
 SELECT
-    lt.id, lt.name, lt.color, lt.description, lt.position, lt.attributes, lt.created_at, lt.title, lt.guideline, lt.oriented, lt.reference_key, lt.keypoints, lt.quads, lt.keypoint_edges,
+    lt.id, lt.name, lt.color, lt.description, lt.position, lt.attributes, lt.created_at, lt.title, lt.guideline, lt.oriented, lt.reference_key, lt.keypoints, lt.quads, lt.keypoint_edges, lt.size,
     posed.box_count::int AS posed_box_count,
     posed.track_count::int AS posed_track_count
 FROM label_types lt
@@ -326,6 +326,7 @@ func (q *Queries) ListKeypointCheckTypes(ctx context.Context) ([]ListKeypointChe
 			&i.LabelType.Keypoints,
 			&i.LabelType.Quads,
 			&i.LabelType.KeypointEdges,
+			&i.LabelType.Size,
 			&i.PosedBoxCount,
 			&i.PosedTrackCount,
 		); err != nil {

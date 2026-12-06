@@ -4,9 +4,13 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"image"
 	"image/jpeg"
 	"io"
+	"io/fs"
+	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +19,9 @@ import (
 
 func TestWrite(t *testing.T) {
 	p := Plan{
-		Classes: []string{"gate", "bin"},
+		Classes:    []string{"gate", "bin"},
+		ClassSizes: []float64{3, 0},
+		Videos:     []Video{{ID: 1, FieldOfView: 90}, {ID: 2}, {ID: 3}},
 		Items: []Item{
 			{Frame: Frame{VideoID: 1, Idx: 7}, Split: "train", Boxes: []ItemBox{{Class: 1, X: 0.1, Y: 0.2, W: 0.4, H: 0.2}}},
 			{Frame: Frame{VideoID: 1, Idx: 7}, Split: "train", Right: true, Boxes: []ItemBox{{Class: 1, X: 0.05, Y: 0.2, W: 0.4, H: 0.2}}},
@@ -24,6 +30,9 @@ func TestWrite(t *testing.T) {
 		},
 	}
 	open := func(_ context.Context, key string) (io.ReadCloser, error) {
+		if strings.HasSuffix(key, "camera.json") {
+			return nil, fs.ErrNotExist
+		}
 		return io.NopCloser(strings.NewReader(key)), nil
 	}
 	var buf bytes.Buffer
@@ -83,6 +92,13 @@ func TestWrite(t *testing.T) {
 	}
 	if !strings.Contains(files["manifest.json"], `"test_videos": [`) {
 		t.Errorf("manifest missing test videos: %s", files["manifest.json"])
+	}
+	var m Manifest
+	if err := json.Unmarshal([]byte(files["manifest.json"]), &m); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.ClassSizes, []float64{3, 0}) || len(m.FocalLengths) != 1 || math.Abs(m.FocalLengths[1]-0.5) > 1e-12 {
+		t.Errorf("manifest sizes %v, focal lengths %v, want [3 0] and video 1's 0.5", m.ClassSizes, m.FocalLengths)
 	}
 }
 

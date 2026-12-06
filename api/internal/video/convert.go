@@ -84,6 +84,7 @@ func (s *Presenter) Video(ctx context.Context, v db.Video, st Stats) *krillv1.Vi
 		BoxCount:          st.Boxes,
 		CreatedAt:         timestamppb.New(v.CreatedAt.Time),
 		Recorrecting:      v.RecorrectVersionID.Valid,
+		FieldOfView:       v.FieldOfView.Float64,
 	}
 	if v.Status == "ready" && st.Clips > 0 && st.Thumbnail >= 0 {
 		out.ThumbnailUrl = s.frameURL(ctx, v.ID, st.Thumbnail)

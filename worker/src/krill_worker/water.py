@@ -24,5 +24,10 @@ BACKSCATTER = np.array([0.028, 0.073, 0.17])
 # B_inf, linear 0-1: the deep blue far pool water fades to on the ZED, about
 # half a white tile's blue and a tenth of its green.
 VEILING_LIGHT = np.array([0.40, 0.08, 0.0])
-# Range of d, sampled uniformly.
+# Range of d. Images with no object of known size draw it uniformly.
 DISTANCE = (0.0, 5.0)
+# An image whose nearest object's distance z is known from its size is shown
+# as if that object were k·z away, k drawn uniformly from 1 to FARTHER: a
+# 2.5 m object, in the middle of the 1 to 5 m we film them at, then gets up
+# to DISTANCE's 5 m more.
+FARTHER = 3.0

@@ -91,7 +91,7 @@ func Load(ctx context.Context, q *db.Queries, open Opener, o *krillv1.ExportOpti
 		if err != nil {
 			return Plan{}, err
 		}
-		types[i] = LabelType{ID: t.ID, Name: t.Name, Color: t.Color, Attributes: attrs, Oriented: t.Oriented, Pose: pose}
+		types[i] = LabelType{ID: t.ID, Name: t.Name, Color: t.Color, Attributes: attrs, Oriented: t.Oriented, Pose: pose, Size: t.Size.Float64}
 	}
 
 	videoRows, err := q.ListExportVideos(ctx, ids)
@@ -100,7 +100,7 @@ func Load(ctx context.Context, q *db.Queries, open Opener, o *krillv1.ExportOpti
 	}
 	videos := make([]Video, len(videoRows))
 	for i, v := range videoRows {
-		videos[i] = Video{ID: v.ID, Name: v.Name, Split: v.Split, Stereo: v.Stereo, ProfileID: v.CameraProfileVersionID.Int64}
+		videos[i] = Video{ID: v.ID, Name: v.Name, Split: v.Split, FieldOfView: v.FieldOfView.Float64, Stereo: v.Stereo, ProfileID: v.CameraProfileVersionID.Int64}
 	}
 
 	frameRows, err := q.ListExportFrames(ctx, ids)

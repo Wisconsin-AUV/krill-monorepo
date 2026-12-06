@@ -115,7 +115,7 @@ func (q *Queries) GetDataset(ctx context.Context, id int64) (Dataset, error) {
 }
 
 const listAllLabelTypes = `-- name: ListAllLabelTypes :many
-SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges FROM label_types ORDER BY position, id
+SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size FROM label_types ORDER BY position, id
 `
 
 func (q *Queries) ListAllLabelTypes(ctx context.Context) ([]LabelType, error) {
@@ -142,6 +142,7 @@ func (q *Queries) ListAllLabelTypes(ctx context.Context) ([]LabelType, error) {
 			&i.Keypoints,
 			&i.Quads,
 			&i.KeypointEdges,
+			&i.Size,
 		); err != nil {
 			return nil, err
 		}
@@ -350,7 +351,7 @@ func (q *Queries) ListExportFrames(ctx context.Context, videoIds []int64) ([]Lis
 }
 
 const listExportVideos = `-- name: ListExportVideos :many
-SELECT v.id, v.name, v.split, v.camera_profile_version_id, coalesce(p.rectify, false)::bool AS stereo
+SELECT v.id, v.name, v.split, v.field_of_view, v.camera_profile_version_id, coalesce(p.rectify, false)::bool AS stereo
 FROM videos v
 LEFT JOIN camera_profile_versions p ON p.id = v.camera_profile_version_id
 WHERE v.status = 'ready'
@@ -360,11 +361,12 @@ ORDER BY v.id
 `
 
 type ListExportVideosRow struct {
-	ID                     int64       `json:"id"`
-	Name                   string      `json:"name"`
-	Split                  string      `json:"split"`
-	CameraProfileVersionID pgtype.Int8 `json:"camera_profile_version_id"`
-	Stereo                 bool        `json:"stereo"`
+	ID                     int64         `json:"id"`
+	Name                   string        `json:"name"`
+	Split                  string        `json:"split"`
+	FieldOfView            pgtype.Float8 `json:"field_of_view"`
+	CameraProfileVersionID pgtype.Int8   `json:"camera_profile_version_id"`
+	Stereo                 bool          `json:"stereo"`
 }
 
 // A video is stereo when its profile rectified both eyes, so a point lies on
@@ -382,6 +384,7 @@ func (q *Queries) ListExportVideos(ctx context.Context, videoIds []int64) ([]Lis
 			&i.ID,
 			&i.Name,
 			&i.Split,
+			&i.FieldOfView,
 			&i.CameraProfileVersionID,
 			&i.Stereo,
 		); err != nil {

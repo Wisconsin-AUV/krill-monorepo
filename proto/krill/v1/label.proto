@@ -85,6 +85,9 @@ message LabelType {
   int32 unposed_box_count = 18;
   // Boxes with keypoints labeled, counting tracks in the trash.
   int32 posed_box_count = 19;
+  // The object's real longest side in meters, 0 when unknown. Underwater
+  // augmentation tells from it how far away a box's object is.
+  double size = 20;
 }
 
 message KeypointDef {
@@ -136,6 +139,7 @@ message CreateLabelTypeRequest {
   repeated KeypointDef keypoints = 8;
   repeated KeypointQuad quads = 9;
   repeated KeypointEdge edges = 10;
+  double size = 11;
 }
 
 message CreateLabelTypeResponse {
@@ -158,6 +162,7 @@ message UpdateLabelTypeRequest {
   // Boxes' labeled keypoints follow it, and keypoints no entry names are
   // cleared from them. Empty keeps each keypoint at its index.
   repeated int32 keypoint_origins = 12;
+  double size = 13;
 }
 
 message UpdateLabelTypeResponse {

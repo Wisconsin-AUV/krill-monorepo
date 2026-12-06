@@ -1,3 +1,4 @@
+import random
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -87,6 +88,112 @@ def test_unset_water_is_our_pools() -> None:
     assert some.attenuation.tolist() == [*water.ATTENUATION[:2], 0.3]
     assert some.backscatter.tolist() == water.BACKSCATTER.tolist()
     assert some.distance == (water.DISTANCE[0], 8)
+    assert w.farther == water.FARTHER == some.farther
+    assert augment.water_of(export_pb2.Augmentation(water_farther_max=0)).farther == 0
+
+
+# A ZED camera's corrected full HD frames, fx 1329.25 px, with a 0.305 m
+# class, one of unknown size, and a 0.61 m class. sight_test.go checks the
+# API's distances and depths against the same numbers.
+ZED = augment.Sight([0.305, 0.0, 0.61], 1329.25 / 1920)
+SIGN = [0.4, 0.3, 0.5, 0.45]
+UNKNOWN = [0.0, 0.0, 1.0, 1.0]
+BOARD = [0.7, 0.2, 0.75, 0.5]
+CLOSE_BOARD = [0.7, 0.2, 0.75, 0.7]
+NEAREST = [
+    (ZED, [SIGN], [0], 2.1115690104166664),
+    (ZED, [BOARD], [2], 2.5026003086419752),
+    (ZED, [BOARD, UNKNOWN, SIGN], [2, 1, 0], 2.1115690104166664),
+    (ZED, [SIGN, CLOSE_BOARD], [0, 2], 1.5015601851851852),
+    (ZED, [UNKNOWN], [1], 0.0),
+    (ZED, [], [], 0.0),
+    (augment.Sight(ZED.sizes, 0.0), [SIGN], [0], 0.0),
+]
+SIZED_DEPTH = [(2, 1.5, 0.8, 1.75), (2, 1, 1, 0), (3, 1, 0.5, 3), (4, 3, 0.5, 5), (2, 1, 1.4, 0)]
+
+
+def test_nearest_matches_the_api() -> None:
+    for sight, boxes, classes, want in NEAREST:
+        got = augment.nearest(np.array(boxes, np.float64), classes, sight, 1920, 1080)
+        assert got == pytest.approx(want, abs=1e-9)
+
+
+def test_sized_depth_matches_the_api() -> None:
+    for z, k, s, want in SIZED_DEPTH:
+        assert augment.sized_depth(z, k, s) == pytest.approx(want, abs=1e-12)
+    w = augment.POOL_WATER._replace(distance=(0.5, 2.0))
+    assert augment.sized_depth(2, 1, 1.4, w) == 0.5
+
+
+def test_depth_falls_back_to_the_range() -> None:
+    rng = np.random.default_rng(0)
+    assert all(0 <= augment.depth(rng, augment.POOL_WATER) <= 5 for _ in range(100))
+    off = augment.POOL_WATER._replace(farther=0.0)
+    drawn = [augment.depth(rng, off, 0.5) for _ in range(100)]
+    # Sized, d would be at most 1 m for an object 0.5 m away.
+    assert all(0 <= d <= 5 for d in drawn) and max(drawn) > 1
+
+
+def test_sized_water_grows_with_distance() -> None:
+    gray = np.full((8, 8, 3), 128, np.uint8)
+    aug = export_pb2.Augmentation(underwater=1)
+
+    def red(near: float) -> int:
+        return int(augment.vary(gray, aug, np.random.default_rng(3), near)[0, 0, 2])
+
+    assert red(4.0) < red(0.8) < 128
+
+
+def test_sights_of_the_manifest() -> None:
+    sights = augment.Sights.of({"class_sizes": [0.305, 0], "focal_lengths": {"28": 0.69}})
+    assert sights.of_image("/data/images/train/v28_f008870.jpg") == augment.Sight([0.305, 0], 0.69)
+    assert sights.of_image("/data/images/train/v28_f008870_a1.jpg").focal == 0.69
+    assert sights.of_image("/data/images/train/v7_f000001.jpg").focal == 0
+    assert augment.Sights.of({}).of_image("v28_f000001.jpg") == augment.Sight([], 0)
+
+
+def test_zoom_is_drawn_before_ultralytics_warps() -> None:
+    ultralytics = pytest.importorskip("ultralytics.data.augment")
+    warp = ultralytics.RandomPerspective(scale=0.5)
+    mixup = SimpleNamespace(pre_transform=ultralytics.Compose([warp]))
+    pipeline = ultralytics.Compose([ultralytics.Compose([warp]), mixup])
+    assert augment.perspectives(pipeline) == [warp]
+
+    zoom = augment.Zoom()
+    zoom.hook(pipeline)
+    zoom.hook(pipeline)
+    assert zoom.scale == 0.5
+    img = np.zeros((64, 64, 3), np.uint8)
+    for _ in range(5):
+        s = zoom.next()
+        # Mosaic's other images see the same zoom.
+        assert zoom.next() == s and 0.5 <= s <= 1.5
+        assert warp.get_params({"img": img})["scale"] == s
+        assert warp.scale == 0.5 and zoom.pending is None
+
+
+def test_wrapper_waters_the_nearest_object_by_its_distance() -> None:
+    gray = np.full((108, 192, 3), 128, np.uint8)
+    sights = augment.Sights([0.305], {28: 1329.25 / 1920})
+
+    def get(h: float) -> dict[str, object]:
+        return {
+            "img": gray,
+            "im_file": "images/train/v28_f000001.jpg",
+            "cls": np.zeros((1, 1), np.float32),
+            "instances": Instances(np.array([[0.5, 0.5, h * 1080 / 1920, h]], np.float32)),
+            "ori_shape": (1080, 1920),
+            "resized_shape": (108, 192),
+        }
+
+    def red(h: float) -> int:
+        dataset = SimpleNamespace(get_image_and_label=get)
+        load = augment.varied(dataset, export_pb2.Augmentation(underwater=1), (), sights)
+        random.seed(3)
+        return int(load(h)["img"][0, 0, 2])
+
+    # About 0.8 m and 4 m away.
+    assert red(0.094) < red(0.47) < 128
 
 
 def test_vary_sees_through_the_augmentations_water() -> None:

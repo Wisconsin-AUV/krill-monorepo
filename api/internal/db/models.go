@@ -251,6 +251,7 @@ type LabelType struct {
 	Keypoints     []byte             `json:"keypoints"`
 	Quads         []byte             `json:"quads"`
 	KeypointEdges []byte             `json:"keypoint_edges"`
+	Size          pgtype.Float8      `json:"size"`
 }
 
 type LiveClip struct {
@@ -485,6 +486,7 @@ type Video struct {
 	DeletedAt              pgtype.Timestamptz `json:"deleted_at"`
 	DeletedBy              pgtype.UUID        `json:"deleted_by"`
 	CameraSerial           pgtype.Text        `json:"camera_serial"`
+	FieldOfView            pgtype.Float8      `json:"field_of_view"`
 	CameraProfileVersionID pgtype.Int8        `json:"camera_profile_version_id"`
 	RecorrectVersionID     pgtype.Int8        `json:"recorrect_version_id"`
 	RecorrectReplaced      bool               `json:"recorrect_replaced"`

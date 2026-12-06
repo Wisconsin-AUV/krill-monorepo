@@ -32,7 +32,7 @@ WHERE status = 'running';
 -- name: ListExportVideos :many
 -- A video is stereo when its profile rectified both eyes, so a point lies on
 -- the same row of each.
-SELECT v.id, v.name, v.split, v.camera_profile_version_id, coalesce(p.rectify, false)::bool AS stereo
+SELECT v.id, v.name, v.split, v.field_of_view, v.camera_profile_version_id, coalesce(p.rectify, false)::bool AS stereo
 FROM videos v
 LEFT JOIN camera_profile_versions p ON p.id = v.camera_profile_version_id
 WHERE v.status = 'ready'

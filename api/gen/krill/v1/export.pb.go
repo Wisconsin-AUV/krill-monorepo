@@ -258,10 +258,10 @@ type Augmentation struct {
 	Distractors float32 `protobuf:"fixed32,16,opt,name=distractors,proto3" json:"distractors,omitempty"`
 	// The underwater model, I = J·exp(-β_attn·d) + B_inf·(1 - exp(-β_bs·d)),
 	// applied to each of the blue, green, and red channels in linear light. d
-	// is meters of water added in front of the scene, drawn uniformly per
-	// image. Unset fields take the constants picked for our pool in the
-	// worker's water.py: β_attn 0.03, 0.10, 0.70 and β_bs 0.028, 0.073, 0.17
-	// per meter, B_inf 0.40, 0.08, 0 (linear 0 to 1), d 0 to 5 m.
+	// is meters of water added in front of the scene, from d min to d max.
+	// Unset fields take the constants picked for our pool in the worker's
+	// water.py: β_attn 0.03, 0.10, 0.70 and β_bs 0.028, 0.073, 0.17 per meter,
+	// B_inf 0.40, 0.08, 0 (linear 0 to 1), d 0 to 5 m, farther max 3.
 	WaterAttenuationB  *float64 `protobuf:"fixed64,17,opt,name=water_attenuation_b,json=waterAttenuationB,proto3,oneof" json:"water_attenuation_b,omitempty"`
 	WaterAttenuationG  *float64 `protobuf:"fixed64,18,opt,name=water_attenuation_g,json=waterAttenuationG,proto3,oneof" json:"water_attenuation_g,omitempty"`
 	WaterAttenuationR  *float64 `protobuf:"fixed64,19,opt,name=water_attenuation_r,json=waterAttenuationR,proto3,oneof" json:"water_attenuation_r,omitempty"`
@@ -273,8 +273,16 @@ type Augmentation struct {
 	WaterVeilingLightR *float64 `protobuf:"fixed64,25,opt,name=water_veiling_light_r,json=waterVeilingLightR,proto3,oneof" json:"water_veiling_light_r,omitempty"`
 	WaterDistanceMin   *float64 `protobuf:"fixed64,26,opt,name=water_distance_min,json=waterDistanceMin,proto3,oneof" json:"water_distance_min,omitempty"`
 	WaterDistanceMax   *float64 `protobuf:"fixed64,27,opt,name=water_distance_max,json=waterDistanceMax,proto3,oneof" json:"water_distance_max,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// How d is drawn for an image whose nearest object is z meters away,
+	// known from its box, its type's size, and the video's field of view or
+	// camera calibration. The image is shown as if that object were k·z/s
+	// away, with k drawn uniformly from 1 to farther max and s the zoom
+	// Ultralytics applies, so d = k·z/s - z, kept within the d range: near
+	// objects get little water, far ones more. 0 draws d uniformly over the
+	// range for every image, as images with no such object always are.
+	WaterFartherMax *float64 `protobuf:"fixed64,28,opt,name=water_farther_max,json=waterFartherMax,proto3,oneof" json:"water_farther_max,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Augmentation) Reset() {
@@ -492,6 +500,13 @@ func (x *Augmentation) GetWaterDistanceMin() float64 {
 func (x *Augmentation) GetWaterDistanceMax() float64 {
 	if x != nil && x.WaterDistanceMax != nil {
 		return *x.WaterDistanceMax
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterFartherMax() float64 {
+	if x != nil && x.WaterFartherMax != nil {
+		return *x.WaterFartherMax
 	}
 	return 0
 }
@@ -1743,7 +1758,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\x12\x1b\n" +
 	"\tright_eye\x18\b \x01(\bR\brightEye\x12\x1f\n" +
 	"\vdrop_blurry\x18\t \x01(\bR\n" +
-	"dropBlurry\"\xfd\t\n" +
+	"dropBlurry\"\xc4\n" +
+	"\n" +
 	"\fAugmentation\x12\x18\n" +
 	"\adegrees\x18\x01 \x01(\x02R\adegrees\x12\x1c\n" +
 	"\ttranslate\x18\x02 \x01(\x02R\ttranslate\x12\x14\n" +
@@ -1775,7 +1791,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x15water_veiling_light_r\x18\x19 \x01(\x01H\bR\x12waterVeilingLightR\x88\x01\x01\x121\n" +
 	"\x12water_distance_min\x18\x1a \x01(\x01H\tR\x10waterDistanceMin\x88\x01\x01\x121\n" +
 	"\x12water_distance_max\x18\x1b \x01(\x01H\n" +
-	"R\x10waterDistanceMax\x88\x01\x01B\x16\n" +
+	"R\x10waterDistanceMax\x88\x01\x01\x12/\n" +
+	"\x11water_farther_max\x18\x1c \x01(\x01H\vR\x0fwaterFartherMax\x88\x01\x01B\x16\n" +
 	"\x14_water_attenuation_bB\x16\n" +
 	"\x14_water_attenuation_gB\x16\n" +
 	"\x14_water_attenuation_rB\x16\n" +
@@ -1786,7 +1803,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x16_water_veiling_light_gB\x18\n" +
 	"\x16_water_veiling_light_rB\x15\n" +
 	"\x13_water_distance_minB\x15\n" +
-	"\x13_water_distance_max\"\xc1\x01\n" +
+	"\x13_water_distance_maxB\x14\n" +
+	"\x12_water_farther_max\"\xc1\x01\n" +
 	"\x10ExportClassStats\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
