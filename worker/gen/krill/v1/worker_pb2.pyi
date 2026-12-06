@@ -64,16 +64,20 @@ class NextTaskResponse(_message.Message):
     def __init__(self, track: _Optional[_Union[TrackTask, _Mapping]] = ..., exemplar: _Optional[_Union[ExemplarTask, _Mapping]] = ..., embed: _Optional[_Union[EmbedTask, _Mapping]] = ..., orient: _Optional[_Union[OrientTask, _Mapping]] = ..., depth: _Optional[_Union[DepthTask, _Mapping]] = ..., train: _Optional[_Union[_pipeline_pb2.TrainTask, _Mapping]] = ..., prelabel: _Optional[_Union[_pipeline_pb2.PrelabelTask, _Mapping]] = ..., preview: _Optional[_Union[_pipeline_pb2.PreviewTask, _Mapping]] = ..., inspect: _Optional[_Union[_pipeline_pb2.InspectTask, _Mapping]] = ...) -> None: ...
 
 class TaskFrame(_message.Message):
-    __slots__ = ("id", "url", "embedding_url", "keypoints")
+    __slots__ = ("id", "url", "embedding_url", "keypoints", "depth_url", "depth_mask_url")
     ID_FIELD_NUMBER: _ClassVar[int]
     URL_FIELD_NUMBER: _ClassVar[int]
     EMBEDDING_URL_FIELD_NUMBER: _ClassVar[int]
     KEYPOINTS_FIELD_NUMBER: _ClassVar[int]
+    DEPTH_URL_FIELD_NUMBER: _ClassVar[int]
+    DEPTH_MASK_URL_FIELD_NUMBER: _ClassVar[int]
     id: int
     url: str
     embedding_url: str
     keypoints: _containers.RepeatedCompositeFieldContainer[_annotation_pb2.Keypoint]
-    def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., embedding_url: _Optional[str] = ..., keypoints: _Optional[_Iterable[_Union[_annotation_pb2.Keypoint, _Mapping]]] = ...) -> None: ...
+    depth_url: str
+    depth_mask_url: str
+    def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., embedding_url: _Optional[str] = ..., keypoints: _Optional[_Iterable[_Union[_annotation_pb2.Keypoint, _Mapping]]] = ..., depth_url: _Optional[str] = ..., depth_mask_url: _Optional[str] = ...) -> None: ...
 
 class TrackTask(_message.Message):
     __slots__ = ("id", "frames", "point", "box", "embedding_model", "oriented", "reference_url", "keypoint_count", "quads", "fill", "labeled_before")

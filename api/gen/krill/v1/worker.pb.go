@@ -370,7 +370,12 @@ type TaskFrame struct {
 	// Keypoints a labeler placed or accepted on the tracked object's box on
 	// this frame, which tracking carries on from instead of its own. Empty on
 	// other frames and for other tasks.
-	Keypoints     []*Keypoint `protobuf:"bytes,4,rep,name=keypoints,proto3" json:"keypoints,omitempty"`
+	Keypoints []*Keypoint `protobuf:"bytes,4,rep,name=keypoints,proto3" json:"keypoints,omitempty"`
+	// Presigned URLs of the frame's stereo depth and its invalid mask, as
+	// DepthService stores them, for a track task on a video that has depth.
+	// Empty otherwise. Tracking trims SAM's masks with them.
+	DepthUrl      string `protobuf:"bytes,6,opt,name=depth_url,json=depthUrl,proto3" json:"depth_url,omitempty"`
+	DepthMaskUrl  string `protobuf:"bytes,7,opt,name=depth_mask_url,json=depthMaskUrl,proto3" json:"depth_mask_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -431,6 +436,20 @@ func (x *TaskFrame) GetKeypoints() []*Keypoint {
 		return x.Keypoints
 	}
 	return nil
+}
+
+func (x *TaskFrame) GetDepthUrl() string {
+	if x != nil {
+		return x.DepthUrl
+	}
+	return ""
+}
+
+func (x *TaskFrame) GetDepthMaskUrl() string {
+	if x != nil {
+		return x.DepthMaskUrl
+	}
+	return ""
 }
 
 type TrackTask struct {
@@ -2208,12 +2227,14 @@ const file_krill_v1_worker_proto_rawDesc = "" +
 	"\bprelabel\x18\v \x01(\v2\x16.krill.v1.PrelabelTaskH\x00R\bprelabel\x121\n" +
 	"\apreview\x18\f \x01(\v2\x15.krill.v1.PreviewTaskH\x00R\apreview\x121\n" +
 	"\ainspect\x18\r \x01(\v2\x15.krill.v1.InspectTaskH\x00R\ainspectB\x06\n" +
-	"\x04task\"\x84\x01\n" +
+	"\x04task\"\xc7\x01\n" +
 	"\tTaskFrame\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12#\n" +
 	"\rembedding_url\x18\x03 \x01(\tR\fembeddingUrl\x120\n" +
-	"\tkeypoints\x18\x04 \x03(\v2\x12.krill.v1.KeypointR\tkeypoints\"\xc5\x03\n" +
+	"\tkeypoints\x18\x04 \x03(\v2\x12.krill.v1.KeypointR\tkeypoints\x12\x1b\n" +
+	"\tdepth_url\x18\x06 \x01(\tR\bdepthUrl\x12$\n" +
+	"\x0edepth_mask_url\x18\a \x01(\tR\fdepthMaskUrl\"\xc5\x03\n" +
 	"\tTrackTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12+\n" +
 	"\x06frames\x18\x02 \x03(\v2\x13.krill.v1.TaskFrameR\x06frames\x12'\n" +

@@ -62,6 +62,11 @@ message TaskFrame {
   // this frame, which tracking carries on from instead of its own. Empty on
   // other frames and for other tasks.
   repeated Keypoint keypoints = 4;
+  // Presigned URLs of the frame's stereo depth and its invalid mask, as
+  // DepthService stores them, for a track task on a video that has depth.
+  // Empty otherwise. Tracking trims SAM's masks with them.
+  string depth_url = 6;
+  string depth_mask_url = 7;
 }
 
 message TrackTask {
