@@ -28,6 +28,7 @@ export const viewShortcuts: ShortcutGroup = {
     { keys: ['Right drag'], label: 'Pan (or Alt + drag)' },
     { keys: ['F'], label: 'Fit frame to screen' },
     { keys: ['V'], label: 'Underwater correction (display only)' },
+    { keys: ['Z'], label: 'Distance under the cursor and to each box, on ZED videos' },
     { keys: ['?'], label: 'Show shortcuts' },
   ],
 }

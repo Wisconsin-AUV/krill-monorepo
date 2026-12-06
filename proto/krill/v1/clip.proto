@@ -26,6 +26,12 @@ message Frame {
   bool gold = 6;
   // The frame's open review, if it has one.
   Review review = 7;
+  // How fast the camera turned while it captured the frame, in degrees per
+  // second, from its gyro. Unset for cameras without one.
+  optional float angular_rate = 8;
+  // The camera turned fast enough to blur the frame. Tracking doesn't anchor
+  // to keypoints labeled on it, and exports can leave it out.
+  bool blurry = 9;
 }
 
 message GetClipRequest {

@@ -81,6 +81,9 @@ const (
 	// PipelineServiceListModelTrialErrorsProcedure is the fully-qualified name of the PipelineService's
 	// ListModelTrialErrors RPC.
 	PipelineServiceListModelTrialErrorsProcedure = "/krill.v1.PipelineService/ListModelTrialErrors"
+	// PipelineServiceListModelTrialDistancesProcedure is the fully-qualified name of the
+	// PipelineService's ListModelTrialDistances RPC.
+	PipelineServiceListModelTrialDistancesProcedure = "/krill.v1.PipelineService/ListModelTrialDistances"
 	// PipelineServiceCreateModelUploadProcedure is the fully-qualified name of the PipelineService's
 	// CreateModelUpload RPC.
 	PipelineServiceCreateModelUploadProcedure = "/krill.v1.PipelineService/CreateModelUpload"
@@ -126,6 +129,9 @@ type PipelineServiceClient interface {
 	// ListModelTrialErrors lists the labeled frames a run's finished trials got
 	// most wrong, scored the way trial summaries are.
 	ListModelTrialErrors(context.Context, *v1.ListModelTrialErrorsRequest) (*v1.ListModelTrialErrorsResponse, error)
+	// ListModelTrialDistances scores a run's finished trials the way
+	// summaries are, split by how far each box is from the camera.
+	ListModelTrialDistances(context.Context, *v1.ListModelTrialDistancesRequest) (*v1.ListModelTrialDistancesResponse, error)
 	// CreateModelUpload returns a presigned URL the browser uploads YOLO
 	// weights trained outside Krill to. Call AddModel with the key once it
 	// finishes.
@@ -244,6 +250,12 @@ func NewPipelineServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(pipelineServiceMethods.ByName("ListModelTrialErrors")),
 			connect.WithClientOptions(opts...),
 		),
+		listModelTrialDistances: connect.NewClient[v1.ListModelTrialDistancesRequest, v1.ListModelTrialDistancesResponse](
+			httpClient,
+			baseURL+PipelineServiceListModelTrialDistancesProcedure,
+			connect.WithSchema(pipelineServiceMethods.ByName("ListModelTrialDistances")),
+			connect.WithClientOptions(opts...),
+		),
 		createModelUpload: connect.NewClient[v1.CreateModelUploadRequest, v1.CreateModelUploadResponse](
 			httpClient,
 			baseURL+PipelineServiceCreateModelUploadProcedure,
@@ -261,24 +273,25 @@ func NewPipelineServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // pipelineServiceClient implements PipelineServiceClient.
 type pipelineServiceClient struct {
-	listTrainingRuns     *connect.Client[v1.ListTrainingRunsRequest, v1.ListTrainingRunsResponse]
-	getTrainingRun       *connect.Client[v1.GetTrainingRunRequest, v1.GetTrainingRunResponse]
-	startTraining        *connect.Client[v1.StartTrainingRequest, v1.StartTrainingResponse]
-	cancelTraining       *connect.Client[v1.CancelTrainingRequest, v1.CancelTrainingResponse]
-	pinModel             *connect.Client[v1.PinModelRequest, v1.PinModelResponse]
-	listPrelabelRuns     *connect.Client[v1.ListPrelabelRunsRequest, v1.ListPrelabelRunsResponse]
-	startPrelabel        *connect.Client[v1.StartPrelabelRequest, v1.StartPrelabelResponse]
-	cancelPrelabel       *connect.Client[v1.CancelPrelabelRequest, v1.CancelPrelabelResponse]
-	listPrelabelers      *connect.Client[v1.ListPrelabelersRequest, v1.ListPrelabelersResponse]
-	updatePrelabeler     *connect.Client[v1.UpdatePrelabelerRequest, v1.UpdatePrelabelerResponse]
-	previewPrelabeler    *connect.Client[v1.PreviewPrelabelerRequest, v1.PreviewPrelabelerResponse]
-	startModelTrial      *connect.Client[v1.StartModelTrialRequest, v1.StartModelTrialResponse]
-	getModelTrial        *connect.Client[v1.GetModelTrialRequest, v1.GetModelTrialResponse]
-	listModelTrials      *connect.Client[v1.ListModelTrialsRequest, v1.ListModelTrialsResponse]
-	cancelModelTrial     *connect.Client[v1.CancelModelTrialRequest, v1.CancelModelTrialResponse]
-	listModelTrialErrors *connect.Client[v1.ListModelTrialErrorsRequest, v1.ListModelTrialErrorsResponse]
-	createModelUpload    *connect.Client[v1.CreateModelUploadRequest, v1.CreateModelUploadResponse]
-	addModel             *connect.Client[v1.AddModelRequest, v1.AddModelResponse]
+	listTrainingRuns        *connect.Client[v1.ListTrainingRunsRequest, v1.ListTrainingRunsResponse]
+	getTrainingRun          *connect.Client[v1.GetTrainingRunRequest, v1.GetTrainingRunResponse]
+	startTraining           *connect.Client[v1.StartTrainingRequest, v1.StartTrainingResponse]
+	cancelTraining          *connect.Client[v1.CancelTrainingRequest, v1.CancelTrainingResponse]
+	pinModel                *connect.Client[v1.PinModelRequest, v1.PinModelResponse]
+	listPrelabelRuns        *connect.Client[v1.ListPrelabelRunsRequest, v1.ListPrelabelRunsResponse]
+	startPrelabel           *connect.Client[v1.StartPrelabelRequest, v1.StartPrelabelResponse]
+	cancelPrelabel          *connect.Client[v1.CancelPrelabelRequest, v1.CancelPrelabelResponse]
+	listPrelabelers         *connect.Client[v1.ListPrelabelersRequest, v1.ListPrelabelersResponse]
+	updatePrelabeler        *connect.Client[v1.UpdatePrelabelerRequest, v1.UpdatePrelabelerResponse]
+	previewPrelabeler       *connect.Client[v1.PreviewPrelabelerRequest, v1.PreviewPrelabelerResponse]
+	startModelTrial         *connect.Client[v1.StartModelTrialRequest, v1.StartModelTrialResponse]
+	getModelTrial           *connect.Client[v1.GetModelTrialRequest, v1.GetModelTrialResponse]
+	listModelTrials         *connect.Client[v1.ListModelTrialsRequest, v1.ListModelTrialsResponse]
+	cancelModelTrial        *connect.Client[v1.CancelModelTrialRequest, v1.CancelModelTrialResponse]
+	listModelTrialErrors    *connect.Client[v1.ListModelTrialErrorsRequest, v1.ListModelTrialErrorsResponse]
+	listModelTrialDistances *connect.Client[v1.ListModelTrialDistancesRequest, v1.ListModelTrialDistancesResponse]
+	createModelUpload       *connect.Client[v1.CreateModelUploadRequest, v1.CreateModelUploadResponse]
+	addModel                *connect.Client[v1.AddModelRequest, v1.AddModelResponse]
 }
 
 // ListTrainingRuns calls krill.v1.PipelineService.ListTrainingRuns.
@@ -425,6 +438,15 @@ func (c *pipelineServiceClient) ListModelTrialErrors(ctx context.Context, req *v
 	return nil, err
 }
 
+// ListModelTrialDistances calls krill.v1.PipelineService.ListModelTrialDistances.
+func (c *pipelineServiceClient) ListModelTrialDistances(ctx context.Context, req *v1.ListModelTrialDistancesRequest) (*v1.ListModelTrialDistancesResponse, error) {
+	response, err := c.listModelTrialDistances.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // CreateModelUpload calls krill.v1.PipelineService.CreateModelUpload.
 func (c *pipelineServiceClient) CreateModelUpload(ctx context.Context, req *v1.CreateModelUploadRequest) (*v1.CreateModelUploadResponse, error) {
 	response, err := c.createModelUpload.CallUnary(ctx, connect.NewRequest(req))
@@ -480,6 +502,9 @@ type PipelineServiceHandler interface {
 	// ListModelTrialErrors lists the labeled frames a run's finished trials got
 	// most wrong, scored the way trial summaries are.
 	ListModelTrialErrors(context.Context, *v1.ListModelTrialErrorsRequest) (*v1.ListModelTrialErrorsResponse, error)
+	// ListModelTrialDistances scores a run's finished trials the way
+	// summaries are, split by how far each box is from the camera.
+	ListModelTrialDistances(context.Context, *v1.ListModelTrialDistancesRequest) (*v1.ListModelTrialDistancesResponse, error)
 	// CreateModelUpload returns a presigned URL the browser uploads YOLO
 	// weights trained outside Krill to. Call AddModel with the key once it
 	// finishes.
@@ -594,6 +619,12 @@ func NewPipelineServiceHandler(svc PipelineServiceHandler, opts ...connect.Handl
 		connect.WithSchema(pipelineServiceMethods.ByName("ListModelTrialErrors")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pipelineServiceListModelTrialDistancesHandler := connect.NewUnaryHandlerSimple(
+		PipelineServiceListModelTrialDistancesProcedure,
+		svc.ListModelTrialDistances,
+		connect.WithSchema(pipelineServiceMethods.ByName("ListModelTrialDistances")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pipelineServiceCreateModelUploadHandler := connect.NewUnaryHandlerSimple(
 		PipelineServiceCreateModelUploadProcedure,
 		svc.CreateModelUpload,
@@ -640,6 +671,8 @@ func NewPipelineServiceHandler(svc PipelineServiceHandler, opts ...connect.Handl
 			pipelineServiceCancelModelTrialHandler.ServeHTTP(w, r)
 		case PipelineServiceListModelTrialErrorsProcedure:
 			pipelineServiceListModelTrialErrorsHandler.ServeHTTP(w, r)
+		case PipelineServiceListModelTrialDistancesProcedure:
+			pipelineServiceListModelTrialDistancesHandler.ServeHTTP(w, r)
 		case PipelineServiceCreateModelUploadProcedure:
 			pipelineServiceCreateModelUploadHandler.ServeHTTP(w, r)
 		case PipelineServiceAddModelProcedure:
@@ -715,6 +748,10 @@ func (UnimplementedPipelineServiceHandler) CancelModelTrial(context.Context, *v1
 
 func (UnimplementedPipelineServiceHandler) ListModelTrialErrors(context.Context, *v1.ListModelTrialErrorsRequest) (*v1.ListModelTrialErrorsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.PipelineService.ListModelTrialErrors is not implemented"))
+}
+
+func (UnimplementedPipelineServiceHandler) ListModelTrialDistances(context.Context, *v1.ListModelTrialDistancesRequest) (*v1.ListModelTrialDistancesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.PipelineService.ListModelTrialDistances is not implemented"))
 }
 
 func (UnimplementedPipelineServiceHandler) CreateModelUpload(context.Context, *v1.CreateModelUploadRequest) (*v1.CreateModelUploadResponse, error) {

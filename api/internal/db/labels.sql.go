@@ -414,7 +414,7 @@ func (q *Queries) ListLabelTypes(ctx context.Context) ([]ListLabelTypesRow, erro
 }
 
 const listUnposedBoxes = `-- name: ListUnposedBoxes :many
-SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, a.x, a.y, a.width, a.height, a.updated_at
+SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, a.x, a.y, a.width, a.height, a.updated_at
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN live_clips c ON c.id = t.clip_id
@@ -425,15 +425,16 @@ ORDER BY f.video_id, f.idx, a.id
 `
 
 type ListUnposedBoxesRow struct {
-	ID        int64              `json:"id"`
-	FrameID   int64              `json:"frame_id"`
-	FrameIdx  int32              `json:"frame_idx"`
-	VideoID   int64              `json:"video_id"`
-	X         float64            `json:"x"`
-	Y         float64            `json:"y"`
-	Width     float64            `json:"width"`
-	Height    float64            `json:"height"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID          int64              `json:"id"`
+	FrameID     int64              `json:"frame_id"`
+	FrameIdx    int32              `json:"frame_idx"`
+	VideoID     int64              `json:"video_id"`
+	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
+	X           float64            `json:"x"`
+	Y           float64            `json:"y"`
+	Width       float64            `json:"width"`
+	Height      float64            `json:"height"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 func (q *Queries) ListUnposedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnposedBoxesRow, error) {
@@ -450,6 +451,7 @@ func (q *Queries) ListUnposedBoxes(ctx context.Context, labelTypeID int64) ([]Li
 			&i.FrameID,
 			&i.FrameIdx,
 			&i.VideoID,
+			&i.TimestampNs,
 			&i.X,
 			&i.Y,
 			&i.Width,
@@ -467,7 +469,7 @@ func (q *Queries) ListUnposedBoxes(ctx context.Context, labelTypeID int64) ([]Li
 }
 
 const listUnrotatedBoxes = `-- name: ListUnrotatedBoxes :many
-SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, a.x, a.y, a.width, a.height, a.updated_at
+SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, a.x, a.y, a.width, a.height, a.updated_at
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN live_clips c ON c.id = t.clip_id
@@ -478,15 +480,16 @@ ORDER BY f.video_id, f.idx, a.id
 `
 
 type ListUnrotatedBoxesRow struct {
-	ID        int64              `json:"id"`
-	FrameID   int64              `json:"frame_id"`
-	FrameIdx  int32              `json:"frame_idx"`
-	VideoID   int64              `json:"video_id"`
-	X         float64            `json:"x"`
-	Y         float64            `json:"y"`
-	Width     float64            `json:"width"`
-	Height    float64            `json:"height"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID          int64              `json:"id"`
+	FrameID     int64              `json:"frame_id"`
+	FrameIdx    int32              `json:"frame_idx"`
+	VideoID     int64              `json:"video_id"`
+	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
+	X           float64            `json:"x"`
+	Y           float64            `json:"y"`
+	Width       float64            `json:"width"`
+	Height      float64            `json:"height"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 func (q *Queries) ListUnrotatedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnrotatedBoxesRow, error) {
@@ -503,6 +506,7 @@ func (q *Queries) ListUnrotatedBoxes(ctx context.Context, labelTypeID int64) ([]
 			&i.FrameID,
 			&i.FrameIdx,
 			&i.VideoID,
+			&i.TimestampNs,
 			&i.X,
 			&i.Y,
 			&i.Width,

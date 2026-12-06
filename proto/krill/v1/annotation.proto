@@ -113,6 +113,24 @@ message Annotation {
   bool drift = 7;
   // How sure a YOLO or CV pre-labeler was, from 0 to 1.
   optional float confidence = 40;
+  // How the tracker's box compared with tracking in the right eye, on
+  // proposals tracked in a ZED video with depth.
+  EyeCheck eyes = 8;
+  // The two eyes disagree enough that the proposal is flagged as drift.
+  bool eyes_disagree = 9;
+}
+
+// EyeCheck compares tracking in a stereo video's left eye, its frames, with
+// tracking of the same object in the right eye. Each is unset when it
+// couldn't be told, such as when the object has no depth.
+message EyeCheck {
+  // IoU of the left eye's mask with the right eye's, warped into the left
+  // along its rows by the depth.
+  optional float masks = 1;
+  // How far apart the eyes put the keypoint they disagree on most, once the
+  // right eye's are moved into the left by the object's disparity, as a
+  // share of the frame's width.
+  optional float keypoints = 2;
 }
 
 message CreateTrackRequest {

@@ -43,7 +43,17 @@ type Manifest struct {
 const jpegQuality = 90
 
 func itemName(it Item) string {
+	if it.Right {
+		return fmt.Sprintf("v%d_f%06d_r", it.Frame.VideoID, it.Frame.Idx)
+	}
 	return fmt.Sprintf("v%d_f%06d", it.Frame.VideoID, it.Frame.Idx)
+}
+
+func itemKey(it Item) string {
+	if it.Right {
+		return storage.RightFrameKey(it.Frame.VideoID, it.Frame.Idx)
+	}
+	return storage.FrameKey(it.Frame.VideoID, it.Frame.Idx)
 }
 
 func isTrain(it Item) bool {
@@ -230,7 +240,7 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 }
 
 func readFrame(ctx context.Context, open Opener, it Item) ([]byte, error) {
-	src, err := open(ctx, storage.FrameKey(it.Frame.VideoID, it.Frame.Idx))
+	src, err := open(ctx, itemKey(it))
 	if err != nil {
 		return nil, err
 	}

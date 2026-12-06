@@ -98,3 +98,10 @@ func TestNormalizeAugmentationRejectsImpossibleWater(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeKeepsDropBlurry(t *testing.T) {
+	opts, err := Normalize(&krillv1.ExportOptions{DropBlurry: true})
+	if err != nil || !opts.GetDropBlurry() {
+		t.Errorf("drop_blurry = %v, err %v", opts.GetDropBlurry(), err)
+	}
+}

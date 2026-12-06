@@ -1,0 +1,16 @@
+{
+  "recording": "run_20261120_224007_repaired.svo2",
+  "fps": 5,
+  "frame": 800,
+  "about": "The diving well's corner: two walls and the floor below them. Polygons are in the raw left eye's pixels (the left half of the SVO2's side-by-side frame, 1920x1080), so they land on the same surfaces under any camera profile. They were placed by an agent by eye on the factory+Snell corrected frame, 40 px or more from the seams, the walls' corner and the 192 px strip the right eye never sees, then mapped back to raw.",
+  "surfaces": {
+    "floor": [[328, 680], [762, 659], [1841, 871], [1885, 1060], [294, 1024]],
+    "left wall": [[291, 68], [699, 112], [716, 584], [331, 596]],
+    "right wall": [[790, 118], [1885, 25], [1824, 740], [801, 561]]
+  },
+  "tile_axes": {
+    "floor": "right wall",
+    "left wall": "floor",
+    "right wall": "floor"
+  }
+}
