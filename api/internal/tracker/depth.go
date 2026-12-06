@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river"
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
+	"github.com/wauv/krill/api/internal/boxsize"
 	"github.com/wauv/krill/api/internal/camera"
 	"github.com/wauv/krill/api/internal/db"
 	"github.com/wauv/krill/api/internal/depth"
@@ -146,6 +147,9 @@ func (w *DepthWorker) Work(ctx context.Context, job *river.Job[depth.Args]) erro
 		return nil
 	}
 	slog.Info("depth computed", "video_id", id, "frames", len(rows), "profile_version", latest.Version, "elapsed", time.Since(start).Round(time.Second))
+	if _, err := river.ClientFromContext[pgx.Tx](ctx).Insert(ctx, boxsize.Args{VideoID: id}, nil); err != nil {
+		slog.Warn("queue box size check", "video_id", id, "err", err)
+	}
 	return nil
 }
 

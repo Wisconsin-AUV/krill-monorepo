@@ -115,7 +115,7 @@ func (q *Queries) GetDataset(ctx context.Context, id int64) (Dataset, error) {
 }
 
 const listAllLabelTypes = `-- name: ListAllLabelTypes :many
-SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size FROM label_types ORDER BY position, id
+SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size, size_min, size_max FROM label_types ORDER BY position, id
 `
 
 func (q *Queries) ListAllLabelTypes(ctx context.Context) ([]LabelType, error) {
@@ -143,6 +143,8 @@ func (q *Queries) ListAllLabelTypes(ctx context.Context) ([]LabelType, error) {
 			&i.Quads,
 			&i.KeypointEdges,
 			&i.Size,
+			&i.SizeMin,
+			&i.SizeMax,
 		); err != nil {
 			return nil, err
 		}

@@ -64,4 +64,26 @@ func TestLabelTypeSize(t *testing.T) {
 	if v := size(); v != nil {
 		t.Errorf("size after clearing = %v, want NULL", *v)
 	}
+
+	for _, bad := range []struct{ size, lo, hi float64 }{
+		{0, -0.1, 0},
+		{0, 0, maxSize + 1},
+		{0, math.NaN(), 0},
+		{0, 0.5, 0.4},
+		// Above size·1.5, the bound it leaves unset.
+		{0.3, 0.5, 0},
+		{0.3, 0, 0.19},
+	} {
+		req := &krillv1.UpdateLabelTypeRequest{Id: id, Name: name, Color: "#ffffff", Size: bad.size, SizeMin: bad.lo, SizeMax: bad.hi}
+		if _, err := s.UpdateLabelType(ctx, req); err == nil {
+			t.Errorf("accepted size %v from %v to %v", bad.size, bad.lo, bad.hi)
+		}
+	}
+	got, err := s.UpdateLabelType(ctx, &krillv1.UpdateLabelTypeRequest{Id: id, Name: name, Color: "#ffffff", Size: 0.3, SizeMin: 0.25, SizeMax: 0.6})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lt := got.GetLabelType(); lt.GetSizeMin() != 0.25 || lt.GetSizeMax() != 0.6 {
+		t.Errorf("range = %v to %v, want 0.25 to 0.6", lt.GetSizeMin(), lt.GetSizeMax())
+	}
 }

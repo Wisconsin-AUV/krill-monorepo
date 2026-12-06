@@ -92,9 +92,9 @@ func (m *Map) At(x, y float64) (float64, bool) {
 	return float64(m.MM[k]) / 1000, true
 }
 
-// Median is the median valid depth in metres inside a box in frame pixels,
-// and how many depth pixels it's over. It's 0, 0 when none is valid.
-func (m *Map) Median(x, y, w, h float64) (float64, int) {
+// Valid is the valid depths in millimetres inside a box in frame pixels,
+// sorted, and how many depth pixels the box covers.
+func (m *Map) Valid(x, y, w, h float64) ([]uint16, int) {
 	x0, y0 := max(int(x*m.Scale), 0), max(int(y*m.Scale), 0)
 	x1, y1 := min(int((x+w)*m.Scale+0.999), m.Width), min(int((y+h)*m.Scale+0.999), m.Height)
 	var vals []uint16
@@ -106,10 +106,17 @@ func (m *Map) Median(x, y, w, h float64) (float64, int) {
 			}
 		}
 	}
+	slices.Sort(vals)
+	return vals, max(x1-x0, 0) * max(y1-y0, 0)
+}
+
+// Median is the median valid depth in metres inside a box in frame pixels,
+// and how many depth pixels it's over. It's 0, 0 when none is valid.
+func (m *Map) Median(x, y, w, h float64) (float64, int) {
+	vals, _ := m.Valid(x, y, w, h)
 	if len(vals) == 0 {
 		return 0, 0
 	}
-	slices.Sort(vals)
 	n := len(vals)
 	if n%2 == 1 {
 		return float64(vals[n/2]) / 1000, n
