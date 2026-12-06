@@ -63,6 +63,10 @@ message Video {
   // Frames marked labeled or empty.
   int32 labeled_frame_count = 18;
   int32 box_count = 19;
+  // Horizontal field of view underwater in degrees, 0 when unknown. It
+  // takes the place of a ZED camera's calibration in telling how far away
+  // boxes' objects are.
+  double field_of_view = 20;
 }
 
 message Clip {
@@ -140,6 +144,8 @@ message UpdateVideoRequest {
   optional string name = 2;
   optional string notes = 3;
   optional SplitAssignment split = 4;
+  // 0 clears it.
+  optional double field_of_view = 5;
 }
 
 message UpdateVideoResponse {

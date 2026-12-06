@@ -83,10 +83,10 @@ message Augmentation {
   float distractors = 16;
   // The underwater model, I = J·exp(-β_attn·d) + B_inf·(1 - exp(-β_bs·d)),
   // applied to each of the blue, green, and red channels in linear light. d
-  // is meters of water added in front of the scene, drawn uniformly per
-  // image. Unset fields take the constants picked for our pool in the
-  // worker's water.py: β_attn 0.03, 0.10, 0.70 and β_bs 0.028, 0.073, 0.17
-  // per meter, B_inf 0.40, 0.08, 0 (linear 0 to 1), d 0 to 5 m.
+  // is meters of water added in front of the scene, from d min to d max.
+  // Unset fields take the constants picked for our pool in the worker's
+  // water.py: β_attn 0.03, 0.10, 0.70 and β_bs 0.028, 0.073, 0.17 per meter,
+  // B_inf 0.40, 0.08, 0 (linear 0 to 1), d 0 to 5 m, farther max 3.
   optional double water_attenuation_b = 17;
   optional double water_attenuation_g = 18;
   optional double water_attenuation_r = 19;
@@ -98,6 +98,14 @@ message Augmentation {
   optional double water_veiling_light_r = 25;
   optional double water_distance_min = 26;
   optional double water_distance_max = 27;
+  // How d is drawn for an image whose nearest object is z meters away,
+  // known from its box, its type's size, and the video's field of view or
+  // camera calibration. The image is shown as if that object were k·z/s
+  // away, with k drawn uniformly from 1 to farther max and s the zoom
+  // Ultralytics applies, so d = k·z/s - z, kept within the d range: near
+  // objects get little water, far ones more. 0 draws d uniformly over the
+  // range for every image, as images with no such object always are.
+  optional double water_farther_max = 28;
 }
 
 message ExportClassStats {

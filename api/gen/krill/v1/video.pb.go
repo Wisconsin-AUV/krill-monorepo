@@ -162,8 +162,12 @@ type Video struct {
 	// Frames marked labeled or empty.
 	LabeledFrameCount int32 `protobuf:"varint,18,opt,name=labeled_frame_count,json=labeledFrameCount,proto3" json:"labeled_frame_count,omitempty"`
 	BoxCount          int32 `protobuf:"varint,19,opt,name=box_count,json=boxCount,proto3" json:"box_count,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Horizontal field of view underwater in degrees, 0 when unknown. It
+	// takes the place of a ZED camera's calibration in telling how far away
+	// boxes' objects are.
+	FieldOfView   float64 `protobuf:"fixed64,20,opt,name=field_of_view,json=fieldOfView,proto3" json:"field_of_view,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Video) Reset() {
@@ -325,6 +329,13 @@ func (x *Video) GetLabeledFrameCount() int32 {
 func (x *Video) GetBoxCount() int32 {
 	if x != nil {
 		return x.BoxCount
+	}
+	return 0
+}
+
+func (x *Video) GetFieldOfView() float64 {
+	if x != nil {
+		return x.FieldOfView
 	}
 	return 0
 }
@@ -946,11 +957,13 @@ func (x *GetVideoResponse) GetEmbedAtIngest() bool {
 }
 
 type UpdateVideoRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Notes         *string                `protobuf:"bytes,3,opt,name=notes,proto3,oneof" json:"notes,omitempty"`
-	Split         *SplitAssignment       `protobuf:"varint,4,opt,name=split,proto3,enum=krill.v1.SplitAssignment,oneof" json:"split,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Notes *string                `protobuf:"bytes,3,opt,name=notes,proto3,oneof" json:"notes,omitempty"`
+	Split *SplitAssignment       `protobuf:"varint,4,opt,name=split,proto3,enum=krill.v1.SplitAssignment,oneof" json:"split,omitempty"`
+	// 0 clears it.
+	FieldOfView   *float64 `protobuf:"fixed64,5,opt,name=field_of_view,json=fieldOfView,proto3,oneof" json:"field_of_view,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1011,6 +1024,13 @@ func (x *UpdateVideoRequest) GetSplit() SplitAssignment {
 		return *x.Split
 	}
 	return SplitAssignment_SPLIT_ASSIGNMENT_UNSPECIFIED
+}
+
+func (x *UpdateVideoRequest) GetFieldOfView() float64 {
+	if x != nil && x.FieldOfView != nil {
+		return *x.FieldOfView
+	}
+	return 0
 }
 
 type UpdateVideoResponse struct {
@@ -1141,7 +1161,7 @@ var File_krill_v1_video_proto protoreflect.FileDescriptor
 
 const file_krill_v1_video_proto_rawDesc = "" +
 	"\n" +
-	"\x14krill/v1/video.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14krill/v1/stats.proto\"\xeb\x04\n" +
+	"\x14krill/v1/video.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14krill/v1/stats.proto\"\x8f\x05\n" +
 	"\x05Video\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -1167,7 +1187,8 @@ const file_krill_v1_video_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12.\n" +
 	"\x13labeled_frame_count\x18\x12 \x01(\x05R\x11labeledFrameCount\x12\x1b\n" +
-	"\tbox_count\x18\x13 \x01(\x05R\bboxCount\"\xfe\x02\n" +
+	"\tbox_count\x18\x13 \x01(\x05R\bboxCount\x12\"\n" +
+	"\rfield_of_view\x18\x14 \x01(\x01R\vfieldOfView\"\xfe\x02\n" +
 	"\x04Clip\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x19\n" +
 	"\bvideo_id\x18\x02 \x01(\x03R\avideoId\x12\x14\n" +
@@ -1214,15 +1235,17 @@ const file_krill_v1_video_proto_rawDesc = "" +
 	"\x10GetVideoResponse\x12%\n" +
 	"\x05video\x18\x01 \x01(\v2\x0f.krill.v1.VideoR\x05video\x12$\n" +
 	"\x05clips\x18\x02 \x03(\v2\x0e.krill.v1.ClipR\x05clips\x12&\n" +
-	"\x0fembed_at_ingest\x18\x03 \x01(\bR\rembedAtIngest\"\xab\x01\n" +
+	"\x0fembed_at_ingest\x18\x03 \x01(\bR\rembedAtIngest\"\xe6\x01\n" +
 	"\x12UpdateVideoRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x19\n" +
 	"\x05notes\x18\x03 \x01(\tH\x01R\x05notes\x88\x01\x01\x124\n" +
-	"\x05split\x18\x04 \x01(\x0e2\x19.krill.v1.SplitAssignmentH\x02R\x05split\x88\x01\x01B\a\n" +
+	"\x05split\x18\x04 \x01(\x0e2\x19.krill.v1.SplitAssignmentH\x02R\x05split\x88\x01\x01\x12'\n" +
+	"\rfield_of_view\x18\x05 \x01(\x01H\x03R\vfieldOfView\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
 	"\x06_notesB\b\n" +
-	"\x06_split\"<\n" +
+	"\x06_splitB\x10\n" +
+	"\x0e_field_of_view\"<\n" +
 	"\x13UpdateVideoResponse\x12%\n" +
 	"\x05video\x18\x01 \x01(\v2\x0f.krill.v1.VideoR\x05video\"$\n" +
 	"\x12DeleteVideoRequest\x12\x0e\n" +
