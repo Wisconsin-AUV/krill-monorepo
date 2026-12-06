@@ -28,6 +28,8 @@ type Annotation struct {
 	Confidence   pgtype.Float4      `json:"confidence"`
 	Corners      []float64          `json:"corners"`
 	Keypoints    []float64          `json:"keypoints"`
+	EyeMasks     pgtype.Float4      `json:"eye_masks"`
+	EyeKeypoints pgtype.Float4      `json:"eye_keypoints"`
 }
 
 type ApprovedEmail struct {
@@ -75,6 +77,23 @@ type BoxEvent struct {
 	LabelerID   pgtype.UUID        `json:"labeler_id"`
 	MarkedAt    pgtype.Timestamptz `json:"marked_at"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type CameraProfileVersion struct {
+	ID               int64              `json:"id"`
+	Serial           string             `json:"serial"`
+	Version          int32              `json:"version"`
+	Conf             string             `json:"conf"`
+	ConfFilename     string             `json:"conf_filename"`
+	Rectify          bool               `json:"rectify"`
+	Snell            bool               `json:"snell"`
+	RefractiveIndex  float64            `json:"refractive_index"`
+	WaterFocalLength float64            `json:"water_focal_length"`
+	CenterX          pgtype.Float8      `json:"center_x"`
+	CenterY          pgtype.Float8      `json:"center_y"`
+	CreatedBy        pgtype.UUID        `json:"created_by"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	HousingMask      []byte             `json:"housing_mask"`
 }
 
 type Clip struct {
@@ -140,14 +159,17 @@ type EmailCode struct {
 }
 
 type Frame struct {
-	ID       int64              `json:"id"`
-	VideoID  int64              `json:"video_id"`
-	ClipID   int64              `json:"clip_id"`
-	Idx      int32              `json:"idx"`
-	Phash    int64              `json:"phash"`
-	Status   string             `json:"status"`
-	StatusBy pgtype.UUID        `json:"status_by"`
-	StatusAt pgtype.Timestamptz `json:"status_at"`
+	ID          int64              `json:"id"`
+	VideoID     int64              `json:"video_id"`
+	ClipID      int64              `json:"clip_id"`
+	Idx         int32              `json:"idx"`
+	Phash       int64              `json:"phash"`
+	Status      string             `json:"status"`
+	StatusBy    pgtype.UUID        `json:"status_by"`
+	StatusAt    pgtype.Timestamptz `json:"status_at"`
+	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
+	AngularRate pgtype.Float4      `json:"angular_rate"`
+	Blurry      bool               `json:"blurry"`
 }
 
 type GoldAttempt struct {
@@ -229,6 +251,9 @@ type LabelType struct {
 	Keypoints     []byte             `json:"keypoints"`
 	Quads         []byte             `json:"quads"`
 	KeypointEdges []byte             `json:"keypoint_edges"`
+	Size          pgtype.Float8      `json:"size"`
+	SizeMin       pgtype.Float8      `json:"size_min"`
+	SizeMax       pgtype.Float8      `json:"size_max"`
 }
 
 type LiveClip struct {
@@ -311,6 +336,28 @@ type Review struct {
 	ResolvedBy pgtype.UUID        `json:"resolved_by"`
 	ResolvedAt pgtype.Timestamptz `json:"resolved_at"`
 	Resolution pgtype.Text        `json:"resolution"`
+	Detail     string             `json:"detail"`
+}
+
+type RightEyeBox struct {
+	AnnotationID           int64              `json:"annotation_id"`
+	CameraProfileVersionID int64              `json:"camera_profile_version_id"`
+	LeftX                  float64            `json:"left_x"`
+	LeftY                  float64            `json:"left_y"`
+	LeftWidth              float64            `json:"left_width"`
+	LeftHeight             float64            `json:"left_height"`
+	LeftCorners            []float64          `json:"left_corners"`
+	LeftKeypoints          []float64          `json:"left_keypoints"`
+	X                      pgtype.Float8      `json:"x"`
+	Y                      pgtype.Float8      `json:"y"`
+	Width                  pgtype.Float8      `json:"width"`
+	Height                 pgtype.Float8      `json:"height"`
+	Corners                []float64          `json:"corners"`
+	Keypoints              []float64          `json:"keypoints"`
+	Dropped                string             `json:"dropped"`
+	Disparity              float32            `json:"disparity"`
+	Model                  string             `json:"model"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
 }
 
 type Session struct {
@@ -424,23 +471,29 @@ type User struct {
 }
 
 type Video struct {
-	ID             int64              `json:"id"`
-	Name           string             `json:"name"`
-	Filename       string             `json:"filename"`
-	Notes          string             `json:"notes"`
-	Status         string             `json:"status"`
-	Error          string             `json:"error"`
-	IngestProgress float32            `json:"ingest_progress"`
-	Split          string             `json:"split"`
-	ExtractFps     float64            `json:"extract_fps"`
-	Width          int32              `json:"width"`
-	Height         int32              `json:"height"`
-	Fps            float64            `json:"fps"`
-	DurationMs     int64              `json:"duration_ms"`
-	FrameCount     int32              `json:"frame_count"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
-	DeletedBy      pgtype.UUID        `json:"deleted_by"`
+	ID                     int64              `json:"id"`
+	Name                   string             `json:"name"`
+	Filename               string             `json:"filename"`
+	Notes                  string             `json:"notes"`
+	Status                 string             `json:"status"`
+	Error                  string             `json:"error"`
+	IngestProgress         float32            `json:"ingest_progress"`
+	Split                  string             `json:"split"`
+	ExtractFps             float64            `json:"extract_fps"`
+	Width                  int32              `json:"width"`
+	Height                 int32              `json:"height"`
+	Fps                    float64            `json:"fps"`
+	DurationMs             int64              `json:"duration_ms"`
+	FrameCount             int32              `json:"frame_count"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	DeletedAt              pgtype.Timestamptz `json:"deleted_at"`
+	DeletedBy              pgtype.UUID        `json:"deleted_by"`
+	CameraSerial           pgtype.Text        `json:"camera_serial"`
+	FieldOfView            pgtype.Float8      `json:"field_of_view"`
+	CameraProfileVersionID pgtype.Int8        `json:"camera_profile_version_id"`
+	RecorrectVersionID     pgtype.Int8        `json:"recorrect_version_id"`
+	RecorrectReplaced      bool               `json:"recorrect_replaced"`
+	DepthProfileVersionID  pgtype.Int8        `json:"depth_profile_version_id"`
 }
 
 type WorkerToken struct {

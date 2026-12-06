@@ -2,6 +2,7 @@ import {
   ArrowPathIcon,
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
+  EyeIcon,
   ExclamationTriangleIcon,
   FlagIcon,
   TrashIcon,
@@ -16,17 +17,20 @@ import { plural } from '@/lib/format'
 import { missingAttributes } from '@/lib/labels'
 import { useWorkspaceStore } from '@/workspace/useWorkspaceStore'
 import type { TrackInfo } from './AnnotationLayer'
+import type { EyeFlag } from './review'
 import { idKey, useLabelStore } from './useLabelStore'
 
 function TrackEditor({
   info,
   types,
   positions,
+  eyes,
   canTrack,
 }: {
   info: TrackInfo
   types: LabelType[]
   positions: number[]
+  eyes: EyeFlag[]
   canTrack: boolean
 }) {
   const updateTrack = useLabelStore((s) => s.updateTrack)
@@ -102,6 +106,7 @@ function TrackEditor({
           </Button>
         )}
       </div>
+      {eyes.length > 0 && <EyesDisagree eyes={eyes} />}
       <div className="flex items-center justify-end gap-1">
         <Button
           plain
@@ -125,16 +130,67 @@ function TrackEditor({
   )
 }
 
+// The frames where tracking in a stereo video's right eye disagrees with the
+// track's proposals, for a reviewer to step through.
+function EyesDisagree({ eyes }: { eyes: EyeFlag[] }) {
+  const seek = useWorkspaceStore((s) => s.seek)
+  const index = useWorkspaceStore((s) => s.index)
+  const width = useWorkspaceStore((s) => s.imageSize.width)
+  return (
+    <div>
+      <div className="text-xs/6 text-zinc-500 dark:text-zinc-400">
+        Right eye disagrees on {plural(eyes.length, 'frame')}
+      </div>
+      <ul className="max-h-40 overflow-y-auto">
+        {eyes.map(({ position, annotation }) => {
+          const masks = annotation.eyes?.masks
+          const keypoints = annotation.eyes?.keypoints
+          const why = [
+            masks !== undefined && `masks ${Math.round(masks * 100)}% overlap`,
+            keypoints !== undefined &&
+              (width
+                ? `keypoints ${Math.round(keypoints * width)} px apart`
+                : `keypoints ${(keypoints * 100).toFixed(1)}% of the width apart`),
+          ]
+            .filter(Boolean)
+            .join(', ')
+          return (
+            <li key={position}>
+              <button
+                type="button"
+                onClick={() => seek(position)}
+                className={clsx(
+                  'flex w-full items-baseline gap-2 rounded px-1 py-0.5 text-left text-xs/5 hover:bg-zinc-950/5 dark:hover:bg-white/5',
+                  position === index && 'bg-rose-500/10',
+                )}
+              >
+                <span className="shrink-0 font-medium whitespace-nowrap text-rose-600 tabular-nums dark:text-rose-400">
+                  Frame {position + 1}
+                </span>
+                <span className="text-zinc-500 dark:text-zinc-400">{why}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+const noEyes = new Map<string, EyeFlag[]>()
+
 export function TrackPanel({
   tracks,
   types,
   unconfirmed,
+  eyes = noEyes,
   canTrack = true,
   top,
 }: {
   tracks: Map<string, TrackInfo>
   types: LabelType[]
   unconfirmed: Set<string>
+  eyes?: Map<string, EyeFlag[]>
   canTrack?: boolean
   top?: ReactNode
 }) {
@@ -204,6 +260,12 @@ export function TrackPanel({
                     aria-label="Last box not confirmed"
                   />
                 )}
+                {(eyes.get(k)?.length ?? 0) > 0 && (
+                  <EyeIcon
+                    className="size-4 shrink-0 text-rose-500"
+                    aria-label={`Right eye disagrees on ${plural(eyes.get(k)?.length ?? 0, 'frame')}`}
+                  />
+                )}
                 {missing.length > 0 && (
                   <ExclamationTriangleIcon
                     className="size-4 shrink-0 text-amber-400"
@@ -229,6 +291,7 @@ export function TrackPanel({
                   info={info}
                   types={types}
                   positions={positions.get(k) ?? []}
+                  eyes={eyes.get(k) ?? []}
                   canTrack={canTrack}
                 />
               )}

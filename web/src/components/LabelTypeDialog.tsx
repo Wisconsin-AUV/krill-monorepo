@@ -27,6 +27,7 @@ import { labelClient } from '@/lib/clients'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { putFile } from '@/lib/upload'
+import { defaultRange, meters, SIZE_TOLERANCE } from '@/lib/sizes'
 
 interface AttributeDraft {
   id: number
@@ -58,6 +59,11 @@ function LabelTypeForm({ type, onClose }: { type?: LabelType; onClose: () => voi
   const [description, setDescription] = useState(type?.description ?? '')
   const [guideline, setGuideline] = useState(type?.guideline ?? '')
   const [oriented, setOriented] = useState(type?.oriented ?? false)
+  // Meters as typed; empty for unknown.
+  const [size, setSize] = useState(type?.size ? String(type.size) : '')
+  const [sizeMin, setSizeMin] = useState(type?.sizeMin ? String(type.sizeMin) : '')
+  const [sizeMax, setSizeMax] = useState(type?.sizeMax ? String(type.sizeMax) : '')
+  const fallback = defaultRange(Number(size))
   const [keypoints, setKeypoints] = useState(() => toKeypointsDraft(type))
   const [attributes, setAttributes] = useState<AttributeDraft[]>(() => toDrafts(type))
 
@@ -85,6 +91,9 @@ function LabelTypeForm({ type, onClose }: { type?: LabelType; onClose: () => voi
       description,
       guideline,
       oriented,
+      size: Number(size) || 0,
+      sizeMin: Number(sizeMin) || 0,
+      sizeMax: Number(sizeMax) || 0,
       attributes: parsed,
       ...keypointsBody(keypoints),
     }
@@ -165,6 +174,60 @@ function LabelTypeForm({ type, onClose }: { type?: LabelType; onClose: () => voi
               rows={4}
               maxLength={4000}
             />
+          </Field>
+
+          <Field>
+            <Label>Size (m)</Label>
+            <Description>
+              The object&rsquo;s longest side, measured. Underwater augmentation tells from it how
+              far away a box is, and adds more water to far objects than near ones. Leave it empty
+              when unknown.
+            </Description>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              step="any"
+              value={size}
+              onChange={(e) => setSize(e.target.value)}
+              placeholder="0.305"
+              className="max-w-40"
+            />
+          </Field>
+
+          <Field>
+            <Label>Expected size (m)</Label>
+            <Description>
+              The least and most the longest side of a box of this type may measure from its
+              frame&rsquo;s depth. A done frame with a box outside it goes to review. Each one left
+              empty is the size ÷ or × {SIZE_TOLERANCE}; widen it for objects that come in several
+              sizes.
+            </Description>
+            <div data-slot="control" className="flex items-center gap-3">
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                aria-label="Least size (m)"
+                value={sizeMin}
+                onChange={(e) => setSizeMin(e.target.value)}
+                placeholder={fallback.min ? meters(fallback.min) : 'least'}
+                className="max-w-40"
+              />
+              <span className="text-zinc-500 dark:text-zinc-400">to</span>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                aria-label="Most size (m)"
+                value={sizeMax}
+                onChange={(e) => setSizeMax(e.target.value)}
+                placeholder={fallback.max ? meters(fallback.max) : 'most'}
+                className="max-w-40"
+              />
+            </div>
           </Field>
 
           <Field>

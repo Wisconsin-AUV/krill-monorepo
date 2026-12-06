@@ -85,6 +85,15 @@ message LabelType {
   int32 unposed_box_count = 18;
   // Boxes with keypoints labeled, counting tracks in the trash.
   int32 posed_box_count = 19;
+  // The object's real longest side in meters, 0 when unknown. Underwater
+  // augmentation tells from it how far away a box's object is.
+  double size = 20;
+  // The least and most a box's object may measure along its longest side in
+  // meters, from the depth of ZED frames. Frames with a box outside go to
+  // review. 0 takes the bound from size, as size divided or multiplied by
+  // 1.5, or leaves it open when size is unknown too.
+  double size_min = 21;
+  double size_max = 22;
 }
 
 message KeypointDef {
@@ -136,6 +145,9 @@ message CreateLabelTypeRequest {
   repeated KeypointDef keypoints = 8;
   repeated KeypointQuad quads = 9;
   repeated KeypointEdge edges = 10;
+  double size = 11;
+  double size_min = 12;
+  double size_max = 13;
 }
 
 message CreateLabelTypeResponse {
@@ -158,6 +170,9 @@ message UpdateLabelTypeRequest {
   // Boxes' labeled keypoints follow it, and keypoints no entry names are
   // cleared from them. Empty keeps each keypoint at its index.
   repeated int32 keypoint_origins = 12;
+  double size = 13;
+  double size_min = 14;
+  double size_max = 15;
 }
 
 message UpdateLabelTypeResponse {

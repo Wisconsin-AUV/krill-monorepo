@@ -1,8 +1,11 @@
 -- name: GetFrame :one
+-- Only frames that can be labeled: not in the trash, and not about to be
+-- replaced, so a box is never placed on a frame whose picture changes under
+-- it.
 SELECT f.* FROM frames f
 JOIN clips c ON c.id = f.clip_id
 JOIN videos v ON v.id = c.video_id
-WHERE f.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL;
+WHERE f.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL AND v.status = 'ready';
 
 -- name: CreateTrack :one
 INSERT INTO tracks (clip_id, label_type_id, attributes)
@@ -102,7 +105,7 @@ UPDATE frames SET
     END
 WHERE frames.id = sqlc.arg('id')
     AND frames.clip_id IN (SELECT lc.id FROM live_clips lc)
-RETURNING status, clip_id;
+RETURNING status, clip_id, video_id;
 
 -- name: CountFrameAnnotations :one
 SELECT count(*)::int FROM annotations WHERE frame_id = $1 AND status <> 'rejected';

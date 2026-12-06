@@ -33,6 +33,9 @@ func (r iteratorForInsertFrames) Values() ([]interface{}, error) {
 		r.rows[0].ClipID,
 		r.rows[0].Idx,
 		r.rows[0].Phash,
+		r.rows[0].TimestampNs,
+		r.rows[0].AngularRate,
+		r.rows[0].Blurry,
 	}, nil
 }
 
@@ -41,7 +44,7 @@ func (r iteratorForInsertFrames) Err() error {
 }
 
 func (q *Queries) InsertFrames(ctx context.Context, arg []InsertFramesParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"frames"}, []string{"video_id", "clip_id", "idx", "phash"}, &iteratorForInsertFrames{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"frames"}, []string{"video_id", "clip_id", "idx", "phash", "timestamp_ns", "angular_rate", "blurry"}, &iteratorForInsertFrames{rows: arg})
 }
 
 // iteratorForInsertStorageOrphans implements pgx.CopyFromSource.

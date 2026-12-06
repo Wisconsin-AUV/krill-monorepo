@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -225,6 +226,12 @@ func (s *Store) PutStream(ctx context.Context, key string, r io.Reader, contentT
 		return fmt.Errorf("put %s: %w", key, err)
 	}
 	return nil
+}
+
+// NotFound reports whether err is from reading a key that doesn't exist.
+func NotFound(err error) bool {
+	var resp minio.ErrorResponse
+	return errors.Is(err, fs.ErrNotExist) || errors.As(err, &resp) && resp.Code == minio.NoSuchKey
 }
 
 func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
