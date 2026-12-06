@@ -116,6 +116,11 @@ export function FlaggedPage() {
                     {by && by.id !== r.labeler?.id && (
                       <span className="ml-2 text-zinc-500 dark:text-zinc-400">by {by.name}</span>
                     )}
+                    {r.review?.detail && (
+                      <div className="mt-1 max-w-md text-sm/5 whitespace-normal text-zinc-500 dark:text-zinc-400">
+                        {r.review.detail}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>{r.labeler?.name ?? '–'}</TableCell>
                   <TableCell className="text-right text-zinc-500 dark:text-zinc-400">

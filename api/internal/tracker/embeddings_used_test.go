@@ -54,7 +54,7 @@ func TestTaskFramesRecordsEmbeddingsUsedHourly(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := taskFrames(ctx, q, nil, clip, nil); err != nil {
+		if _, err := taskFrames(ctx, q, nil, clip, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

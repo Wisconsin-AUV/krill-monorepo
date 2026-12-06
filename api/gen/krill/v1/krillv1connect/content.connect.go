@@ -60,6 +60,12 @@ const (
 	// ContentServiceRegenerateEmbeddingsProcedure is the fully-qualified name of the ContentService's
 	// RegenerateEmbeddings RPC.
 	ContentServiceRegenerateEmbeddingsProcedure = "/krill.v1.ContentService/RegenerateEmbeddings"
+	// ContentServicePreviewRecorrectProcedure is the fully-qualified name of the ContentService's
+	// PreviewRecorrect RPC.
+	ContentServicePreviewRecorrectProcedure = "/krill.v1.ContentService/PreviewRecorrect"
+	// ContentServiceRecorrectVideosProcedure is the fully-qualified name of the ContentService's
+	// RecorrectVideos RPC.
+	ContentServiceRecorrectVideosProcedure = "/krill.v1.ContentService/RecorrectVideos"
 	// ContentServicePreviewDeleteEmbeddingsProcedure is the fully-qualified name of the
 	// ContentService's PreviewDeleteEmbeddings RPC.
 	ContentServicePreviewDeleteEmbeddingsProcedure = "/krill.v1.ContentService/PreviewDeleteEmbeddings"
@@ -99,6 +105,14 @@ type ContentServiceClient interface {
 	// discard_labels is set.
 	ReextractVideos(context.Context, *v1.ReextractVideosRequest) (*v1.ReextractVideosResponse, error)
 	RegenerateEmbeddings(context.Context, *v1.RegenerateEmbeddingsRequest) (*v1.RegenerateEmbeddingsResponse, error)
+	// PreviewRecorrect says which camera profile version re-correcting each
+	// ZED video would apply, what it moves, and what stops it now.
+	PreviewRecorrect(context.Context, *v1.PreviewRecorrectRequest) (*v1.PreviewRecorrectResponse, error)
+	// RecorrectVideos corrects ZED videos' frames again from their SVO2s with
+	// their camera's latest profile version, keeping each frame's index, and
+	// moves their labels onto the same spots in the new frames. It fails with
+	// FailedPrecondition when any video is blocked.
+	RecorrectVideos(context.Context, *v1.RecorrectVideosRequest) (*v1.RecorrectVideosResponse, error)
 	// PreviewDeleteEmbeddings measures the storage deleting embeddings frees.
 	PreviewDeleteEmbeddings(context.Context, *v1.PreviewDeleteEmbeddingsRequest) (*v1.PreviewDeleteEmbeddingsResponse, error)
 	// DeleteEmbeddings removes clips' embeddings from storage and marks them
@@ -185,6 +199,18 @@ func NewContentServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(contentServiceMethods.ByName("RegenerateEmbeddings")),
 			connect.WithClientOptions(opts...),
 		),
+		previewRecorrect: connect.NewClient[v1.PreviewRecorrectRequest, v1.PreviewRecorrectResponse](
+			httpClient,
+			baseURL+ContentServicePreviewRecorrectProcedure,
+			connect.WithSchema(contentServiceMethods.ByName("PreviewRecorrect")),
+			connect.WithClientOptions(opts...),
+		),
+		recorrectVideos: connect.NewClient[v1.RecorrectVideosRequest, v1.RecorrectVideosResponse](
+			httpClient,
+			baseURL+ContentServiceRecorrectVideosProcedure,
+			connect.WithSchema(contentServiceMethods.ByName("RecorrectVideos")),
+			connect.WithClientOptions(opts...),
+		),
 		previewDeleteEmbeddings: connect.NewClient[v1.PreviewDeleteEmbeddingsRequest, v1.PreviewDeleteEmbeddingsResponse](
 			httpClient,
 			baseURL+ContentServicePreviewDeleteEmbeddingsProcedure,
@@ -235,6 +261,8 @@ type contentServiceClient struct {
 	previewReextract           *connect.Client[v1.PreviewReextractRequest, v1.PreviewReextractResponse]
 	reextractVideos            *connect.Client[v1.ReextractVideosRequest, v1.ReextractVideosResponse]
 	regenerateEmbeddings       *connect.Client[v1.RegenerateEmbeddingsRequest, v1.RegenerateEmbeddingsResponse]
+	previewRecorrect           *connect.Client[v1.PreviewRecorrectRequest, v1.PreviewRecorrectResponse]
+	recorrectVideos            *connect.Client[v1.RecorrectVideosRequest, v1.RecorrectVideosResponse]
 	previewDeleteEmbeddings    *connect.Client[v1.PreviewDeleteEmbeddingsRequest, v1.PreviewDeleteEmbeddingsResponse]
 	deleteEmbeddings           *connect.Client[v1.DeleteEmbeddingsRequest, v1.DeleteEmbeddingsResponse]
 	previewDeleteOldEmbeddings *connect.Client[v1.PreviewDeleteOldEmbeddingsRequest, v1.PreviewDeleteOldEmbeddingsResponse]
@@ -324,6 +352,24 @@ func (c *contentServiceClient) RegenerateEmbeddings(ctx context.Context, req *v1
 	return nil, err
 }
 
+// PreviewRecorrect calls krill.v1.ContentService.PreviewRecorrect.
+func (c *contentServiceClient) PreviewRecorrect(ctx context.Context, req *v1.PreviewRecorrectRequest) (*v1.PreviewRecorrectResponse, error) {
+	response, err := c.previewRecorrect.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// RecorrectVideos calls krill.v1.ContentService.RecorrectVideos.
+func (c *contentServiceClient) RecorrectVideos(ctx context.Context, req *v1.RecorrectVideosRequest) (*v1.RecorrectVideosResponse, error) {
+	response, err := c.recorrectVideos.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // PreviewDeleteEmbeddings calls krill.v1.ContentService.PreviewDeleteEmbeddings.
 func (c *contentServiceClient) PreviewDeleteEmbeddings(ctx context.Context, req *v1.PreviewDeleteEmbeddingsRequest) (*v1.PreviewDeleteEmbeddingsResponse, error) {
 	response, err := c.previewDeleteEmbeddings.CallUnary(ctx, connect.NewRequest(req))
@@ -397,6 +443,14 @@ type ContentServiceHandler interface {
 	// discard_labels is set.
 	ReextractVideos(context.Context, *v1.ReextractVideosRequest) (*v1.ReextractVideosResponse, error)
 	RegenerateEmbeddings(context.Context, *v1.RegenerateEmbeddingsRequest) (*v1.RegenerateEmbeddingsResponse, error)
+	// PreviewRecorrect says which camera profile version re-correcting each
+	// ZED video would apply, what it moves, and what stops it now.
+	PreviewRecorrect(context.Context, *v1.PreviewRecorrectRequest) (*v1.PreviewRecorrectResponse, error)
+	// RecorrectVideos corrects ZED videos' frames again from their SVO2s with
+	// their camera's latest profile version, keeping each frame's index, and
+	// moves their labels onto the same spots in the new frames. It fails with
+	// FailedPrecondition when any video is blocked.
+	RecorrectVideos(context.Context, *v1.RecorrectVideosRequest) (*v1.RecorrectVideosResponse, error)
 	// PreviewDeleteEmbeddings measures the storage deleting embeddings frees.
 	PreviewDeleteEmbeddings(context.Context, *v1.PreviewDeleteEmbeddingsRequest) (*v1.PreviewDeleteEmbeddingsResponse, error)
 	// DeleteEmbeddings removes clips' embeddings from storage and marks them
@@ -479,6 +533,18 @@ func NewContentServiceHandler(svc ContentServiceHandler, opts ...connect.Handler
 		connect.WithSchema(contentServiceMethods.ByName("RegenerateEmbeddings")),
 		connect.WithHandlerOptions(opts...),
 	)
+	contentServicePreviewRecorrectHandler := connect.NewUnaryHandlerSimple(
+		ContentServicePreviewRecorrectProcedure,
+		svc.PreviewRecorrect,
+		connect.WithSchema(contentServiceMethods.ByName("PreviewRecorrect")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contentServiceRecorrectVideosHandler := connect.NewUnaryHandlerSimple(
+		ContentServiceRecorrectVideosProcedure,
+		svc.RecorrectVideos,
+		connect.WithSchema(contentServiceMethods.ByName("RecorrectVideos")),
+		connect.WithHandlerOptions(opts...),
+	)
 	contentServicePreviewDeleteEmbeddingsHandler := connect.NewUnaryHandlerSimple(
 		ContentServicePreviewDeleteEmbeddingsProcedure,
 		svc.PreviewDeleteEmbeddings,
@@ -535,6 +601,10 @@ func NewContentServiceHandler(svc ContentServiceHandler, opts ...connect.Handler
 			contentServiceReextractVideosHandler.ServeHTTP(w, r)
 		case ContentServiceRegenerateEmbeddingsProcedure:
 			contentServiceRegenerateEmbeddingsHandler.ServeHTTP(w, r)
+		case ContentServicePreviewRecorrectProcedure:
+			contentServicePreviewRecorrectHandler.ServeHTTP(w, r)
+		case ContentServiceRecorrectVideosProcedure:
+			contentServiceRecorrectVideosHandler.ServeHTTP(w, r)
 		case ContentServicePreviewDeleteEmbeddingsProcedure:
 			contentServicePreviewDeleteEmbeddingsHandler.ServeHTTP(w, r)
 		case ContentServiceDeleteEmbeddingsProcedure:
@@ -590,6 +660,14 @@ func (UnimplementedContentServiceHandler) ReextractVideos(context.Context, *v1.R
 
 func (UnimplementedContentServiceHandler) RegenerateEmbeddings(context.Context, *v1.RegenerateEmbeddingsRequest) (*v1.RegenerateEmbeddingsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.ContentService.RegenerateEmbeddings is not implemented"))
+}
+
+func (UnimplementedContentServiceHandler) PreviewRecorrect(context.Context, *v1.PreviewRecorrectRequest) (*v1.PreviewRecorrectResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.ContentService.PreviewRecorrect is not implemented"))
+}
+
+func (UnimplementedContentServiceHandler) RecorrectVideos(context.Context, *v1.RecorrectVideosRequest) (*v1.RecorrectVideosResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.ContentService.RecorrectVideos is not implemented"))
 }
 
 func (UnimplementedContentServiceHandler) PreviewDeleteEmbeddings(context.Context, *v1.PreviewDeleteEmbeddingsRequest) (*v1.PreviewDeleteEmbeddingsResponse, error) {

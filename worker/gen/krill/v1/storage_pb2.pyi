@@ -136,19 +136,31 @@ class StorageScan(_message.Message):
     cleanup: StorageCleanup
     def __init__(self, id: _Optional[int] = ..., status: _Optional[_Union[JobStatus, str]] = ..., error: _Optional[str] = ..., requested_by: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., finished_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., categories: _Optional[_Iterable[_Union[ObjectCategory, _Mapping]]] = ..., videos: _Optional[_Iterable[_Union[VideoUsage, _Mapping]]] = ..., cleanup: _Optional[_Union[StorageCleanup, _Mapping]] = ...) -> None: ...
 
+class EmbeddingUsage(_message.Message):
+    __slots__ = ("bytes", "clips", "cap_bytes")
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    CLIPS_FIELD_NUMBER: _ClassVar[int]
+    CAP_BYTES_FIELD_NUMBER: _ClassVar[int]
+    bytes: int
+    clips: int
+    cap_bytes: int
+    def __init__(self, bytes: _Optional[int] = ..., clips: _Optional[int] = ..., cap_bytes: _Optional[int] = ...) -> None: ...
+
 class GetStorageReportRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
 class GetStorageReportResponse(_message.Message):
-    __slots__ = ("scan", "previous", "orphans")
+    __slots__ = ("scan", "previous", "orphans", "embeddings")
     SCAN_FIELD_NUMBER: _ClassVar[int]
     PREVIOUS_FIELD_NUMBER: _ClassVar[int]
     ORPHANS_FIELD_NUMBER: _ClassVar[int]
+    EMBEDDINGS_FIELD_NUMBER: _ClassVar[int]
     scan: StorageScan
     previous: StorageScan
     orphans: _containers.RepeatedCompositeFieldContainer[Orphan]
-    def __init__(self, scan: _Optional[_Union[StorageScan, _Mapping]] = ..., previous: _Optional[_Union[StorageScan, _Mapping]] = ..., orphans: _Optional[_Iterable[_Union[Orphan, _Mapping]]] = ...) -> None: ...
+    embeddings: EmbeddingUsage
+    def __init__(self, scan: _Optional[_Union[StorageScan, _Mapping]] = ..., previous: _Optional[_Union[StorageScan, _Mapping]] = ..., orphans: _Optional[_Iterable[_Union[Orphan, _Mapping]]] = ..., embeddings: _Optional[_Union[EmbeddingUsage, _Mapping]] = ...) -> None: ...
 
 class ScanStorageRequest(_message.Message):
     __slots__ = ()

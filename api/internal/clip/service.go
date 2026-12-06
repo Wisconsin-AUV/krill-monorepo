@@ -138,6 +138,10 @@ func (s *Service) GetClip(ctx context.Context, req *krillv1.GetClipRequest) (*kr
 			Status:      annotation.FrameStatus(f.Status),
 			Gold:        gold[f.ID],
 			Review:      reviews[f.ID],
+			Blurry:      f.Blurry,
+		}
+		if f.AngularRate.Valid {
+			frames[i].AngularRate = &f.AngularRate.Float32
 		}
 	}
 

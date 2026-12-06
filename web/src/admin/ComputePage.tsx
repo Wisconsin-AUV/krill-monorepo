@@ -64,6 +64,7 @@ const taskNames: Record<string, string> = {
   track: 'Tracking',
   exemplar: 'Finding similar objects',
   embed: 'Embedding',
+  depth: 'Computing depth for',
   train: 'Training',
   prelabel: 'Pre-labeling',
   preview: 'Testing a pre-labeler on',

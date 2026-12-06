@@ -202,3 +202,27 @@ func TestReportOrientFitsKeypointsOnlyOnUnposedBoxes(t *testing.T) {
 		t.Errorf("box labeled meanwhile = %v %s, want the labeler's keypoints", kps, status)
 	}
 }
+
+func TestTrackingDoesNotAnchorToBlurryFrames(t *testing.T) {
+	f := newKeypointFixture(t)
+	ctx := t.Context()
+	track := f.scalar(t, `INSERT INTO tracks (clip_id, label_type_id) VALUES ($1, $2) RETURNING id`, f.clip, f.labelType)
+	for _, frame := range f.frames {
+		f.scalar(t, `INSERT INTO annotations (track_id, frame_id, x, y, width, height, keypoints, status, source)
+			VALUES ($1, $2, 0.1, 0.1, 0.3, 0.3, '{0.11, 0.1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0}', 'verified', 'human') RETURNING id`, track, frame)
+	}
+	if _, err := f.pool.Exec(ctx, `UPDATE frames SET angular_rate = 120, blurry = true WHERE id = $1`, f.frames[1]); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := f.q.ListVerifiedKeypoints(ctx, track)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var anchored []int64
+	for _, r := range rows {
+		anchored = append(anchored, r.FrameID)
+	}
+	if want := []int64{f.frames[0], f.frames[2]}; !slices.Equal(anchored, want) {
+		t.Errorf("anchored to frames %v, want %v", anchored, want)
+	}
+}

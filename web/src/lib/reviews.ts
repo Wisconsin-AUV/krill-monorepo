@@ -6,6 +6,7 @@ export const reasons: Record<ReviewReason, { key: string; label: string; color: 
   [ReviewReason.FLAGGED]: { key: 'flagged', label: 'Flagged', color: 'amber' },
   [ReviewReason.LOW_ACCURACY]: { key: 'accuracy', label: 'Low accuracy', color: 'orange' },
   [ReviewReason.DRIFT]: { key: 'drift', label: 'Drift', color: 'rose' },
+  [ReviewReason.SIZE]: { key: 'size', label: 'Size', color: 'violet' },
 }
 
 export const reasonTabs = Object.entries(reasons).map(([reason, r]) => ({

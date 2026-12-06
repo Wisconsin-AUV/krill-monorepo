@@ -135,6 +135,14 @@ var Settings = []Setting{
 		Default:     "30",
 	},
 	{
+		Key:         "KRILL_EMBED_CAP_GB",
+		Group:       "GPU worker",
+		Label:       "Cap embeddings at GB",
+		Description: "When an embed job finishes with all embeddings over this, the least recently used clips' are deleted until they fit. Clips used in the last 24 hours keep theirs. 0 means no cap.",
+		Kind:        KindFloat,
+		Default:     "30",
+	},
+	{
 		Key:         "KRILL_GOLD_REVIEW_THRESHOLD",
 		Group:       "Gold review",
 		Label:       "Score threshold",

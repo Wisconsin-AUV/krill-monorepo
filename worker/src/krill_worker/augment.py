@@ -7,28 +7,24 @@ each time an index is loaded again.
 
 import logging
 import random
+import re
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import cv2
 import numpy as np
 import numpy.typing as npt
 from krill.v1 import export_pb2
 
+from krill_worker import water
+
 log = logging.getLogger(__name__)
 
 Image = npt.NDArray[np.uint8]
 # An object's outline as (x, y) pixel corners in the loaded image.
 Outline = npt.NDArray[np.float32]
-
-# BGR, since Ultralytics loads images with OpenCV. Water absorbs red first,
-# so gains fall toward red and the haze is blue-green.
-WATER_GAIN_LOW = np.array([1.0, 0.95, 0.55])
-WATER_GAIN_HIGH = np.array([1.2, 1.1, 0.85])
-WATER_HAZE = np.array([120.0, 105.0, 35.0])
-MAX_HAZE = 0.3
 
 # Light and shadow patches scale brightness by at most this much either way.
 MAX_PATCH_GAIN = 0.45
@@ -66,11 +62,270 @@ def to_image(a: npt.NDArray[Any]) -> Image:
     return np.asarray(np.clip(a, 0, 255), dtype=np.uint8)
 
 
-def underwater(im: Image, rng: np.random.Generator) -> Image:
-    gain = rng.uniform(WATER_GAIN_LOW, WATER_GAIN_HIGH)
-    haze = rng.uniform(0.0, MAX_HAZE)
-    out = im.astype(np.float32) * gain
-    return to_image(out * (1 - haze) + WATER_HAZE * haze)
+class Water(NamedTuple):
+    """The water model's constants, in B, G, R order, the range d is drawn
+    from, the most an object of known size is shown farther away, 0 for d
+    drawn over the range alone, and the probability that an image with depth
+    gets its water by each pixel's own distance."""
+
+    attenuation: npt.NDArray[np.float64]
+    backscatter: npt.NDArray[np.float64]
+    veiling_light: npt.NDArray[np.float64]
+    distance: tuple[float, float]
+    farther: float
+    by_depth: float
+
+
+POOL_WATER = Water(
+    water.ATTENUATION,
+    water.BACKSCATTER,
+    water.VEILING_LIGHT,
+    water.DISTANCE,
+    water.FARTHER,
+    water.BY_DEPTH,
+)
+
+
+def water_of(aug: export_pb2.Augmentation) -> Water:
+    """aug's water, taking our pool's constant for each field it leaves
+    unset."""
+
+    def field(name: str, pool: float) -> float:
+        return float(getattr(aug, name)) if aug.HasField(name) else float(pool)
+
+    def channels(name: str, pool: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        return np.array([field(f"water_{name}_{c}", p) for c, p in zip("bgr", pool, strict=True)])
+
+    return Water(
+        channels("attenuation", water.ATTENUATION),
+        channels("backscatter", water.BACKSCATTER),
+        channels("veiling_light", water.VEILING_LIGHT),
+        (
+            field("water_distance_min", water.DISTANCE[0]),
+            field("water_distance_max", water.DISTANCE[1]),
+        ),
+        field("water_farther_max", water.FARTHER),
+        field("water_by_depth", water.BY_DEPTH),
+    )
+
+
+def water_tables(d: npt.NDArray[np.float64], w: Water) -> Image:
+    """For each of the depths d, the table of what each B, G, R value becomes
+    through d more meters of water, shaped (len(d), 256, 3)."""
+    v = np.arange(256) / 255
+    light = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)[None, :, None]
+    d = np.asarray(d, np.float64)[:, None]
+    kept = np.exp(-w.attenuation * d)[:, None, :]
+    haze = (w.veiling_light * (1 - np.exp(-w.backscatter * d)))[:, None, :]
+    out = light * kept + haze
+    encoded = np.where(out <= 0.0031308, out * 12.92, 1.055 * out ** (1 / 2.4) - 0.055)
+    return to_image(np.floor(encoded * 255 + 0.5))
+
+
+def through_water(im: Image, d: float, w: Water = POOL_WATER) -> Image:
+    """im as if seen through d more meters of water, by water.py's model.
+    The model is in light, so it applies between decoding sRGB and encoding
+    it again; Krill's frames are already underwater, so d only adds to what
+    they show. The API's augment.go builds the same table."""
+    table = water_tables(np.array([d]), w)[0]
+    return np.asarray(cv2.LUT(im, table.reshape(1, 256, 3)), dtype=np.uint8)
+
+
+# The export writes a train image's depth at depth/{split}/{name}.png beside
+# images/{split}/{name}.jpg, one byte per pixel: code q from 1 to 255 is
+# 2^((q - DEPTH_CODE_ONE) / DEPTH_CODE_OCTAVE) meters, 0.25 to 61 m, with the
+# depth stereo couldn't match filled in from around it. It covers the whole
+# image at any size: pixel (x, y) of a w by h image reads code
+# (x·width // w, y·height // h). The API's haze.go writes it.
+DEPTH_CODE_ONE = 65
+DEPTH_CODE_OCTAVE = 32
+
+
+def depth_meters(q: npt.NDArray[Any]) -> npt.NDArray[np.float64]:
+    return np.asarray(np.exp2((np.asarray(q, np.float64) - DEPTH_CODE_ONE) / DEPTH_CODE_OCTAVE))
+
+
+def depth_path(im_file: str) -> Path:
+    p = Path(im_file)
+    return p.parent.parent.parent / "depth" / p.parent.name / f"{p.stem}.png"
+
+
+def read_depth(im_file: str) -> Image | None:
+    """The depth codes the export wrote beside an image, or None."""
+    path = depth_path(im_file)
+    if not path.exists():
+        return None
+    codes = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    if codes is None or codes.ndim != 2 or codes.dtype != np.uint8:
+        log.warning("skipping unreadable depth %s", path.name)
+        return None
+    return np.asarray(codes, np.uint8)
+
+
+def through_water_by_depth(
+    im: Image, codes: Image, k: float, s: float, w: Water = POOL_WATER
+) -> Image:
+    """im with each pixel shown as if its scene point were k/s times as far,
+    s being the zoom of the warp after the water: d = k·z/s - z for its own
+    distance z, kept within the d range. This is sized_depth for every pixel
+    instead of the nearest object alone, so the water grows with each pixel's
+    distance rather than being the same in front of near and far. The API's
+    haze.go matches it."""
+    h, width = im.shape[:2]
+    ch, cw = codes.shape
+    q = codes[(np.arange(h) * ch // h)[:, None], (np.arange(width) * cw // width)[None, :]]
+    used, at = np.unique(q, return_inverse=True)
+    z = depth_meters(used)
+    d = np.minimum(np.maximum(k * z / s - z, w.distance[0]), w.distance[1])
+    table = water_tables(d, w)
+    return np.asarray(table[at.reshape(q.shape)[..., None], im, np.arange(3)], np.uint8)
+
+
+def sized_depth(z: float, k: float, s: float, w: Water = POOL_WATER) -> float:
+    """d for an object z meters away shown as if k times as far, then zoomed
+    by s, so k·z/s away, of which z is already water. Pool water is the same
+    everywhere, so the water between the camera and an object grows with its
+    distance: a near object gets little and a far one more. Water a zoom in
+    would take away can't be, so d stops at the range's least."""
+    return min(max(k * z / s - z, w.distance[0]), w.distance[1])
+
+
+def depth(rng: np.random.Generator, w: Water, z: float = 0.0, s: float = 1.0) -> float:
+    """Draw d for an image whose nearest object is z meters away, 0 when
+    unknown, and which Ultralytics' warp then zooms by s."""
+    if w.farther > 0 and z > 0:
+        return sized_depth(z, rng.uniform(1.0, w.farther), s, w)
+    return rng.uniform(*w.distance)
+
+
+def underwater(
+    im: Image, rng: np.random.Generator, w: Water = POOL_WATER, near: float = 0.0, zoom: float = 1.0
+) -> Image:
+    return through_water(im, depth(rng, w, near, zoom), w)
+
+
+class Sight(NamedTuple):
+    """What tells how far away an image's objects are: each class's size in
+    meters, 0 where unknown, and the image's focal length as a share of its
+    width, 0 when unknown."""
+
+    sizes: Sequence[float]
+    focal: float
+
+
+def nearest(
+    boxes: npt.NDArray[np.float64], classes: Sequence[int], sight: Sight, w: int, h: int
+) -> float:
+    """How many meters the nearest object of known size is from the camera,
+    for boxes as normalized x1, y1, x2, y2 in an image w by h pixels, or 0
+    when there is none. An object whose longest side S spans p pixels is
+    f·S/p away for a focal length of f pixels. A box's longer side is taken,
+    since an object seen at a slant shrinks along one side only. The API's
+    sight.go matches it."""
+    if sight.focal <= 0:
+        return 0.0
+    near = 0.0
+    for box, c in zip(np.clip(boxes, 0, 1).reshape(-1, 4), classes, strict=True):
+        size = sight.sizes[c] if 0 <= c < len(sight.sizes) else 0.0
+        if size <= 0:
+            continue
+        x1, y1, x2, y2 = (float(v) for v in box)
+        side = max((x2 - x1) * w, (y2 - y1) * h)
+        if side <= 0:
+            continue
+        z = sight.focal * w * size / side
+        if near == 0 or z < near:
+            near = z
+    return near
+
+
+class Sights(NamedTuple):
+    """Each class's size in meters, 0 where unknown, and each video's focal
+    length as a share of its frames' width, as the export's manifest gives
+    them."""
+
+    sizes: Sequence[float]
+    focal: dict[int, float]
+
+    @classmethod
+    def of(cls, manifest: dict[str, Any]) -> "Sights":
+        return cls(
+            [float(s) for s in manifest.get("class_sizes") or []],
+            {int(k): float(v) for k, v in (manifest.get("focal_lengths") or {}).items()},
+        )
+
+    def of_image(self, path: str) -> Sight:
+        m = IMAGE_NAME.match(Path(path).stem)
+        return Sight(self.sizes, self.focal.get(int(m[1]), 0.0) if m else 0.0)
+
+
+# Exported images are named for their video and frame, v{video}_f{index}.
+IMAGE_NAME = re.compile(r"v(\d+)_f")
+
+
+class Zoom:
+    """Draws each training sample's zoom before Krill's own effects see it,
+    and has Ultralytics' RandomPerspective apply that zoom, so the water an
+    image gets can match how far away the zoom makes its objects look.
+    Ultralytics loads a sample's image, then any others mosaic adds, then
+    warps them together, so the first load after a warp draws the zoom and
+    the warp takes it."""
+
+    def __init__(self) -> None:
+        # RandomPerspective's zoom range, either way of 1, until it's hooked.
+        self.scale: float | None = None
+        self.pending: float | None = None
+
+    def next(self) -> float:
+        if self.scale is None:
+            return 1.0
+        if self.pending is None:
+            self.pending = random.uniform(1 - self.scale, 1 + self.scale)
+        return self.pending
+
+    def hook(self, transforms: Any) -> None:
+        """Make each RandomPerspective in transforms take the drawn zoom."""
+        for t in perspectives(transforms):
+            if getattr(t, "krill_zoom", False) or not isinstance(t.scale, (int, float)):
+                continue
+            self.scale = float(t.scale)
+            t.get_params = self.taking(t, t.get_params)
+            t.krill_zoom = True
+
+    def taking(self, t: Any, get: Callable[[Any], Any]) -> Callable[[Any], Any]:
+        scale = t.scale
+
+        def get_params(labels: Any) -> Any:
+            s = self.next()
+            self.pending = None
+            # A range of one value makes Ultralytics draw exactly it.
+            t.scale = (s, s)
+            try:
+                return get(labels)
+            finally:
+                t.scale = scale
+
+        return get_params
+
+
+def perspectives(transforms: Any) -> list[Any]:
+    """The RandomPerspective transforms in an Ultralytics pipeline, including
+    those mosaic and mixup apply to the images they add."""
+    out: list[Any] = []
+    seen: set[int] = set()
+
+    def walk(t: Any) -> None:
+        if t is None or id(t) in seen:
+            return
+        seen.add(id(t))
+        if type(t).__name__ == "RandomPerspective" and hasattr(t, "get_params"):
+            out.append(t)
+        for child in getattr(t, "transforms", None) or []:
+            walk(child)
+        walk(getattr(t, "pre_transform", None))
+
+    walk(transforms)
+    return out
 
 
 def shadows(im: Image, rng: np.random.Generator) -> Image:
@@ -217,13 +472,27 @@ def paste(
     return to_image(np.rint(canvas)), [placed[i] for i in kept], kept
 
 
-def vary(im: Image, aug: export_pb2.Augmentation, rng: np.random.Generator) -> Image:
+def vary(
+    im: Image,
+    aug: export_pb2.Augmentation,
+    rng: np.random.Generator,
+    near: float = 0.0,
+    zoom: float = 1.0,
+    depth: Image | None = None,
+) -> Image:
+    """near is how many meters away the image's nearest object of known size
+    is, 0 when unknown, zoom how much Ultralytics' warp will zoom it, and
+    depth the image's depth codes, None when unknown."""
     if aug.aspect > 1:
         im = stretch(im, rng, aug.aspect)
     if im.ndim != 3 or im.shape[2] != 3:
         return im
     if rng.random() < aug.underwater:
-        im = underwater(im, rng)
+        w = water_of(aug)
+        if depth is not None and w.farther > 0 and rng.random() < w.by_depth:
+            im = through_water_by_depth(im, depth, rng.uniform(1.0, w.farther), zoom, w)
+        else:
+            im = underwater(im, rng, w, near, zoom)
     if rng.random() < aug.shadows:
         im = shadows(im, rng)
     if rng.random() < aug.noise:
@@ -248,19 +517,43 @@ def ultralytics_args(aug: export_pb2.Augmentation) -> dict[str, float]:
 
 
 def trainer(
-    base: type[Any], aug: export_pb2.Augmentation, distractors: Sequence[Path] = ()
+    base: type[Any],
+    aug: export_pb2.Augmentation,
+    distractors: Sequence[Path] = (),
+    sights: Sights | None = None,
+    depth: bool = False,
 ) -> type[Any]:
     """Subclass an Ultralytics trainer so its training images, and never its
-    val images, go through paste and vary."""
+    val images, go through paste and vary. depth says the export may have
+    written images' depth beside them."""
 
     class Trainer(base):  # type: ignore[misc]
         def build_dataset(self, img_path: str, mode: str = "train", batch: Any = None) -> Any:
             dataset = super().build_dataset(img_path, mode, batch)
             if mode == "train":
-                dataset.get_image_and_label = varied(dataset, aug, distractors)
+                zoom = hooked(dataset)
+                dataset.get_image_and_label = varied(dataset, aug, distractors, sights, zoom, depth)
             return dataset
 
     return Trainer
+
+
+def hooked(dataset: Any) -> Zoom:
+    """A Zoom hooked into the dataset's transforms, and into those it builds
+    again when mosaic closes for the last epochs."""
+    zoom = Zoom()
+    build = dataset.build_transforms
+
+    def build_transforms(hyp: Any = None) -> Any:
+        transforms = build(hyp)
+        zoom.hook(transforms)
+        return transforms
+
+    dataset.build_transforms = build_transforms
+    zoom.hook(dataset.transforms)
+    if zoom.scale is None:
+        log.warning("no RandomPerspective to draw zooms for; water won't follow the zoom")
+    return zoom
 
 
 def shifted(
@@ -323,11 +616,33 @@ def pasted(label: dict[str, Any], distractor: Image, rng: np.random.Generator) -
     label["instances"] = out
 
 
+def label_boxes(label: dict[str, Any]) -> npt.NDArray[np.float64]:
+    """An Ultralytics label's boxes as normalized x1, y1, x2, y2, leaving the
+    label as it is."""
+    instances = label["instances"]
+    b = np.asarray(instances.bboxes, np.float64).reshape(-1, 4)
+    fmt = instances._bboxes.format
+    if fmt == "xywh":
+        b = np.concatenate([b[:, :2] - b[:, 2:] / 2, b[:, :2] + b[:, 2:] / 2], 1)
+    elif fmt == "ltwh":
+        b = np.concatenate([b[:, :2], b[:, :2] + b[:, 2:]], 1)
+    if not instances.normalized:
+        h, w = label["img"].shape[:2]
+        b = b / np.array([w, h, w, h], np.float64)
+    return b
+
+
 def varied(
-    dataset: Any, aug: export_pb2.Augmentation, distractors: Sequence[Path] = ()
+    dataset: Any,
+    aug: export_pb2.Augmentation,
+    distractors: Sequence[Path] = (),
+    sights: Sights | None = None,
+    zoom: Zoom | None = None,
+    depth: bool = False,
 ) -> Callable[..., dict[str, Any]]:
     """Wrap the dataset's get_image_and_label, which both its own loading and
-    Ultralytics' mosaic go through."""
+    Ultralytics' mosaic go through. Depth is read from beside each image
+    when depth is set."""
     get: Callable[..., dict[str, Any]] = dataset.get_image_and_label
     library = Distractors(distractors) if distractors and aug.distractors > 0 else None
 
@@ -337,6 +652,7 @@ def varied(
         # differs between workers where a Generator made here would not.
         rng = np.random.default_rng(random.getrandbits(64))
         im = label["img"]
+        codes = read_depth(label["im_file"]) if depth and "im_file" in label else None
         if (
             library is not None
             and im.ndim == 3
@@ -346,7 +662,15 @@ def varied(
             distractor = library.pick(rng)
             if distractor is not None:
                 pasted(label, distractor, rng)
-        label["img"] = vary(label["img"], aug, rng)
+                # The distractor around the pasted objects has no depth.
+                codes = None
+        near = 0.0
+        if sights is not None and "im_file" in label:
+            h, w = label["img"].shape[:2]
+            classes = [int(c) for c in np.asarray(label["cls"]).reshape(-1)]
+            near = nearest(label_boxes(label), classes, sights.of_image(label["im_file"]), w, h)
+        s = zoom.next() if zoom is not None else 1.0
+        label["img"] = vary(label["img"], aug, rng, near, s, codes)
         h, w = label["resized_shape"] = label["img"].shape[:2]
         h0, w0 = label["ori_shape"]
         label["ratio_pad"] = (h / h0, w / w0)

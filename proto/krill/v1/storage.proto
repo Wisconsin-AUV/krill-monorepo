@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 // StorageService breaks down what the bucket holds and cleans up objects no
 // database row refers to.
 service StorageService {
-  // GetStorageReport returns the latest scan.
+  // GetStorageReport returns the latest scan, and what embeddings take now.
   rpc GetStorageReport(GetStorageReportRequest) returns (GetStorageReportResponse) {}
   // ScanStorage queues a scan, or fails with FailedPrecondition while a scan
   // or cleanup is queued or running.
@@ -101,6 +101,17 @@ message StorageScan {
   StorageCleanup cleanup = 9;
 }
 
+// EmbeddingUsage is what clips' SAM embeddings take, against the cap.
+message EmbeddingUsage {
+  // Recorded as each clip was embedded, so unlike a scan it leaves out
+  // objects that belong to no embedded clip.
+  uint64 bytes = 1;
+  // Embedded clips, including those in the trash.
+  int64 clips = 2;
+  // 0 when there is no cap.
+  uint64 cap_bytes = 3;
+}
+
 message GetStorageReportRequest {}
 
 message GetStorageReportResponse {
@@ -110,6 +121,7 @@ message GetStorageReportResponse {
   StorageScan previous = 2;
   // The largest orphans of the scan shown.
   repeated Orphan orphans = 3;
+  EmbeddingUsage embeddings = 4;
 }
 
 message ScanStorageRequest {}

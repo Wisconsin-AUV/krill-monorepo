@@ -28,6 +28,8 @@ enum ReviewReason {
   REVIEW_REASON_LOW_ACCURACY = 2;
   // A tracked box on the frame looks like it slid off its object.
   REVIEW_REASON_DRIFT = 3;
+  // A box's depth puts its object outside its label type's size range.
+  REVIEW_REASON_SIZE = 4;
 }
 
 enum ReviewResolution {
@@ -47,6 +49,8 @@ message Review {
   // Unset when the review was queued automatically.
   Profile created_by = 4;
   google.protobuf.Timestamp created_at = 5;
+  // What to look at, for some reviews queued automatically.
+  string detail = 6;
 }
 
 message ReviewItem {

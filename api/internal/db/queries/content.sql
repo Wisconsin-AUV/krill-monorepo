@@ -1,6 +1,10 @@
 -- name: ListContentVideos :many
 SELECT
     v.id, v.name, v.status, v.error, v.ingest_progress, v.extract_fps, v.fps, v.frame_count, v.created_at,
+    v.camera_serial,
+    coalesce((SELECT pv.version FROM camera_profile_versions pv WHERE pv.id = v.camera_profile_version_id), 0)::int AS camera_profile_version,
+    coalesce((SELECT max(pv.version) FROM camera_profile_versions pv WHERE pv.serial = v.camera_serial), 0)::int AS latest_camera_profile_version,
+    coalesce((SELECT pv.version FROM camera_profile_versions pv WHERE pv.id = v.recorrect_version_id), 0)::int AS recorrect_version,
     count(c.id)::int AS clip_count,
     count(c.id) FILTER (WHERE c.embedded_at IS NOT NULL)::int AS embedded_clip_count,
     count(c.id) FILTER (WHERE c.embedded_at IS NOT NULL AND c.embed_model = @model::text)::int AS current_clip_count,
@@ -22,7 +26,7 @@ ORDER BY v.created_at DESC, v.id DESC;
 -- What re-extracting each video throws away. Ingest replaces every clip,
 -- including the ones in the trash.
 SELECT
-    v.id, v.name, v.status, v.extract_fps,
+    v.id, v.name, v.status, v.extract_fps, v.recorrect_version_id IS NOT NULL AS recorrecting,
     (SELECT count(*) FROM frames f WHERE f.video_id = v.id AND f.status <> 'unlabeled')::int AS labeled_frame_count,
     (SELECT count(*) FROM tracks t JOIN clips c ON c.id = t.clip_id WHERE c.video_id = v.id)::int AS track_count,
     (SELECT count(*) FROM annotations a JOIN frames f ON f.id = a.frame_id WHERE f.video_id = v.id)::int AS box_count,
