@@ -191,6 +191,7 @@ function Videos() {
   const [embedding, setEmbedding] = useState(false)
   const [recorrecting, setRecorrecting] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [deletingOld, setDeletingOld] = useState(false)
 
   if (isPending) {
     return (
@@ -231,6 +232,12 @@ function Videos() {
               Delete embeddings
             </Button>
           </>
+        )}
+        {picked.length === 0 && (
+          <Button outline className="ml-auto" onClick={() => setDeletingOld(true)}>
+            <TrashIcon data-slot="icon" />
+            Delete stale embeddings
+          </Button>
         )}
       </div>
       <Table className="mt-2 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]">
@@ -321,6 +328,7 @@ function Videos() {
         onClose={() => setDeleting(false)}
         onDone={selection.clear}
       />
+      <DeleteOldEmbeddingsDialog open={deletingOld} onClose={() => setDeletingOld(false)} />
     </>
   )
 }
@@ -733,6 +741,103 @@ function DeleteEmbeddingsDialog({
           color="red"
           disabled={preview.isPending || !p?.clips || remove.isPending}
           onClick={() => remove.mutate({ videoIds, clipIds })}
+        >
+          Delete
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+function DeleteOldEmbeddingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const preview = useQuery(ContentService.method.previewDeleteOldEmbeddings, {}, { enabled: open })
+  const remove = useMutation(ContentService.method.deleteOldEmbeddings, {
+    onSuccess: async (res) => {
+      await refreshContent()
+      flash.success(
+        res.clips > 0
+          ? `Deleting the stale embeddings of ${plural(res.clips, 'clip')}`
+          : 'No stale embeddings',
+      )
+      close()
+    },
+  })
+  const close = () => {
+    remove.reset()
+    onClose()
+  }
+  const p = preview.data
+
+  return (
+    <Dialog open={open} onClose={close} size="md">
+      <DialogTitle>Delete stale embeddings</DialogTitle>
+      <DialogBody>
+        {preview.isPending ? (
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        ) : preview.error ? (
+          <QueryError title="Could not find stale embeddings" error={preview.error} />
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 gap-4 text-sm/6">
+              <div>
+                <dt className="text-zinc-500 dark:text-zinc-400">Frees</dt>
+                <dd className="text-lg/7 font-semibold text-zinc-950 tabular-nums dark:text-white">
+                  {p && p.sizeBytes >= 0n ? formatBytes(Number(p.sizeBytes)) : 'Unknown'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-zinc-500 dark:text-zinc-400">Clips</dt>
+                <dd className="text-lg/7 font-semibold text-zinc-950 tabular-nums dark:text-white">
+                  {formatNumber(p?.clips ?? 0)}
+                </dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="text-zinc-500 dark:text-zinc-400">Deleted</dt>
+                {p?.oldModels.length ? (
+                  p.oldModels.map((m) => (
+                    <dd key={m.model} className="flex justify-between gap-4">
+                      <span className="font-mono text-zinc-950 dark:text-white">
+                        {m.model || 'Unrecorded model'}
+                      </span>
+                      <span className="text-zinc-500 tabular-nums dark:text-zinc-400">
+                        {plural(m.clips, 'clip')}
+                      </span>
+                    </dd>
+                  ))
+                ) : (
+                  <dd className="text-zinc-950 dark:text-white">Nothing</dd>
+                )}
+              </div>
+              <div className="col-span-2">
+                <dt className="text-zinc-500 dark:text-zinc-400">Kept</dt>
+                {p?.currentModels.map((m) => (
+                  <dd key={m} className="font-mono text-zinc-950 dark:text-white">
+                    {m}
+                  </dd>
+                ))}
+              </div>
+            </dl>
+            <p className="mt-6 text-sm/6 text-zinc-500 dark:text-zinc-400">
+              GPU workers only read embeddings from the models they run. Tracking on these clips
+              still works, but runs slower until they are embedded again.
+              {!!p?.embeddingClips &&
+                ` ${plural(p.embeddingClips, 'clip')} being embedded again ${p.embeddingClips === 1 ? 'keeps its' : 'keep theirs'} until the new ones replace them.`}{' '}
+              Clips in the trash lose theirs too.
+            </p>
+          </>
+        )}
+        <FormError error={remove.error} className="mt-6" />
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          color="red"
+          disabled={preview.isPending || !p?.clips || remove.isPending}
+          onClick={() => remove.mutate({ currentModels: p?.currentModels ?? [] })}
         >
           Delete
         </Button>

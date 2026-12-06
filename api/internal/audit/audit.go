@@ -22,6 +22,7 @@ const (
 	ClipTake        = "clip.take"
 	ClipTrash       = "clip.trash"
 	EmbedDelete     = "embeddings.delete"
+	EmbedDeleteOld  = "embeddings.delete_old"
 	EmbedRegenerate = "embeddings.regenerate"
 	ExportDelete    = "export.delete"
 	GoldSet         = "gold.set"

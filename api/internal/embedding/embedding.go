@@ -36,26 +36,39 @@ type Beginner interface {
 // before the clear throws its result away. Call it outside a transaction, or
 // a rollback leaves the clip marked embedded without its embeddings.
 func Clear(ctx context.Context, conn Beginner, store Objects, clipID int64) (int64, error) {
+	freed, _, err := clearClip(ctx, conn, store, clipID, nil)
+	return freed, err
+}
+
+// clearClip is Clear, or ClearOldModel when keep is set. cleared is false
+// when it left the clip alone.
+func clearClip(ctx context.Context, conn Beginner, store Objects, clipID int64, keep []string) (freed int64, cleared bool, err error) {
 	tx, err := conn.Begin(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("begin: %w", err)
+		return 0, false, fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	c, err := db.New(tx).ClearClipEmbeddings(ctx, clipID)
+	if keep != nil {
+		busy, err := embedQueued(ctx, tx, clipID)
+		if err != nil || busy {
+			return 0, false, err
+		}
+	}
+	c, err := db.New(tx).ClearClipEmbeddings(ctx, db.ClearClipEmbeddingsParams{ID: clipID, Keep: keep})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
+		return 0, false, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("clear clip %d: %w", clipID, err)
+		return 0, false, fmt.Errorf("clear clip %d: %w", clipID, err)
 	}
-	freed, err := Remove(ctx, store, c.VideoID, c.StartFrame, c.FrameCount)
+	freed, err = Remove(ctx, store, c.VideoID, c.StartFrame, c.FrameCount)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return 0, fmt.Errorf("commit: %w", err)
+		return 0, false, fmt.Errorf("commit: %w", err)
 	}
-	return freed, nil
+	return freed, true, nil
 }
 
 // Remove deletes the embeddings of count frames from start, leaving the
@@ -91,9 +104,11 @@ func Size(ctx context.Context, store Objects, videoID int64, start, count int32)
 	return store.Size(ctx, storage.EmbeddingsPrefix(videoID), after, storage.EmbeddingKey(videoID, start+count-1))
 }
 
-// DeleteArgs clears a clip's embeddings.
+// DeleteArgs clears a clip's embeddings. With Keep set, it only clears them
+// if they come from none of those models, like ClearOldModel.
 type DeleteArgs struct {
-	ClipID int64 `json:"clip_id"`
+	ClipID int64    `json:"clip_id"`
+	Keep   []string `json:"keep,omitempty"`
 }
 
 func (DeleteArgs) Kind() string { return "delete_embeddings" }
@@ -109,6 +124,16 @@ func NewDeleteWorker(conn Beginner, store Objects) *DeleteWorker {
 }
 
 func (w *DeleteWorker) Work(ctx context.Context, job *river.Job[DeleteArgs]) error {
+	if keep := job.Args.Keep; keep != nil {
+		freed, cleared, err := ClearOldModel(ctx, w.conn, w.store, job.Args.ClipID, keep)
+		if err != nil {
+			return err
+		}
+		if cleared {
+			slog.InfoContext(ctx, "deleted old-model clip embeddings", "clip_id", job.Args.ClipID, "bytes", freed, "kept_models", keep)
+		}
+		return nil
+	}
 	freed, err := Clear(ctx, w.conn, w.store, job.Args.ClipID)
 	if err != nil {
 		return err

@@ -45,6 +45,8 @@ type Service struct {
 	nodes   *compute.Registry
 	// retention is the live trash retention in days. 0 keeps items.
 	retention func() int
+	// samModel is the live SAM model setting.
+	samModel func() string
 }
 
 func NewService(pool *pgxpool.Pool, store *storage.Store, jobs *river.Client[pgx.Tx], nodes *compute.Registry, retention func() int) *Service {
@@ -57,6 +59,13 @@ func NewService(pool *pgxpool.Pool, store *storage.Store, jobs *river.Client[pgx
 		nodes:     nodes,
 		retention: retention,
 	}
+}
+
+// WithModel reads the SAM model setting from model, which unpinned GPU
+// workers switch to.
+func (s *Service) WithModel(model func() string) *Service {
+	s.samModel = model
+	return s
 }
 
 // currentModel is the SAM model of the most recently seen GPU worker.

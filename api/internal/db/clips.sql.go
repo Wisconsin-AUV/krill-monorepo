@@ -28,8 +28,14 @@ func (q *Queries) AddClipFrames(ctx context.Context, id int64) (int64, error) {
 const clearClipEmbeddings = `-- name: ClearClipEmbeddings :one
 UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_cleared_at = now()
 WHERE id = $1
+    AND ($2::text[] IS NULL OR (embedded_at IS NOT NULL AND embed_model <> ALL($2::text[])))
 RETURNING video_id, start_frame, frame_count
 `
+
+type ClearClipEmbeddingsParams struct {
+	ID   int64    `json:"id"`
+	Keep []string `json:"keep"`
+}
 
 type ClearClipEmbeddingsRow struct {
 	VideoID    int64 `json:"video_id"`
@@ -37,9 +43,10 @@ type ClearClipEmbeddingsRow struct {
 	FrameCount int32 `json:"frame_count"`
 }
 
-// Includes clips in the trash, whose embeddings stay in storage too.
-func (q *Queries) ClearClipEmbeddings(ctx context.Context, id int64) (ClearClipEmbeddingsRow, error) {
-	row := q.db.QueryRow(ctx, clearClipEmbeddings, id)
+// Includes clips in the trash, whose embeddings stay in storage too. With
+// @keep set, only a clip embedded with none of those models is cleared.
+func (q *Queries) ClearClipEmbeddings(ctx context.Context, arg ClearClipEmbeddingsParams) (ClearClipEmbeddingsRow, error) {
+	row := q.db.QueryRow(ctx, clearClipEmbeddings, arg.ID, arg.Keep)
 	var i ClearClipEmbeddingsRow
 	err := row.Scan(&i.VideoID, &i.StartFrame, &i.FrameCount)
 	return i, err
@@ -154,6 +161,49 @@ func (q *Queries) ListClipFrames(ctx context.Context, clipID int64) ([]Frame, er
 			&i.TimestampNs,
 			&i.AngularRate,
 			&i.Blurry,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOldModelClips = `-- name: ListOldModelClips :many
+SELECT id, video_id, start_frame, frame_count, embed_model
+FROM clips
+WHERE embedded_at IS NOT NULL AND embed_model <> ALL($1::text[])
+ORDER BY video_id, start_frame
+`
+
+type ListOldModelClipsRow struct {
+	ID         int64  `json:"id"`
+	VideoID    int64  `json:"video_id"`
+	StartFrame int32  `json:"start_frame"`
+	FrameCount int32  `json:"frame_count"`
+	EmbedModel string `json:"embed_model"`
+}
+
+// Clips embedded with none of the models in @keep, including those in the
+// trash or in a trashed video, whose embeddings stay in storage too.
+func (q *Queries) ListOldModelClips(ctx context.Context, keep []string) ([]ListOldModelClipsRow, error) {
+	rows, err := q.db.Query(ctx, listOldModelClips, keep)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOldModelClipsRow
+	for rows.Next() {
+		var i ListOldModelClipsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VideoID,
+			&i.StartFrame,
+			&i.FrameCount,
+			&i.EmbedModel,
 		); err != nil {
 			return nil, err
 		}
