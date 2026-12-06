@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riverqueue/river"
 
 	"github.com/wauv/krill/api/internal/db"
@@ -36,25 +38,37 @@ type Beginner interface {
 // before the clear throws its result away. Call it outside a transaction, or
 // a rollback leaves the clip marked embedded without its embeddings.
 func Clear(ctx context.Context, conn Beginner, store Objects, clipID int64) (int64, error) {
-	freed, _, err := clearClip(ctx, conn, store, clipID, nil)
+	freed, _, err := clearClip(ctx, conn, store, clipID, only{})
 	return freed, err
 }
 
-// clearClip is Clear, or ClearOldModel when keep is set. cleared is false
-// when it left the clip alone.
-func clearClip(ctx context.Context, conn Beginner, store Objects, clipID int64, keep []string) (freed int64, cleared bool, err error) {
+// only limits clearClip to a clip embedded with none of keep's models, or
+// to one whose embeddings were last used before usedBefore. Either limit
+// also spares a clip with an embed job queued or running.
+type only struct {
+	keep       []string
+	usedBefore time.Time
+}
+
+// clearClip is Clear limited by o. cleared is false when it left the clip
+// alone.
+func clearClip(ctx context.Context, conn Beginner, store Objects, clipID int64, o only) (freed int64, cleared bool, err error) {
 	tx, err := conn.Begin(ctx)
 	if err != nil {
 		return 0, false, fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if keep != nil {
+	if o.keep != nil || !o.usedBefore.IsZero() {
 		busy, err := embedQueued(ctx, tx, clipID)
 		if err != nil || busy {
 			return 0, false, err
 		}
 	}
-	c, err := db.New(tx).ClearClipEmbeddings(ctx, db.ClearClipEmbeddingsParams{ID: clipID, Keep: keep})
+	c, err := db.New(tx).ClearClipEmbeddings(ctx, db.ClearClipEmbeddingsParams{
+		ID:         clipID,
+		Keep:       o.keep,
+		UsedBefore: pgtype.Timestamptz{Time: o.usedBefore, Valid: !o.usedBefore.IsZero()},
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, nil
 	}

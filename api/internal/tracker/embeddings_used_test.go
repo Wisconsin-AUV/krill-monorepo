@@ -78,7 +78,7 @@ func TestTaskFramesRecordsEmbeddingsUsedHourly(t *testing.T) {
 	}
 
 	if n, err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{ID: clipID, EmbedModel: "sam"}); err != nil || n != 1 {
-		t.Fatal(err)
+		t.Fatalf("marking the clip embedded changed %d rows, err %v", n, err)
 	}
 	if e, u := used(); !u.Valid || !u.Time.Equal(e.Time) {
 		t.Fatalf("after embedding, used at %v, want the embed time %v", u, e.Time)

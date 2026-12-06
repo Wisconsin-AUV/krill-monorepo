@@ -30,11 +30,21 @@ WHERE id = @id AND embeddings_cleared_at IS NOT DISTINCT FROM sqlc.narg(cleared_
 
 -- name: ClearClipEmbeddings :one
 -- Includes clips in the trash, whose embeddings stay in storage too. With
--- @keep set, only a clip embedded with none of those models is cleared.
-UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_cleared_at = now()
+-- @keep set, only a clip embedded with none of those models is cleared, and
+-- with @used_before set, only one whose embeddings were last used before it.
+UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_used_at = NULL, embeddings_cleared_at = now()
 WHERE id = @id
     AND (sqlc.narg(keep)::text[] IS NULL OR (embedded_at IS NOT NULL AND embed_model <> ALL(sqlc.narg(keep)::text[])))
+    AND (sqlc.narg(used_before)::timestamptz IS NULL OR embeddings_used_at < sqlc.narg(used_before))
 RETURNING video_id, start_frame, frame_count;
+
+-- name: ListUnusedClips :many
+-- Embedded clips whose embeddings were last used before @used_before, least
+-- recently used first, including those in the trash or in a trashed video.
+SELECT id, video_id, start_frame, frame_count, embeddings_used_at
+FROM clips
+WHERE embedded_at IS NOT NULL AND embeddings_used_at < @used_before
+ORDER BY embeddings_used_at, id;
 
 -- name: ListOldModelClips :many
 -- Clips embedded with none of the models in @keep, including those in the

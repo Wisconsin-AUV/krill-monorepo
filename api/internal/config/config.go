@@ -58,6 +58,9 @@ type Config struct {
 	// EmbedAtIngest has the GPU worker compute SAM image embeddings for every
 	// clip after ingest, as long as some worker token exists.
 	EmbedAtIngest bool
+	// EmbedRetentionDays is how long a clip's embeddings are kept after they
+	// were last used. 0 keeps them however long they go unused.
+	EmbedRetentionDays int
 	// ClientIPHeader is trusted for the client's address when set. Only set it
 	// when every request comes through the proxy that writes it.
 	ClientIPHeader string
@@ -164,6 +167,7 @@ func Parse(lookup Lookup) (Config, error) {
 		SlackTeamID:           p.str("KRILL_SLACK_TEAM_ID"),
 		WorkerToken:           p.str("KRILL_WORKER_TOKEN"),
 		EmbedAtIngest:         p.bool("KRILL_EMBED_AT_INGEST"),
+		EmbedRetentionDays:    p.int("KRILL_EMBED_RETENTION_DAYS"),
 		ClientIPHeader:        p.str("KRILL_CLIENT_IP_HEADER"),
 		GoldReviewThreshold:   p.float("KRILL_GOLD_REVIEW_THRESHOLD"),
 		GoldReviewMinAttempts: p.int("KRILL_GOLD_REVIEW_MIN_ATTEMPTS"),
@@ -217,6 +221,9 @@ func (c Config) validate() error {
 	}
 	if c.TrashRetentionDays < 0 {
 		return invalid("KRILL_TRASH_RETENTION_DAYS", "must not be negative")
+	}
+	if c.EmbedRetentionDays < 0 {
+		return invalid("KRILL_EMBED_RETENTION_DAYS", "must not be negative")
 	}
 	if err := c.validatePipeline(); err != nil {
 		return err

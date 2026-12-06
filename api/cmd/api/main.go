@@ -230,6 +230,9 @@ func run(logHub *logs.Hub) error {
 	river.AddWorker(workers, tracker.NewExemplarWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewEmbedWorker(pool, store, dispatcher))
 	river.AddWorker(workers, embedding.NewDeleteWorker(pool, store))
+	river.AddWorker(workers, embedding.NewCleanupWorker(pool, store,
+		func() int { return live.Load().cfg.EmbedRetentionDays },
+		func() ([]string, error) { return embedding.CurrentModels(nodes.Workers(), live.Load().cfg.SamModel) }))
 	river.AddWorker(workers, tracker.NewOrientWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewDepthWorker(pool, store, dispatcher))
 	river.AddWorker(workers, boxsize.NewWorker(pool, store))
@@ -271,6 +274,7 @@ func run(logHub *logs.Hub) error {
 				return backup.ScheduleArgs{}, nil
 			}, &river.PeriodicJobOpts{RunOnStart: true}),
 			trash.AutoPurgeJob(),
+			embedding.CleanupJob(),
 			ingest.BlurJob(),
 		}, pipeline.PeriodicJobs()...),
 	})
