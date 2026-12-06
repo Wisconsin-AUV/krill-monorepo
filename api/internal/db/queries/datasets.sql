@@ -30,7 +30,7 @@ UPDATE datasets SET status = 'failed', error = 'Export was interrupted by an API
 WHERE status = 'running';
 
 -- name: ListExportVideos :many
-SELECT id, name, split FROM videos
+SELECT id, name, split, field_of_view FROM videos
 WHERE status = 'ready'
     AND deleted_at IS NULL
     AND (cardinality(sqlc.arg('video_ids')::bigint[]) = 0 OR id = ANY(sqlc.arg('video_ids')::bigint[]))

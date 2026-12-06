@@ -26,10 +26,10 @@ func distinct(i int) uint64 { return uint64(i) * 0x5555_5555_5555_5555 } //nolin
 
 func TestBuildFiltersFrames(t *testing.T) {
 	types := []LabelType{
-		{ID: 1, Name: "gate"},
-		{ID: 2, Name: "hole", Attributes: []taxonomy.Attribute{{Name: "size", Options: []string{"big", "small"}}}},
+		{ID: 1, Name: "gate", Size: 3},
+		{ID: 2, Name: "hole", Size: 0.2, Attributes: []taxonomy.Attribute{{Name: "size", Options: []string{"big", "small"}}}},
 	}
-	videos := []Video{{ID: 1, Name: "a", Split: "train"}}
+	videos := []Video{{ID: 1, Name: "a", Split: "train", FieldOfView: 72}, {ID: 2, Name: "empty"}}
 	fs := frames(1, 10, 7, "labeled", distinct)
 	fs[5].Status = "unlabeled"
 	boxes := []Box{
@@ -44,6 +44,12 @@ func TestBuildFiltersFrames(t *testing.T) {
 
 	if got, want := p.Classes, []string{"gate", "hole-big", "hole-small"}; len(got) != len(want) || got[2] != want[2] {
 		t.Fatalf("classes = %v, want %v", got, want)
+	}
+	if want := []float64{3, 0.2, 0.2}; !slices.Equal(p.ClassSizes, want) {
+		t.Errorf("class sizes = %v, want %v", p.ClassSizes, want)
+	}
+	if len(p.Videos) != 1 || p.Videos[0].FieldOfView != 72 {
+		t.Errorf("videos = %+v, want only the one with frames", p.Videos)
 	}
 	s := p.Stats
 	if s.TrainImages != 3 || s.UnlabeledFrames != 1 || s.IncompleteFrames != 1 || s.UnverifiedFrames != 2 {

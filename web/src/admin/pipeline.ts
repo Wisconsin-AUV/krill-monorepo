@@ -126,10 +126,47 @@ export const augmentationFields: {
   { key: 'distractors', label: 'Distractors', min: 0, max: 1, step: 'any' },
 ]
 
+// The underwater model's constants, one row per constant in B, G, R order as
+// the worker loads images, then the range of d and how much farther objects
+// of known size are shown. The API fills in our pool's for any left unset.
+export const waterFields: typeof augmentationFields = [
+  { key: 'waterAttenuationB', label: 'Attenuation B (1/m)', min: 0, max: 10, step: 'any' },
+  { key: 'waterAttenuationG', label: 'Attenuation G (1/m)', min: 0, max: 10, step: 'any' },
+  { key: 'waterAttenuationR', label: 'Attenuation R (1/m)', min: 0, max: 10, step: 'any' },
+  { key: 'waterBackscatterB', label: 'Backscatter B (1/m)', min: 0, max: 10, step: 'any' },
+  { key: 'waterBackscatterG', label: 'Backscatter G (1/m)', min: 0, max: 10, step: 'any' },
+  { key: 'waterBackscatterR', label: 'Backscatter R (1/m)', min: 0, max: 10, step: 'any' },
+  { key: 'waterVeilingLightB', label: 'Veiling light B', min: 0, max: 1, step: 'any' },
+  { key: 'waterVeilingLightG', label: 'Veiling light G', min: 0, max: 1, step: 'any' },
+  { key: 'waterVeilingLightR', label: 'Veiling light R', min: 0, max: 1, step: 'any' },
+  { key: 'waterDistanceMin', label: 'Distance min (m)', min: 0, max: 100, step: 'any' },
+  { key: 'waterDistanceMax', label: 'Distance max (m)', min: 0, max: 100, step: 'any' },
+  { key: 'waterFartherMax', label: 'Farther max (×)', min: 0, max: 10, step: 'any' },
+]
+
 export function augmentationValues(a: Augmentation | undefined) {
   const out = {} as AugmentationValues
-  for (const f of augmentationFields) out[f.key] = float32(a?.[f.key] ?? 0)
+  for (const f of [...augmentationFields, ...waterFields]) out[f.key] = float32(a?.[f.key] ?? 0)
   return out
+}
+
+export function waterSummary(a: Augmentation) {
+  if (a.waterAttenuationB === undefined) return undefined
+  const bgr = (b?: number, g?: number, r?: number) =>
+    [b, g, r].map((v) => float32(v ?? 0)).join('/')
+  return [
+    `β_attn ${bgr(a.waterAttenuationB, a.waterAttenuationG, a.waterAttenuationR)}`,
+    `β_bs ${bgr(a.waterBackscatterB, a.waterBackscatterG, a.waterBackscatterR)}`,
+    `B_inf ${bgr(a.waterVeilingLightB, a.waterVeilingLightG, a.waterVeilingLightR)} (B/G/R)`,
+    `d ${float32(a.waterDistanceMin ?? 0)}–${float32(a.waterDistanceMax ?? 0)} m`,
+    a.waterFartherMax === undefined
+      ? undefined
+      : a.waterFartherMax > 0
+        ? `objects up to ×${float32(a.waterFartherMax)} as far`
+        : 'd even for every image',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function augmentationSummary(a: Augmentation) {
