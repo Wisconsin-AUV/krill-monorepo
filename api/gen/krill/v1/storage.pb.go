@@ -620,6 +620,71 @@ func (x *StorageScan) GetCleanup() *StorageCleanup {
 	return nil
 }
 
+// EmbeddingUsage is what clips' SAM embeddings take, against the cap.
+type EmbeddingUsage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Recorded as each clip was embedded, so unlike a scan it leaves out
+	// objects that belong to no embedded clip.
+	Bytes uint64 `protobuf:"varint,1,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// Embedded clips, including those in the trash.
+	Clips int64 `protobuf:"varint,2,opt,name=clips,proto3" json:"clips,omitempty"`
+	// 0 when there is no cap.
+	CapBytes      uint64 `protobuf:"varint,3,opt,name=cap_bytes,json=capBytes,proto3" json:"cap_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbeddingUsage) Reset() {
+	*x = EmbeddingUsage{}
+	mi := &file_krill_v1_storage_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingUsage) ProtoMessage() {}
+
+func (x *EmbeddingUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_storage_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingUsage.ProtoReflect.Descriptor instead.
+func (*EmbeddingUsage) Descriptor() ([]byte, []int) {
+	return file_krill_v1_storage_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *EmbeddingUsage) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *EmbeddingUsage) GetClips() int64 {
+	if x != nil {
+		return x.Clips
+	}
+	return 0
+}
+
+func (x *EmbeddingUsage) GetCapBytes() uint64 {
+	if x != nil {
+		return x.CapBytes
+	}
+	return 0
+}
+
 type GetStorageReportRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -628,7 +693,7 @@ type GetStorageReportRequest struct {
 
 func (x *GetStorageReportRequest) Reset() {
 	*x = GetStorageReportRequest{}
-	mi := &file_krill_v1_storage_proto_msgTypes[5]
+	mi := &file_krill_v1_storage_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -640,7 +705,7 @@ func (x *GetStorageReportRequest) String() string {
 func (*GetStorageReportRequest) ProtoMessage() {}
 
 func (x *GetStorageReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_storage_proto_msgTypes[5]
+	mi := &file_krill_v1_storage_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -653,7 +718,7 @@ func (x *GetStorageReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStorageReportRequest.ProtoReflect.Descriptor instead.
 func (*GetStorageReportRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_storage_proto_rawDescGZIP(), []int{5}
+	return file_krill_v1_storage_proto_rawDescGZIP(), []int{6}
 }
 
 type GetStorageReportResponse struct {
@@ -663,14 +728,15 @@ type GetStorageReportResponse struct {
 	// The latest finished scan, when scan is still queued or running.
 	Previous *StorageScan `protobuf:"bytes,2,opt,name=previous,proto3" json:"previous,omitempty"`
 	// The largest orphans of the scan shown.
-	Orphans       []*Orphan `protobuf:"bytes,3,rep,name=orphans,proto3" json:"orphans,omitempty"`
+	Orphans       []*Orphan       `protobuf:"bytes,3,rep,name=orphans,proto3" json:"orphans,omitempty"`
+	Embeddings    *EmbeddingUsage `protobuf:"bytes,4,opt,name=embeddings,proto3" json:"embeddings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetStorageReportResponse) Reset() {
 	*x = GetStorageReportResponse{}
-	mi := &file_krill_v1_storage_proto_msgTypes[6]
+	mi := &file_krill_v1_storage_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -682,7 +748,7 @@ func (x *GetStorageReportResponse) String() string {
 func (*GetStorageReportResponse) ProtoMessage() {}
 
 func (x *GetStorageReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_storage_proto_msgTypes[6]
+	mi := &file_krill_v1_storage_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -695,7 +761,7 @@ func (x *GetStorageReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStorageReportResponse.ProtoReflect.Descriptor instead.
 func (*GetStorageReportResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_storage_proto_rawDescGZIP(), []int{6}
+	return file_krill_v1_storage_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetStorageReportResponse) GetScan() *StorageScan {
@@ -719,6 +785,13 @@ func (x *GetStorageReportResponse) GetOrphans() []*Orphan {
 	return nil
 }
 
+func (x *GetStorageReportResponse) GetEmbeddings() *EmbeddingUsage {
+	if x != nil {
+		return x.Embeddings
+	}
+	return nil
+}
+
 type ScanStorageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -727,7 +800,7 @@ type ScanStorageRequest struct {
 
 func (x *ScanStorageRequest) Reset() {
 	*x = ScanStorageRequest{}
-	mi := &file_krill_v1_storage_proto_msgTypes[7]
+	mi := &file_krill_v1_storage_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -739,7 +812,7 @@ func (x *ScanStorageRequest) String() string {
 func (*ScanStorageRequest) ProtoMessage() {}
 
 func (x *ScanStorageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_storage_proto_msgTypes[7]
+	mi := &file_krill_v1_storage_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -752,7 +825,7 @@ func (x *ScanStorageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanStorageRequest.ProtoReflect.Descriptor instead.
 func (*ScanStorageRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_storage_proto_rawDescGZIP(), []int{7}
+	return file_krill_v1_storage_proto_rawDescGZIP(), []int{8}
 }
 
 type ScanStorageResponse struct {
@@ -764,7 +837,7 @@ type ScanStorageResponse struct {
 
 func (x *ScanStorageResponse) Reset() {
 	*x = ScanStorageResponse{}
-	mi := &file_krill_v1_storage_proto_msgTypes[8]
+	mi := &file_krill_v1_storage_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -776,7 +849,7 @@ func (x *ScanStorageResponse) String() string {
 func (*ScanStorageResponse) ProtoMessage() {}
 
 func (x *ScanStorageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_storage_proto_msgTypes[8]
+	mi := &file_krill_v1_storage_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -789,7 +862,7 @@ func (x *ScanStorageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanStorageResponse.ProtoReflect.Descriptor instead.
 func (*ScanStorageResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_storage_proto_rawDescGZIP(), []int{8}
+	return file_krill_v1_storage_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ScanStorageResponse) GetScan() *StorageScan {
@@ -809,7 +882,7 @@ type CleanUpStorageRequest struct {
 
 func (x *CleanUpStorageRequest) Reset() {
 	*x = CleanUpStorageRequest{}
-	mi := &file_krill_v1_storage_proto_msgTypes[9]
+	mi := &file_krill_v1_storage_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -821,7 +894,7 @@ func (x *CleanUpStorageRequest) String() string {
 func (*CleanUpStorageRequest) ProtoMessage() {}
 
 func (x *CleanUpStorageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_storage_proto_msgTypes[9]
+	mi := &file_krill_v1_storage_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -834,7 +907,7 @@ func (x *CleanUpStorageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CleanUpStorageRequest.ProtoReflect.Descriptor instead.
 func (*CleanUpStorageRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_storage_proto_rawDescGZIP(), []int{9}
+	return file_krill_v1_storage_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CleanUpStorageRequest) GetScanId() int64 {
@@ -853,7 +926,7 @@ type CleanUpStorageResponse struct {
 
 func (x *CleanUpStorageResponse) Reset() {
 	*x = CleanUpStorageResponse{}
-	mi := &file_krill_v1_storage_proto_msgTypes[10]
+	mi := &file_krill_v1_storage_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -865,7 +938,7 @@ func (x *CleanUpStorageResponse) String() string {
 func (*CleanUpStorageResponse) ProtoMessage() {}
 
 func (x *CleanUpStorageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_storage_proto_msgTypes[10]
+	mi := &file_krill_v1_storage_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -878,7 +951,7 @@ func (x *CleanUpStorageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CleanUpStorageResponse.ProtoReflect.Descriptor instead.
 func (*CleanUpStorageResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_storage_proto_rawDescGZIP(), []int{10}
+	return file_krill_v1_storage_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CleanUpStorageResponse) GetScan() *StorageScan {
@@ -942,12 +1015,19 @@ const file_krill_v1_storage_proto_rawDesc = "" +
 	"categories\x18\a \x03(\v2\x18.krill.v1.ObjectCategoryR\n" +
 	"categories\x12,\n" +
 	"\x06videos\x18\b \x03(\v2\x14.krill.v1.VideoUsageR\x06videos\x122\n" +
-	"\acleanup\x18\t \x01(\v2\x18.krill.v1.StorageCleanupR\acleanup\"\x19\n" +
-	"\x17GetStorageReportRequest\"\xa4\x01\n" +
+	"\acleanup\x18\t \x01(\v2\x18.krill.v1.StorageCleanupR\acleanup\"Y\n" +
+	"\x0eEmbeddingUsage\x12\x14\n" +
+	"\x05bytes\x18\x01 \x01(\x04R\x05bytes\x12\x14\n" +
+	"\x05clips\x18\x02 \x01(\x03R\x05clips\x12\x1b\n" +
+	"\tcap_bytes\x18\x03 \x01(\x04R\bcapBytes\"\x19\n" +
+	"\x17GetStorageReportRequest\"\xde\x01\n" +
 	"\x18GetStorageReportResponse\x12)\n" +
 	"\x04scan\x18\x01 \x01(\v2\x15.krill.v1.StorageScanR\x04scan\x121\n" +
 	"\bprevious\x18\x02 \x01(\v2\x15.krill.v1.StorageScanR\bprevious\x12*\n" +
-	"\aorphans\x18\x03 \x03(\v2\x10.krill.v1.OrphanR\aorphans\"\x14\n" +
+	"\aorphans\x18\x03 \x03(\v2\x10.krill.v1.OrphanR\aorphans\x128\n" +
+	"\n" +
+	"embeddings\x18\x04 \x01(\v2\x18.krill.v1.EmbeddingUsageR\n" +
+	"embeddings\"\x14\n" +
 	"\x12ScanStorageRequest\"@\n" +
 	"\x13ScanStorageResponse\x12)\n" +
 	"\x04scan\x18\x01 \x01(\v2\x15.krill.v1.StorageScanR\x04scan\"0\n" +
@@ -992,7 +1072,7 @@ func file_krill_v1_storage_proto_rawDescGZIP() []byte {
 }
 
 var file_krill_v1_storage_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_krill_v1_storage_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_krill_v1_storage_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_krill_v1_storage_proto_goTypes = []any{
 	(ObjectKind)(0),                  // 0: krill.v1.ObjectKind
 	(JobStatus)(0),                   // 1: krill.v1.JobStatus
@@ -1001,42 +1081,44 @@ var file_krill_v1_storage_proto_goTypes = []any{
 	(*Orphan)(nil),                   // 4: krill.v1.Orphan
 	(*StorageCleanup)(nil),           // 5: krill.v1.StorageCleanup
 	(*StorageScan)(nil),              // 6: krill.v1.StorageScan
-	(*GetStorageReportRequest)(nil),  // 7: krill.v1.GetStorageReportRequest
-	(*GetStorageReportResponse)(nil), // 8: krill.v1.GetStorageReportResponse
-	(*ScanStorageRequest)(nil),       // 9: krill.v1.ScanStorageRequest
-	(*ScanStorageResponse)(nil),      // 10: krill.v1.ScanStorageResponse
-	(*CleanUpStorageRequest)(nil),    // 11: krill.v1.CleanUpStorageRequest
-	(*CleanUpStorageResponse)(nil),   // 12: krill.v1.CleanUpStorageResponse
-	(*timestamppb.Timestamp)(nil),    // 13: google.protobuf.Timestamp
+	(*EmbeddingUsage)(nil),           // 7: krill.v1.EmbeddingUsage
+	(*GetStorageReportRequest)(nil),  // 8: krill.v1.GetStorageReportRequest
+	(*GetStorageReportResponse)(nil), // 9: krill.v1.GetStorageReportResponse
+	(*ScanStorageRequest)(nil),       // 10: krill.v1.ScanStorageRequest
+	(*ScanStorageResponse)(nil),      // 11: krill.v1.ScanStorageResponse
+	(*CleanUpStorageRequest)(nil),    // 12: krill.v1.CleanUpStorageRequest
+	(*CleanUpStorageResponse)(nil),   // 13: krill.v1.CleanUpStorageResponse
+	(*timestamppb.Timestamp)(nil),    // 14: google.protobuf.Timestamp
 }
 var file_krill_v1_storage_proto_depIdxs = []int32{
 	0,  // 0: krill.v1.ObjectCategory.kind:type_name -> krill.v1.ObjectKind
 	0,  // 1: krill.v1.Orphan.kind:type_name -> krill.v1.ObjectKind
-	13, // 2: krill.v1.Orphan.modified_at:type_name -> google.protobuf.Timestamp
+	14, // 2: krill.v1.Orphan.modified_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: krill.v1.StorageCleanup.status:type_name -> krill.v1.JobStatus
-	13, // 4: krill.v1.StorageCleanup.finished_at:type_name -> google.protobuf.Timestamp
+	14, // 4: krill.v1.StorageCleanup.finished_at:type_name -> google.protobuf.Timestamp
 	1,  // 5: krill.v1.StorageScan.status:type_name -> krill.v1.JobStatus
-	13, // 6: krill.v1.StorageScan.created_at:type_name -> google.protobuf.Timestamp
-	13, // 7: krill.v1.StorageScan.finished_at:type_name -> google.protobuf.Timestamp
+	14, // 6: krill.v1.StorageScan.created_at:type_name -> google.protobuf.Timestamp
+	14, // 7: krill.v1.StorageScan.finished_at:type_name -> google.protobuf.Timestamp
 	2,  // 8: krill.v1.StorageScan.categories:type_name -> krill.v1.ObjectCategory
 	3,  // 9: krill.v1.StorageScan.videos:type_name -> krill.v1.VideoUsage
 	5,  // 10: krill.v1.StorageScan.cleanup:type_name -> krill.v1.StorageCleanup
 	6,  // 11: krill.v1.GetStorageReportResponse.scan:type_name -> krill.v1.StorageScan
 	6,  // 12: krill.v1.GetStorageReportResponse.previous:type_name -> krill.v1.StorageScan
 	4,  // 13: krill.v1.GetStorageReportResponse.orphans:type_name -> krill.v1.Orphan
-	6,  // 14: krill.v1.ScanStorageResponse.scan:type_name -> krill.v1.StorageScan
-	6,  // 15: krill.v1.CleanUpStorageResponse.scan:type_name -> krill.v1.StorageScan
-	7,  // 16: krill.v1.StorageService.GetStorageReport:input_type -> krill.v1.GetStorageReportRequest
-	9,  // 17: krill.v1.StorageService.ScanStorage:input_type -> krill.v1.ScanStorageRequest
-	11, // 18: krill.v1.StorageService.CleanUpStorage:input_type -> krill.v1.CleanUpStorageRequest
-	8,  // 19: krill.v1.StorageService.GetStorageReport:output_type -> krill.v1.GetStorageReportResponse
-	10, // 20: krill.v1.StorageService.ScanStorage:output_type -> krill.v1.ScanStorageResponse
-	12, // 21: krill.v1.StorageService.CleanUpStorage:output_type -> krill.v1.CleanUpStorageResponse
-	19, // [19:22] is the sub-list for method output_type
-	16, // [16:19] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	7,  // 14: krill.v1.GetStorageReportResponse.embeddings:type_name -> krill.v1.EmbeddingUsage
+	6,  // 15: krill.v1.ScanStorageResponse.scan:type_name -> krill.v1.StorageScan
+	6,  // 16: krill.v1.CleanUpStorageResponse.scan:type_name -> krill.v1.StorageScan
+	8,  // 17: krill.v1.StorageService.GetStorageReport:input_type -> krill.v1.GetStorageReportRequest
+	10, // 18: krill.v1.StorageService.ScanStorage:input_type -> krill.v1.ScanStorageRequest
+	12, // 19: krill.v1.StorageService.CleanUpStorage:input_type -> krill.v1.CleanUpStorageRequest
+	9,  // 20: krill.v1.StorageService.GetStorageReport:output_type -> krill.v1.GetStorageReportResponse
+	11, // 21: krill.v1.StorageService.ScanStorage:output_type -> krill.v1.ScanStorageResponse
+	13, // 22: krill.v1.StorageService.CleanUpStorage:output_type -> krill.v1.CleanUpStorageResponse
+	20, // [20:23] is the sub-list for method output_type
+	17, // [17:20] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_krill_v1_storage_proto_init() }
@@ -1050,7 +1132,7 @@ func file_krill_v1_storage_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_krill_v1_storage_proto_rawDesc), len(file_krill_v1_storage_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
