@@ -93,3 +93,10 @@ To replace the agent's keypoints with a person's:
 4. Run the Tracking check on both types in Admin > Keypoints and `zed.sh` again, and replace the numbers above. A new first box asks SAM again, on the GPU.
 
 For the in-app check in production, the signs need the same keypoints there: in Admin > Label types, give `gate_sos` and `gate_hammer` the five keypoints and the quad above.
+
+## Tracking in 3D from both eyes
+
+`stereo.sh` is a spike that tracks the same signs as one rigid rectangle in 3D, using the right eye for depth, and scores it beside `zed.sh`'s results on the same boxes. [stereo.md](stereo.md) has the results and a recommendation. It needs the right eye's corrected frames, the import's `camera.json`, `zed.sh`'s masks, and `zed.sh --json`'s output:
+
+    FRAMES=<left frames> RIGHT=<right frames> CAMERA=<camera.json> CACHE=<masks> \
+        BASELINE=<zed.sh --json output> scripts/keypoints/stereo.sh [--mono] [--size first|W,H] [--corners]
