@@ -286,6 +286,8 @@ type Querier interface {
 	// are found on each frame on their own, so they can't drift.
 	ListExportAnnotations(ctx context.Context, videoIds []int64) ([]ListExportAnnotationsRow, error)
 	ListExportFrames(ctx context.Context, videoIds []int64) ([]ListExportFramesRow, error)
+	// A video is stereo when its profile rectified both eyes, so a point lies on
+	// the same row of each.
 	ListExportVideos(ctx context.Context, videoIds []int64) ([]ListExportVideosRow, error)
 	ListFrameBoxes(ctx context.Context, frameID int64) ([]ListFrameBoxesRow, error)
 	// Matches what the dataset export treats as labels on a done frame, so
@@ -336,6 +338,9 @@ type Querier interface {
 	ListReextractStats(ctx context.Context, ids []int64) ([]ListReextractStatsRow, error)
 	ListRejectedPrelabels(ctx context.Context, frameIds []int64) ([]ListRejectedPrelabelsRow, error)
 	ListRejectedPrelabelsToMove(ctx context.Context, videoID int64) ([]ListRejectedPrelabelsToMoveRow, error)
+	// Right-eye boxes found from each box as it is now, on the frames its video's
+	// profile corrected.
+	ListRightEyeBoxes(ctx context.Context, videoIds []int64) ([]ListRightEyeBoxesRow, error)
 	// The trial boxes on the frames ListRunTrialFrames returns, at or above the
 	// threshold.
 	ListRunTrialBoxes(ctx context.Context, arg ListRunTrialBoxesParams) ([]ListRunTrialBoxesRow, error)
@@ -473,6 +478,8 @@ type Querier interface {
 	RevokeInvite(ctx context.Context, id int64) (Invite, error)
 	RevokeWorkerToken(ctx context.Context, id int64) (WorkerToken, error)
 	RunModelTrial(ctx context.Context, arg RunModelTrialParams) (int64, error)
+	// Boxes deleted while the worker looked for them are skipped.
+	SaveRightEyeBox(ctx context.Context, arg SaveRightEyeBoxParams) error
 	ScanBackups(ctx context.Context) ([]ScanBackupsRow, error)
 	ScanDatasets(ctx context.Context) ([]ScanDatasetsRow, error)
 	ScanDistractors(ctx context.Context) ([]ScanDistractorsRow, error)

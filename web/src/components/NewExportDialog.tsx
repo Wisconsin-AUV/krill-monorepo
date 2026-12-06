@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
 import { Checkbox, CheckboxField } from '@/components/ui/Checkbox'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
-import { Field, FieldGroup, Fieldset, Label, Legend } from '@/components/ui/Fieldset'
+import { Description, Field, FieldGroup, Fieldset, Label, Legend } from '@/components/ui/Fieldset'
 import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { Select } from '@/components/ui/Select'
@@ -62,6 +62,7 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
   const [dedupDistance, setDedupDistance] = useState(defaults.dedupDistance || 4)
   const [videoIds, setVideoIds] = useState<bigint[] | null>(null)
   const [copies, setCopies] = useState(defaults.augmentedCopies)
+  const [rightEye, setRightEye] = useState(defaults.rightEye)
   const [augmentation, setAugmentation] = useState(() => augmentationValues(defaults.augmentation))
 
   const { data: videoData } = useQuery(VideoService.method.listVideos, {})
@@ -76,6 +77,7 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
     videoIds: videoIds ?? [],
     augmentedCopies: copies,
     augmentation: create(AugmentationSchema, augmentation),
+    rightEye,
   })
   const valid =
     Number.isInteger(copies) &&
@@ -170,6 +172,14 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
               </Select>
             )}
           </Fieldset>
+          <CheckboxField>
+            <Checkbox checked={rightEye} onChange={setRightEye} color="sky" />
+            <Label>Add right-eye frames</Label>
+            <Description>
+              Stereo videos also export each frame's right eye, with its boxes found there by the
+              GPU worker.
+            </Description>
+          </CheckboxField>
           <NumberField
             label="Augmented copies"
             value={copies}

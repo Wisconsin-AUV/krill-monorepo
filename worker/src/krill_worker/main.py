@@ -34,6 +34,7 @@ from krill_worker.pipeline import YoloModels, run_inspect, run_prelabel, run_pre
 from krill_worker.prelabelers import Frame
 from krill_worker.prelabelers.plugins import PLUGINS
 from krill_worker.stats import accelerator, gpu_stats
+from krill_worker.stereo import Dropped, Found, Rect, find, pixel_rect
 from krill_worker.track import (
     Box,
     BoxPrompt,
@@ -332,6 +333,96 @@ def run_fit_keypoints(
     )
 
 
+def right_eye_box(
+    box: annotation_pb2.Box, found: Found, shape: tuple[int, ...]
+) -> annotation_pb2.Box:
+    """box moved to the right eye as found says."""
+    w = shape[1]
+
+    def move(x: float) -> float:
+        return x - found.shift_at(x * w) / w
+
+    x0, x1 = move(box.x), move(box.x + box.width)
+    if found.right_edge is not None:
+        x1 = found.right_edge / w
+    out = annotation_pb2.Box(x=x0, y=box.y, width=x1 - x0, height=box.height)
+    for c in box.corners:
+        out.corners.append(annotation_pb2.Point(x=move(c.x), y=c.y))
+    if found.keypoints is not None:
+        out.keypoints.extend(keypoints_proto(found.keypoints, shape))
+    return out
+
+
+def run_stereo(
+    api: Api,
+    tracker: Tracker,
+    task: worker_pb2.StereoTask,
+    cancelled: Callable[[], bool] = never,
+) -> None:
+    """Find each box of a frame's left eye in its right eye, at full size since
+    the rows have to line up to a pixel."""
+
+    def load(f: worker_pb2.StereoFrame) -> tuple[Frame, Frame]:
+        return decode_frame(fetch(f.left_url), None), decode_frame(fetch(f.right_url), None)
+
+    def segment(frame: Frame, rects: Sequence[Rect]) -> list[Mask | None]:
+        h, w = frame.shape[:2]
+        prompts: list[Prompt] = [
+            BoxPrompt((x0 / w, y0 / h, (x1 - x0) / w, (y1 - y0) / h)) for x0, y0, x1, y1 in rects
+        ]
+        return tracker.segment(frame, prompts) if prompts else []
+
+    start = last_report = time.monotonic()
+    batch: list[worker_pb2.StereoMatch] = []
+    found = total = 0
+    for f, (left, right) in zip(task.frames, prefetch(load, task.frames), strict=True):
+        if cancelled():
+            raise TaskCancelledError
+        if left.shape != right.shape:
+            raise ValueError(f"frame {f.frame_id}'s eyes differ in size")
+        shape = left.shape
+        rects = [pixel_rect((b.box.x, b.box.y, b.box.width, b.box.height), shape) for b in f.boxes]
+        points = [
+            from_proto(b.box.keypoints, len(b.box.keypoints), shape) if b.box.keypoints else None
+            for b in f.boxes
+        ]
+        for b, res in zip(f.boxes, find(left, right, rects, points, segment), strict=True):
+            total += 1
+            if isinstance(res, Dropped):
+                batch.append(
+                    worker_pb2.StereoMatch(annotation_id=b.annotation_id, dropped=res.reason)
+                )
+                continue
+            found += 1
+            batch.append(
+                worker_pb2.StereoMatch(
+                    annotation_id=b.annotation_id,
+                    box=right_eye_box(b.box, res, shape),
+                    disparity=res.shift_at((b.box.x + b.box.width / 2) * shape[1]),
+                )
+            )
+        if time.monotonic() - last_report >= REPORT_EVERY:
+            api.report_stereo(
+                worker_pb2.ReportStereoRequest(
+                    task_id=task.id, model=tracker.model_id, matches=batch
+                )
+            )
+            batch = []
+            last_report = time.monotonic()
+    api.report_stereo(
+        worker_pb2.ReportStereoRequest(
+            task_id=task.id, model=tracker.model_id, matches=batch, done=True
+        )
+    )
+    log.info(
+        "stereo task %d: found %d of %d boxes in the right eye in %.1fs",
+        task.id,
+        found,
+        total,
+        time.monotonic() - start,
+    )
+
+
 def run_exemplar(api: Api, tracker: Tracker, task: worker_pb2.ExemplarTask) -> None:
     if not tracker.supports_exemplars:
         raise ValueError(
@@ -434,6 +525,7 @@ Task = (
     | worker_pb2.EmbedTask
     | worker_pb2.DepthTask
     | worker_pb2.OrientTask
+    | worker_pb2.StereoTask
     | pipeline_pb2.TrainTask
     | pipeline_pb2.PrelabelTask
     | pipeline_pb2.PreviewTask
@@ -460,6 +552,8 @@ def run_task(
             run_embed(api, tracker, res.embed, cancelled=cancelled)
         elif kind == "orient":
             run_orient(api, res.orient, tracker, cancelled)
+        elif kind == "stereo":
+            run_stereo(api, tracker, res.stereo, cancelled)
         else:
             raise ValueError(f"this worker cannot run {kind} tasks")
     except TaskCancelledError:

@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createDataset = `-- name: CreateDataset :one
@@ -194,7 +196,7 @@ WITH last_boxes AS (
     WHERE a.status <> 'rejected'
     ORDER BY a.track_id, f.idx DESC
 )
-SELECT a.frame_id, a.x, a.y, a.width, a.height, a.corners, a.keypoints, a.status, t.label_type_id, t.attributes,
+SELECT a.id, a.frame_id, a.x, a.y, a.width, a.height, a.corners, a.keypoints, a.status, t.label_type_id, t.attributes,
     (l.status = 'proposed' AND l.source = 'sam')::bool AS track_unconfirmed
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
@@ -210,6 +212,7 @@ ORDER BY a.frame_id, a.track_id
 `
 
 type ListExportAnnotationsRow struct {
+	ID               int64     `json:"id"`
 	FrameID          int64     `json:"frame_id"`
 	X                float64   `json:"x"`
 	Y                float64   `json:"y"`
@@ -236,6 +239,7 @@ func (q *Queries) ListExportAnnotations(ctx context.Context, videoIds []int64) (
 	for rows.Next() {
 		var i ListExportAnnotationsRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.FrameID,
 			&i.X,
 			&i.Y,
@@ -305,19 +309,25 @@ func (q *Queries) ListExportFrames(ctx context.Context, videoIds []int64) ([]Lis
 }
 
 const listExportVideos = `-- name: ListExportVideos :many
-SELECT id, name, split FROM videos
-WHERE status = 'ready'
-    AND deleted_at IS NULL
-    AND (cardinality($1::bigint[]) = 0 OR id = ANY($1::bigint[]))
-ORDER BY id
+SELECT v.id, v.name, v.split, v.camera_profile_version_id, coalesce(p.rectify, false)::bool AS stereo
+FROM videos v
+LEFT JOIN camera_profile_versions p ON p.id = v.camera_profile_version_id
+WHERE v.status = 'ready'
+    AND v.deleted_at IS NULL
+    AND (cardinality($1::bigint[]) = 0 OR v.id = ANY($1::bigint[]))
+ORDER BY v.id
 `
 
 type ListExportVideosRow struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Split string `json:"split"`
+	ID                     int64       `json:"id"`
+	Name                   string      `json:"name"`
+	Split                  string      `json:"split"`
+	CameraProfileVersionID pgtype.Int8 `json:"camera_profile_version_id"`
+	Stereo                 bool        `json:"stereo"`
 }
 
+// A video is stereo when its profile rectified both eyes, so a point lies on
+// the same row of each.
 func (q *Queries) ListExportVideos(ctx context.Context, videoIds []int64) ([]ListExportVideosRow, error) {
 	rows, err := q.db.Query(ctx, listExportVideos, videoIds)
 	if err != nil {
@@ -327,7 +337,13 @@ func (q *Queries) ListExportVideos(ctx context.Context, videoIds []int64) ([]Lis
 	var items []ListExportVideosRow
 	for rows.Next() {
 		var i ListExportVideosRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Split); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Split,
+			&i.CameraProfileVersionID,
+			&i.Stereo,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -336,6 +352,126 @@ func (q *Queries) ListExportVideos(ctx context.Context, videoIds []int64) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const listRightEyeBoxes = `-- name: ListRightEyeBoxes :many
+SELECT r.annotation_id, r.x, r.y, r.width, r.height, r.corners, r.keypoints, r.dropped
+FROM right_eye_boxes r
+JOIN annotations a ON a.id = r.annotation_id
+JOIN frames f ON f.id = a.frame_id
+JOIN videos v ON v.id = f.video_id
+WHERE v.camera_profile_version_id = r.camera_profile_version_id
+    AND (cardinality($1::bigint[]) = 0 OR v.id = ANY($1::bigint[]))
+    AND r.left_x = a.x AND r.left_y = a.y AND r.left_width = a.width AND r.left_height = a.height
+    AND r.left_corners IS NOT DISTINCT FROM a.corners
+    AND r.left_keypoints IS NOT DISTINCT FROM a.keypoints
+`
+
+type ListRightEyeBoxesRow struct {
+	AnnotationID int64         `json:"annotation_id"`
+	X            pgtype.Float8 `json:"x"`
+	Y            pgtype.Float8 `json:"y"`
+	Width        pgtype.Float8 `json:"width"`
+	Height       pgtype.Float8 `json:"height"`
+	Corners      []float64     `json:"corners"`
+	Keypoints    []float64     `json:"keypoints"`
+	Dropped      string        `json:"dropped"`
+}
+
+// Right-eye boxes found from each box as it is now, on the frames its video's
+// profile corrected.
+func (q *Queries) ListRightEyeBoxes(ctx context.Context, videoIds []int64) ([]ListRightEyeBoxesRow, error) {
+	rows, err := q.db.Query(ctx, listRightEyeBoxes, videoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRightEyeBoxesRow
+	for rows.Next() {
+		var i ListRightEyeBoxesRow
+		if err := rows.Scan(
+			&i.AnnotationID,
+			&i.X,
+			&i.Y,
+			&i.Width,
+			&i.Height,
+			&i.Corners,
+			&i.Keypoints,
+			&i.Dropped,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const saveRightEyeBox = `-- name: SaveRightEyeBox :exec
+INSERT INTO right_eye_boxes (
+    annotation_id, camera_profile_version_id,
+    left_x, left_y, left_width, left_height, left_corners, left_keypoints,
+    x, y, width, height, corners, keypoints, dropped, disparity, model
+)
+SELECT a.id, $1,
+    $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12, $13, $14, $15, $16
+FROM annotations a WHERE a.id = $17
+ON CONFLICT (annotation_id) DO UPDATE SET
+    camera_profile_version_id = excluded.camera_profile_version_id,
+    left_x = excluded.left_x, left_y = excluded.left_y,
+    left_width = excluded.left_width, left_height = excluded.left_height,
+    left_corners = excluded.left_corners, left_keypoints = excluded.left_keypoints,
+    x = excluded.x, y = excluded.y, width = excluded.width, height = excluded.height,
+    corners = excluded.corners, keypoints = excluded.keypoints,
+    dropped = excluded.dropped, disparity = excluded.disparity, model = excluded.model,
+    created_at = now()
+`
+
+type SaveRightEyeBoxParams struct {
+	CameraProfileVersionID int64         `json:"camera_profile_version_id"`
+	LeftX                  float64       `json:"left_x"`
+	LeftY                  float64       `json:"left_y"`
+	LeftWidth              float64       `json:"left_width"`
+	LeftHeight             float64       `json:"left_height"`
+	LeftCorners            []float64     `json:"left_corners"`
+	LeftKeypoints          []float64     `json:"left_keypoints"`
+	X                      pgtype.Float8 `json:"x"`
+	Y                      pgtype.Float8 `json:"y"`
+	Width                  pgtype.Float8 `json:"width"`
+	Height                 pgtype.Float8 `json:"height"`
+	Corners                []float64     `json:"corners"`
+	Keypoints              []float64     `json:"keypoints"`
+	Dropped                string        `json:"dropped"`
+	Disparity              float32       `json:"disparity"`
+	Model                  string        `json:"model"`
+	AnnotationID           int64         `json:"annotation_id"`
+}
+
+// Boxes deleted while the worker looked for them are skipped.
+func (q *Queries) SaveRightEyeBox(ctx context.Context, arg SaveRightEyeBoxParams) error {
+	_, err := q.db.Exec(ctx, saveRightEyeBox,
+		arg.CameraProfileVersionID,
+		arg.LeftX,
+		arg.LeftY,
+		arg.LeftWidth,
+		arg.LeftHeight,
+		arg.LeftCorners,
+		arg.LeftKeypoints,
+		arg.X,
+		arg.Y,
+		arg.Width,
+		arg.Height,
+		arg.Corners,
+		arg.Keypoints,
+		arg.Dropped,
+		arg.Disparity,
+		arg.Model,
+		arg.AnnotationID,
+	)
+	return err
 }
 
 const setDatasetProgress = `-- name: SetDatasetProgress :exec

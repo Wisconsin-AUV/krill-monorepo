@@ -94,6 +94,7 @@ var policy = map[string]krillv1.Permission{
 	krillv1connect.WorkerServiceReportEmbedProcedure:     worker,
 	krillv1connect.WorkerServiceReportDepthProcedure:     worker,
 	krillv1connect.WorkerServiceReportOrientProcedure:    worker,
+	krillv1connect.WorkerServiceReportStereoProcedure:    worker,
 	krillv1connect.WorkerServiceFailTaskProcedure:        worker,
 	krillv1connect.WorkerServiceHeartbeatProcedure:       worker,
 

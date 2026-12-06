@@ -29,6 +29,9 @@ service WorkerService {
   // ReportDepth finishes a depth task once every frame's depth and mask are
   // uploaded.
   rpc ReportDepth(ReportDepthRequest) returns (ReportDepthResponse) {}
+  // ReportStereo saves what a stereo task found in batches, with done set on
+  // the last one.
+  rpc ReportStereo(ReportStereoRequest) returns (ReportStereoResponse) {}
   rpc FailTask(FailTaskRequest) returns (FailTaskResponse) {}
   // Heartbeat reports the worker's state every few seconds for the admin
   // panel. A worker that stops sending them shows as offline.
@@ -44,6 +47,7 @@ message NextTaskResponse {
     EmbedTask embed = 3;
     OrientTask orient = 4;
     DepthTask depth = 5;
+    StereoTask stereo = 6;
     TrainTask train = 10;
     PrelabelTask prelabel = 11;
     PreviewTask preview = 12;
@@ -223,6 +227,44 @@ message ReportOrientRequest {
 }
 
 message ReportOrientResponse {}
+
+// StereoTask finds each box of a frame's left eye in its right eye. The eyes
+// are rectified, so a point on a row of the left eye lies on the same row of
+// the right one.
+message StereoTask {
+  int64 id = 1;
+  repeated StereoFrame frames = 2;
+}
+
+message StereoFrame {
+  int64 frame_id = 1;
+  // Presigned URLs of the two eyes.
+  string left_url = 2;
+  string right_url = 3;
+  // Boxes in the left eye, with their corners and keypoints.
+  repeated OrientBox boxes = 4;
+}
+
+message StereoMatch {
+  int64 annotation_id = 1;
+  // The box in the right eye, with the same corners and keypoints moved
+  // there. Unset when the box was dropped.
+  Box box = 2;
+  // Why the box couldn't be found in the right eye. Empty when it was.
+  string dropped = 3;
+  // How far left the object sits in the right eye, in pixels.
+  float disparity = 4;
+}
+
+message ReportStereoRequest {
+  int64 task_id = 1;
+  string model = 2;
+  // One for each box of the task, found or dropped.
+  repeated StereoMatch matches = 3;
+  bool done = 4;
+}
+
+message ReportStereoResponse {}
 
 message TrackedBox {
   int64 frame_id = 1;
