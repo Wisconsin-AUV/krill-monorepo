@@ -172,7 +172,7 @@ func TestTrashedContentIsLeftOut(t *testing.T) {
 	// boxes counts what an export of the video would hold.
 	boxes := func() int32 {
 		t.Helper()
-		p, err := export.Load(f.ctx, f.q, &krillv1.ExportOptions{VideoIds: []int64{f.videoID}, Stride: 1})
+		p, err := export.Load(f.ctx, f.q, nil, &krillv1.ExportOptions{VideoIds: []int64{f.videoID}, Stride: 1})
 		if err != nil {
 			t.Fatal(err)
 		}

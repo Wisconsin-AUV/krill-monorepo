@@ -271,6 +271,9 @@ type Querier interface {
 	// none of its boxes count until someone confirms that last frame. Pre-labels
 	// are found on each frame on their own, so they can't drift.
 	ListExportAnnotations(ctx context.Context, videoIds []int64) ([]ListExportAnnotationsRow, error)
+	// When each of ListExportFrames' frames was captured, for cameras that
+	// record it.
+	ListExportFrameTimes(ctx context.Context, videoIds []int64) ([]ListExportFrameTimesRow, error)
 	ListExportFrames(ctx context.Context, videoIds []int64) ([]ListExportFramesRow, error)
 	ListExportVideos(ctx context.Context, videoIds []int64) ([]ListExportVideosRow, error)
 	ListFrameBoxes(ctx context.Context, frameID int64) ([]ListFrameBoxesRow, error)

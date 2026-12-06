@@ -45,6 +45,18 @@ WHERE v.status = 'ready'
     AND (cardinality(sqlc.arg('video_ids')::bigint[]) = 0 OR v.id = ANY(sqlc.arg('video_ids')::bigint[]))
 ORDER BY f.video_id, f.idx;
 
+-- name: ListExportFrameTimes :many
+-- When each of ListExportFrames' frames was captured, for cameras that
+-- record it.
+SELECT f.id, f.video_id, f.timestamp_ns::bigint AS timestamp_ns
+FROM frames f
+JOIN live_clips c ON c.id = f.clip_id
+JOIN videos v ON v.id = f.video_id
+WHERE v.status = 'ready'
+    AND f.timestamp_ns IS NOT NULL
+    AND (cardinality(sqlc.arg('video_ids')::bigint[]) = 0 OR v.id = ANY(sqlc.arg('video_ids')::bigint[]))
+ORDER BY f.video_id, f.idx;
+
 -- name: ListExportAnnotations :many
 -- A tracked object whose last box is still a proposal may have drifted, so
 -- none of its boxes count until someone confirms that last frame. Pre-labels

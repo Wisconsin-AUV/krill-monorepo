@@ -258,6 +258,45 @@ func (q *Queries) ListExportAnnotations(ctx context.Context, videoIds []int64) (
 	return items, nil
 }
 
+const listExportFrameTimes = `-- name: ListExportFrameTimes :many
+SELECT f.id, f.video_id, f.timestamp_ns::bigint AS timestamp_ns
+FROM frames f
+JOIN live_clips c ON c.id = f.clip_id
+JOIN videos v ON v.id = f.video_id
+WHERE v.status = 'ready'
+    AND f.timestamp_ns IS NOT NULL
+    AND (cardinality($1::bigint[]) = 0 OR v.id = ANY($1::bigint[]))
+ORDER BY f.video_id, f.idx
+`
+
+type ListExportFrameTimesRow struct {
+	ID          int64 `json:"id"`
+	VideoID     int64 `json:"video_id"`
+	TimestampNs int64 `json:"timestamp_ns"`
+}
+
+// When each of ListExportFrames' frames was captured, for cameras that
+// record it.
+func (q *Queries) ListExportFrameTimes(ctx context.Context, videoIds []int64) ([]ListExportFrameTimesRow, error) {
+	rows, err := q.db.Query(ctx, listExportFrameTimes, videoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExportFrameTimesRow
+	for rows.Next() {
+		var i ListExportFrameTimesRow
+		if err := rows.Scan(&i.ID, &i.VideoID, &i.TimestampNs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExportFrames = `-- name: ListExportFrames :many
 SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status
 FROM frames f

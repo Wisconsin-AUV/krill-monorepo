@@ -23,6 +23,11 @@ type Options struct {
 	Stride        int
 	Dedup         bool
 	DedupDistance int
+	// ThinStill keeps a frame of a run of Still frames only every
+	// StillSeconds, or sooner when its dHash differs from the run's last kept
+	// frame by more than stillDistance bits.
+	ThinStill    bool
+	StillSeconds float64
 	// AugmentedCopies are written of each train image.
 	AugmentedCopies int
 }
@@ -46,6 +51,8 @@ type Frame struct {
 	VideoID int64
 	ClipID  int64
 	Idx     int32
+	Taken   int64 // capture time in ns, for cameras that record it
+	Still   bool  // the camera's IMU says it was still around Taken
 	PHash   uint64
 	Status  string
 }
@@ -145,6 +152,8 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 		eligible := 0
 		var lastHash uint64
 		haveLast := false
+		// run is the last frame kept from the still run the loop is in.
+		var run *Frame
 
 	frameLoop:
 		for _, f := range framesByVideo[v.ID] {
@@ -178,6 +187,9 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 			}
 
 			eligible++
+			if !f.Still {
+				run = nil
+			}
 			if (eligible-1)%stride != 0 {
 				stats.StrideSkipped++
 				continue
@@ -187,6 +199,16 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 				continue
 			}
 			lastHash, haveLast = f.PHash, true
+			// Thinning drops frames only after dedup has seen them, so frames
+			// while the camera moves are picked exactly as without it.
+			if opts.ThinStill && f.Still {
+				if run != nil && float64(f.Taken-run.Taken) < opts.StillSeconds*1e9 &&
+					bits.OnesCount64(f.PHash^run.PHash) <= stillDistance {
+					stats.StillSkipped++
+					continue
+				}
+				run = &f
+			}
 			vp.items = append(vp.items, item)
 			vp.boxes += len(item.Boxes)
 		}

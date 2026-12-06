@@ -86,7 +86,7 @@ func (w *Worker) export(ctx context.Context, id int64) error {
 
 	// Labels may have changed since the export was queued, so plan again
 	// and store the stats that match what is actually written.
-	plan, err := Load(ctx, q, opts)
+	plan, err := Load(ctx, q, w.store.Get, opts)
 	if err != nil {
 		return err
 	}
