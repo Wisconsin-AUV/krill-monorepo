@@ -43,6 +43,7 @@ function TrainForm({
   const [dedupDistance, setDedupDistance] = useState(dataset?.dedupDistance || 4)
   const [thinStill, setThinStill] = useState(dataset?.thinStill ?? false)
   const [stillSeconds, setStillSeconds] = useState(dataset?.stillSeconds || 5)
+  const [rightEye, setRightEye] = useState(dataset?.rightEye ?? false)
   const [augmentation, setAugmentation] = useState(() => augmentationValues(defaults.augmentation))
   const finished = runs.filter((r) => r.status === TrainingStatus.SUCCEEDED)
 
@@ -72,6 +73,7 @@ function TrainForm({
               dedupDistance: dedup ? dedupDistance : 0,
               thinStill,
               stillSeconds: thinStill ? stillSeconds : 0,
+              rightEye,
             }),
             augmentation: create(AugmentationSchema, augmentation),
           }),
@@ -171,6 +173,10 @@ function TrainForm({
                 />
               )}
             </div>
+            <CheckboxField className="mt-6">
+              <Checkbox checked={rightEye} onChange={setRightEye} color="sky" />
+              <Label>Add right-eye frames of stereo videos</Label>
+            </CheckboxField>
           </Fieldset>
           <AugmentationFields value={augmentation} onChange={setAugmentation} />
           <FormError error={start.error} />

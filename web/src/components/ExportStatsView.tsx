@@ -17,6 +17,14 @@ function exportWarnings(stats: ExportStats): string[] {
     warnings.push(
       `${plural(stats.unverifiedFrames, 'frame')} left out because of unverified proposals.`,
     )
+  if (stats.rightDropped > 0)
+    warnings.push(
+      `${plural(stats.rightDropped, 'right eye')} left out because a box couldn't be found in it.`,
+    )
+  if (stats.rightPending > 0)
+    warnings.push(
+      `${plural(stats.rightPending, 'right eye')} not looked at yet. Exporting finds their boxes on the GPU worker first.`,
+    )
   const noVal = stats.classes.filter((c) => c.trainBoxes > 0 && c.valBoxes === 0).map((c) => c.name)
   if (stats.valImages > 0 && noVal.length > 0)
     warnings.push(`No val boxes for ${noVal.join(', ')}.`)
@@ -41,13 +49,15 @@ export function ExportStatsView({ stats }: { stats: ExportStats }) {
   const used = stats.classes.filter((c) => c.trainBoxes + c.valBoxes + c.testBoxes > 0)
   const hasTest = stats.testImages > 0
   const augmented = stats.augmentedImages > 0
-  const figures = 4 + Number(hasTest) + Number(augmented)
+  const right = stats.rightImages > 0
+  const figures = 4 + Number(hasTest) + Number(augmented) + Number(right)
   const unused = stats.classes.length - used.length
   const warnings = exportWarnings(stats)
   const skipped = [
     ['not done', stats.unlabeledFrames],
     ['stride', stats.strideSkipped],
     ['duplicates', stats.duplicateSkipped],
+    ['blurry', stats.blurrySkipped],
     ['incomplete', stats.incompleteFrames],
     ['unverified', stats.unverifiedFrames],
     ['still', stats.stillSkipped],
@@ -77,6 +87,13 @@ export function ExportStatsView({ stats }: { stats: ExportStats }) {
             label="Test images"
             value={stats.testImages}
             detail={plural(stats.testBoxes, 'box', 'boxes')}
+          />
+        )}
+        {right && (
+          <Figure
+            label="Right-eye images"
+            value={stats.rightImages}
+            detail={plural(stats.rightBoxes, 'box', 'boxes')}
           />
         )}
         <Figure label="Negatives" value={stats.negativeImages} detail="Images with no boxes" />

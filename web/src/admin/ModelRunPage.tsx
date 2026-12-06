@@ -233,6 +233,7 @@ function trainDetails(run: TrainingRun, now: number): [string, React.ReactNode][
           o.stride > 1 ? `every ${o.stride} frames` : 'every frame',
           o.dedup ? `dedup ≤${o.dedupDistance}` : 'no dedup',
           ...(o.thinStill ? [`still every ${o.stillSeconds}s`] : []),
+          ...(o.rightEye ? ['right eyes'] : []),
         ].join(' · '),
     ],
     ['Augmentation', c?.augmentation && augmentationSummary(c.augmentation)],

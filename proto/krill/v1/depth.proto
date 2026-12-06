@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package krill.v1;
+
+// DepthService serves the stereo depth of ZED videos, whose two eyes are a
+// rectified pair. Depth is computed by the GPU worker after import, or when
+// first asked for, and stored per frame beside the frames.
+service DepthService {
+  // GetDepth says where the depth of a video's frames is stored, and queues
+  // computing it when it's missing or stale.
+  rpc GetDepth(GetDepthRequest) returns (GetDepthResponse) {}
+}
+
+message GetDepthRequest {
+  int64 video_id = 1;
+  // Frame indexes within the video to return URLs for.
+  repeated int32 frame_indexes = 2;
+}
+
+message GetDepthResponse {
+  // Every frame's depth is stored. It may be stale.
+  bool ready = 1;
+  // The depth came from an older version of the camera's profile than the
+  // current one, so it's being computed again.
+  bool stale = 2;
+  // Depth is queued or being computed.
+  bool computing = 3;
+  // Why the video can't have depth, like a video from an ordinary camera.
+  // Empty when it can.
+  string unavailable = 4;
+  DepthGeometry geometry = 5;
+  // The requested frames, when ready. Indexes outside the video are left
+  // out.
+  repeated FrameDepth frames = 6;
+}
+
+// DepthGeometry is how the stored depth relates to the video's frames.
+message DepthGeometry {
+  // The depth and mask PNGs' size, scale times the frames'. Frame pixel
+  // (x, y) reads depth pixel (floor(x·scale), floor(y·scale)).
+  int32 width = 1;
+  int32 height = 2;
+  double scale = 3;
+  // The rectified pair's focal length in frame pixels and the eyes'
+  // distance apart. A depth Z in metres is a disparity of
+  // focal_length·baseline_m/Z frame pixels between the eyes.
+  double focal_length = 4;
+  double baseline_m = 5;
+  // The camera profile version the depth was computed with, and the
+  // camera's current one.
+  int32 profile_version = 6;
+  int32 current_profile_version = 7;
+}
+
+message FrameDepth {
+  int32 index = 1;
+  // Presigned MinIO URLs, valid for several hours. depth_url is a 16-bit
+  // grayscale PNG of depth along the camera's axis in millimetres, 0 where
+  // invalid. mask_url is an 8-bit grayscale PNG, 0 where depth is valid and
+  // otherwise the DepthInvalid bits saying why.
+  string depth_url = 2;
+  string mask_url = 3;
+}
+
+// DepthInvalid are the bits of a depth mask pixel.
+enum DepthInvalid {
+  DEPTH_INVALID_UNSPECIFIED = 0;
+  // The left strip the right eye never sees.
+  DEPTH_INVALID_STRIP = 1;
+  // The camera housing covers the pixel in the left eye, or where the right
+  // eye would see it.
+  DEPTH_INVALID_HOUSING = 2;
+  // The WLS filter's confidence is low, as across featureless water and
+  // surface reflections.
+  DEPTH_INVALID_LOW_CONFIDENCE = 4;
+  // No disparity, or one too small for 16-bit millimetres.
+  DEPTH_INVALID_NO_MATCH = 8;
+}

@@ -2,9 +2,11 @@
 SELECT * FROM frames WHERE clip_id = $1 AND idx >= $2 ORDER BY idx;
 
 -- name: ListVerifiedKeypoints :many
+-- Keypoints on blurry frames are left out, since a smeared frame is a poor
+-- place for tracking to restart from.
 SELECT a.frame_id, f.idx, a.keypoints FROM annotations a
 JOIN frames f ON f.id = a.frame_id
-WHERE a.track_id = $1 AND a.status = 'verified' AND a.keypoints IS NOT NULL
+WHERE a.track_id = $1 AND a.status = 'verified' AND a.keypoints IS NOT NULL AND NOT f.blurry
 ORDER BY f.idx;
 
 -- name: DeleteTrackProposalsFrom :exec

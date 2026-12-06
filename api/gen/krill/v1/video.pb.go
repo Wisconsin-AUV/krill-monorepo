@@ -162,8 +162,11 @@ type Video struct {
 	// Frames marked labeled or empty.
 	LabeledFrameCount int32 `protobuf:"varint,18,opt,name=labeled_frame_count,json=labeledFrameCount,proto3" json:"labeled_frame_count,omitempty"`
 	BoxCount          int32 `protobuf:"varint,19,opt,name=box_count,json=boxCount,proto3" json:"box_count,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The frames are being corrected again with a newer camera profile
+	// version, or were when that stopped partway.
+	Recorrecting  bool `protobuf:"varint,20,opt,name=recorrecting,proto3" json:"recorrecting,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Video) Reset() {
@@ -327,6 +330,13 @@ func (x *Video) GetBoxCount() int32 {
 		return x.BoxCount
 	}
 	return 0
+}
+
+func (x *Video) GetRecorrecting() bool {
+	if x != nil {
+		return x.Recorrecting
+	}
+	return false
 }
 
 type Clip struct {
@@ -1141,7 +1151,7 @@ var File_krill_v1_video_proto protoreflect.FileDescriptor
 
 const file_krill_v1_video_proto_rawDesc = "" +
 	"\n" +
-	"\x14krill/v1/video.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14krill/v1/stats.proto\"\xeb\x04\n" +
+	"\x14krill/v1/video.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14krill/v1/stats.proto\"\x8f\x05\n" +
 	"\x05Video\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -1167,7 +1177,8 @@ const file_krill_v1_video_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12.\n" +
 	"\x13labeled_frame_count\x18\x12 \x01(\x05R\x11labeledFrameCount\x12\x1b\n" +
-	"\tbox_count\x18\x13 \x01(\x05R\bboxCount\"\xfe\x02\n" +
+	"\tbox_count\x18\x13 \x01(\x05R\bboxCount\x12\"\n" +
+	"\frecorrecting\x18\x14 \x01(\bR\frecorrecting\"\xfe\x02\n" +
 	"\x04Clip\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x19\n" +
 	"\bvideo_id\x18\x02 \x01(\x03R\avideoId\x12\x14\n" +

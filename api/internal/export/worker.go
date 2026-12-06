@@ -32,10 +32,11 @@ type Worker struct {
 	pool    *pgxpool.Pool
 	store   *storage.Store
 	version string
+	right   RightEyeMatcher
 }
 
-func NewWorker(pool *pgxpool.Pool, store *storage.Store, version string) *Worker {
-	return &Worker{pool: pool, store: store, version: version}
+func NewWorker(pool *pgxpool.Pool, store *storage.Store, version string, right RightEyeMatcher) *Worker {
+	return &Worker{pool: pool, store: store, version: version, right: right}
 }
 
 func (w *Worker) Timeout(*river.Job[Args]) time.Duration { return 2 * time.Hour }
@@ -86,7 +87,7 @@ func (w *Worker) export(ctx context.Context, id int64) error {
 
 	// Labels may have changed since the export was queued, so plan again
 	// and store the stats that match what is actually written.
-	plan, err := Load(ctx, q, w.store.Get, opts)
+	plan, err := Prepare(ctx, q, w.store.Get, opts, w.right)
 	if err != nil {
 		return err
 	}

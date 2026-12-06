@@ -398,7 +398,8 @@ func TestPurgeRemovesRowsAndObjects(t *testing.T) {
 	}
 	var want []string
 	for idx := int32(framesPerClip); idx < 2*framesPerClip; idx++ {
-		want = append(want, storage.FrameKey(f.videoID, idx), storage.RightFrameKey(f.videoID, idx), storage.EmbeddingKey(f.videoID, idx))
+		want = append(want, storage.FrameKey(f.videoID, idx), storage.RightFrameKey(f.videoID, idx), storage.EmbeddingKey(f.videoID, idx),
+			storage.DepthKey(f.videoID, idx), storage.DepthMaskKey(f.videoID, idx))
 	}
 	slices.Sort(want)
 	slices.Sort(objects.keys)
@@ -443,7 +444,8 @@ func TestPurgeKeepsFramesAReextractWroteAgain(t *testing.T) {
 	}
 	var want []string
 	for idx := int32(framesPerClip); idx < 2*framesPerClip; idx++ {
-		want = append(want, storage.FrameKey(f.videoID, idx), storage.RightFrameKey(f.videoID, idx), storage.EmbeddingKey(f.videoID, idx))
+		want = append(want, storage.FrameKey(f.videoID, idx), storage.RightFrameKey(f.videoID, idx), storage.EmbeddingKey(f.videoID, idx),
+			storage.DepthKey(f.videoID, idx), storage.DepthMaskKey(f.videoID, idx))
 	}
 	slices.Sort(want)
 	slices.Sort(objects.keys)

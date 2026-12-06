@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"strings"
@@ -121,4 +122,58 @@ func mustVersionID(t *testing.T, pool *pgxpool.Pool, serial string, version int)
 		t.Fatal(err)
 	}
 	return id
+}
+
+func TestSaveCameraProfileHousingMask(t *testing.T) {
+	url := os.Getenv("KRILL_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("KRILL_TEST_DATABASE_URL is not set")
+	}
+	ctx := t.Context()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := db.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	const serial = "test-housing"
+	cleanup := func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM camera_profile_versions WHERE serial = $1`, serial)
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	s := NewService(pool)
+	settings := &krillv1.CameraProfileSettings{Rectify: true}
+	mask := maskPNG(t, 3840, 1080, func(x, _ int) bool { return x > 3800 })
+
+	_, err = s.SaveCameraProfile(ctx, &krillv1.SaveCameraProfileRequest{
+		Serial: serial, Conf: testConf, Settings: settings, HousingMask: maskPNG(t, 1920, 1080, func(int, int) bool { return true }),
+	})
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a mask of one eye: %v", err)
+	}
+	res, err := s.SaveCameraProfile(ctx, &krillv1.SaveCameraProfileRequest{Serial: serial, Conf: testConf, Settings: settings, HousingMask: mask})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(res.GetProfile().GetHousingMask(), mask) {
+		t.Error("the mask wasn't saved")
+	}
+	// Editing other settings keeps the mask, as a new version.
+	res, err = s.SaveCameraProfile(ctx, &krillv1.SaveCameraProfileRequest{Serial: serial, Settings: settings, BaseVersion: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := res.GetProfile(); p.GetVersion() != 2 || !bytes.Equal(p.GetHousingMask(), mask) {
+		t.Errorf("version %d kept the mask: %v", p.GetVersion(), bytes.Equal(p.GetHousingMask(), mask))
+	}
+	res, err = s.SaveCameraProfile(ctx, &krillv1.SaveCameraProfileRequest{Serial: serial, Settings: settings, BaseVersion: 2, RemoveHousingMask: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := res.GetProfile(); p.GetVersion() != 3 || p.GetHousingMask() != nil {
+		t.Errorf("version %d still has a mask", p.GetVersion())
+	}
 }

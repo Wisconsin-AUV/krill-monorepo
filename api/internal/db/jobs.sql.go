@@ -188,7 +188,7 @@ func (q *Queries) RequeueDataset(ctx context.Context, id int64) (int64, error) {
 
 const requeueIngest = `-- name: RequeueIngest :execrows
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0
-WHERE id = $1 AND status = 'failed'
+WHERE id = $1 AND status = 'failed' AND recorrect_version_id IS NULL
 `
 
 // RequeueIngest readies a failed ingest for its job to run again.

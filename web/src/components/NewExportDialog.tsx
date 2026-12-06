@@ -63,8 +63,10 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
   const [stillSeconds, setStillSeconds] = useState(defaults.stillSeconds || 5)
   const [dedup, setDedup] = useState(defaults.dedup)
   const [dedupDistance, setDedupDistance] = useState(defaults.dedupDistance || 4)
+  const [dropBlurry, setDropBlurry] = useState(defaults.dropBlurry)
   const [videoIds, setVideoIds] = useState<bigint[] | null>(null)
   const [copies, setCopies] = useState(defaults.augmentedCopies)
+  const [rightEye, setRightEye] = useState(defaults.rightEye)
   const [augmentation, setAugmentation] = useState(() => augmentationValues(defaults.augmentation))
 
   const { data: videoData } = useQuery(VideoService.method.listVideos, {})
@@ -78,9 +80,11 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
     stillSeconds,
     dedup,
     dedupDistance,
+    dropBlurry,
     videoIds: videoIds ?? [],
     augmentedCopies: copies,
     augmentation: create(AugmentationSchema, augmentation),
+    rightEye,
   })
   const valid =
     Number.isInteger(copies) &&
@@ -200,6 +204,19 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
               </Select>
             )}
           </Fieldset>
+          <CheckboxField>
+            <Checkbox checked={rightEye} onChange={setRightEye} color="sky" />
+            <Label>Add right-eye frames</Label>
+            <Description>
+              Stereo videos also export each frame's right eye, with its boxes found there by the
+              GPU worker.
+            </Description>
+          </CheckboxField>
+          <CheckboxField>
+            <Checkbox checked={dropBlurry} onChange={setDropBlurry} color="sky" />
+            <Label>Drop blurry frames</Label>
+            <Description>Frames the camera's gyro shows turning fast enough to blur.</Description>
+          </CheckboxField>
           <NumberField
             label="Augmented copies"
             value={copies}
