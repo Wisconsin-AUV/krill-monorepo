@@ -29,8 +29,9 @@ import { useCan } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { formatNumber } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
+import { precision, recall } from '@/labeling/trialMatch'
 import { percent, trialActive, trialStatus } from './pipeline'
-import { groupTrials, scoreTrials, type TrialScore, type VideoTrials } from './trials'
+import { bandName, groupTrials, scoreTrials, type TrialScore, type VideoTrials } from './trials'
 
 const POLL = 5000
 
@@ -240,6 +241,107 @@ function breakdown(c: ModelTrialClass) {
     .join(', ')
 }
 
+function BandRow({ band, type, c }: { band?: string; type: string; c: ModelTrialClass }) {
+  return (
+    <TableRow>
+      <TableCell className="font-medium">{band}</TableCell>
+      <TableCell className={clsx(band !== undefined && 'font-medium')}>{type}</TableCell>
+      <TableCell className="text-right tabular-nums">{percent(precision(c))}</TableCell>
+      <TableCell className="text-right tabular-nums">{percent(recall(c))}</TableCell>
+      <TableCell className="text-right tabular-nums">{formatNumber(c.matched)}</TableCell>
+      <TableCell className="text-right tabular-nums">{formatNumber(c.missed)}</TableCell>
+      <TableCell className="text-right tabular-nums">{formatNumber(c.extra)}</TableCell>
+    </TableRow>
+  )
+}
+
+function TrialDistances({
+  runId,
+  videos,
+  active,
+}: {
+  runId: bigint
+  videos: VideoTrials[]
+  active: boolean
+}) {
+  const [videoId, setVideoId] = useState(0n)
+  const { data, error, refetch } = useQuery(PipelineService.method.listModelTrialDistances, {
+    trainingRunId: runId,
+    videoId,
+  })
+
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active) void refetch()
+    wasActive.current = active
+  }, [active, refetch])
+
+  // Runs only tried on videos without depth would show one band of every box.
+  if (videoId === 0n && !error && (!data || data.framesWithoutDepth >= data.labeledFrames)) {
+    return null
+  }
+  return (
+    <section className="mt-12">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Subheading>By distance</Subheading>
+        <Select
+          aria-label="Video"
+          value={String(videoId)}
+          onChange={(e) => setVideoId(BigInt(e.target.value))}
+          className="sm:w-48"
+        >
+          <option value="0">All videos</option>
+          {videos.map((v) => (
+            <option key={String(v.videoId)} value={String(v.videoId)}>
+              {v.videoName}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {error && <QueryError title="Could not load distances" error={error} className="mt-4" />}
+      {data && (
+        <p className="mt-4 text-sm/6 text-zinc-500 dark:text-zinc-400">
+          A box&apos;s distance is the median depth inside it. Matched and missed boxes take the
+          labeled box&apos;s, and extra boxes their own.
+          {data.framesWithoutDepth > 0 && (
+            <span className="tabular-nums">
+              {' '}
+              {formatNumber(data.framesWithoutDepth)} of {formatNumber(data.labeledFrames)} labeled
+              frames {data.framesWithoutDepth === 1 ? 'has' : 'have'} no depth.
+            </span>
+          )}
+        </p>
+      )}
+      {data && data.bands.length > 0 && (
+        <Table dense className="mt-4 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]">
+          <TableHead>
+            <TableRow>
+              <TableHeader>Distance</TableHeader>
+              <TableHeader>Type</TableHeader>
+              <TableHeader className="text-right">Precision</TableHeader>
+              <TableHeader className="text-right">Recall</TableHeader>
+              <TableHeader className="text-right">Matched</TableHeader>
+              <TableHeader className="text-right">Missed</TableHeader>
+              <TableHeader className="text-right">Extra</TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {data.bands.flatMap((b) => {
+              const name = bandName(b)
+              return [
+                b.all && <BandRow key={name} band={name} type="All" c={b.all} />,
+                ...b.classes.map((c) => (
+                  <BandRow key={`${name}-${c.labelTypeId}`} type={c.name || 'unknown'} c={c} />
+                )),
+              ]
+            })}
+          </TableBody>
+        </Table>
+      )}
+    </section>
+  )
+}
+
 function TrialErrors({
   runId,
   videos,
@@ -393,7 +495,10 @@ export function RunTrials({ runId }: { runId: bigint }) {
         </Dialog>
       </section>
       {trials.some((t) => t.status === ModelTrialStatus.SUCCEEDED) && (
-        <TrialErrors runId={runId} videos={groups} active={trials.some(trialActive)} />
+        <>
+          <TrialDistances runId={runId} videos={groups} active={trials.some(trialActive)} />
+          <TrialErrors runId={runId} videos={groups} active={trials.some(trialActive)} />
+        </>
       )}
     </>
   )

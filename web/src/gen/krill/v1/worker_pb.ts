@@ -6,7 +6,7 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Box, Keypoint, Point, QuadPrompt } from "./annotation_pb";
+import type { Box, EyeCheck, Keypoint, Point, QuadPrompt } from "./annotation_pb";
 import { file_krill_v1_annotation } from "./annotation_pb";
 import type { KeypointQuad } from "./label_pb";
 import { file_krill_v1_label } from "./label_pb";
@@ -22,7 +22,7 @@ import type { Message, UnknownEnum } from "@bufbuild/protobuf";
  * Describes the file krill/v1/worker.proto.
  */
 export const file_krill_v1_worker: GenFile = /*@__PURE__*/
-  fileDesc("ChVrcmlsbC92MS93b3JrZXIucHJvdG8SCGtyaWxsLnYxIhEKD05leHRUYXNrUmVxdWVzdCLgAgoQTmV4dFRhc2tSZXNwb25zZRIkCgV0cmFjaxgBIAEoCzITLmtyaWxsLnYxLlRyYWNrVGFza0gAEioKCGV4ZW1wbGFyGAIgASgLMhYua3JpbGwudjEuRXhlbXBsYXJUYXNrSAASJAoFZW1iZWQYAyABKAsyEy5rcmlsbC52MS5FbWJlZFRhc2tIABImCgZvcmllbnQYBCABKAsyFC5rcmlsbC52MS5PcmllbnRUYXNrSAASJAoFdHJhaW4YCiABKAsyEy5rcmlsbC52MS5UcmFpblRhc2tIABIqCghwcmVsYWJlbBgLIAEoCzIWLmtyaWxsLnYxLlByZWxhYmVsVGFza0gAEigKB3ByZXZpZXcYDCABKAsyFS5rcmlsbC52MS5QcmV2aWV3VGFza0gAEigKB2luc3BlY3QYDSABKAsyFS5rcmlsbC52MS5JbnNwZWN0VGFza0gAQgYKBHRhc2siYgoJVGFza0ZyYW1lEgoKAmlkGAEgASgDEgsKA3VybBgCIAEoCRIVCg1lbWJlZGRpbmdfdXJsGAMgASgJEiUKCWtleXBvaW50cxgEIAMoCzISLmtyaWxsLnYxLktleXBvaW50ItoCCglUcmFja1Rhc2sSCgoCaWQYASABKAMSIwoGZnJhbWVzGAIgAygLMhMua3JpbGwudjEuVGFza0ZyYW1lEiAKBXBvaW50GAMgASgLMg8ua3JpbGwudjEuUG9pbnRIABIcCgNib3gYBCABKAsyDS5rcmlsbC52MS5Cb3hIABIXCg9lbWJlZGRpbmdfbW9kZWwYBSABKAkSEAoIb3JpZW50ZWQYBiABKAgSFQoNcmVmZXJlbmNlX3VybBgHIAEoCRIWCg5rZXlwb2ludF9jb3VudBgIIAEoBRIlCgVxdWFkcxgJIAMoCzIWLmtyaWxsLnYxLktleXBvaW50UXVhZBIiCgRmaWxsGAogASgLMhQua3JpbGwudjEuUXVhZFByb21wdBItCg5sYWJlbGVkX2JlZm9yZRgLIAMoCzIVLmtyaWxsLnYxLktleXBvaW50U2V0QggKBnByb21wdCI0CgtLZXlwb2ludFNldBIlCglrZXlwb2ludHMYASADKAsyEi5rcmlsbC52MS5LZXlwb2ludCI9CglFbWJlZFRhc2sSCgoCaWQYASABKAMSJAoGZnJhbWVzGAIgAygLMhQua3JpbGwudjEuRW1iZWRGcmFtZSI5CgpFbWJlZEZyYW1lEgoKAmlkGAEgASgDEgsKA3VybBgCIAEoCRISCgp1cGxvYWRfdXJsGAMgASgJIloKDEV4ZW1wbGFyVGFzaxIKCgJpZBgBIAEoAxIiCgVmcmFtZRgCIAEoCzITLmtyaWxsLnYxLlRhc2tGcmFtZRIaCgNib3gYAyABKAsyDS5rcmlsbC52MS5Cb3gilQEKCk9yaWVudFRhc2sSCgoCaWQYASABKAMSJQoGZnJhbWVzGAIgAygLMhUua3JpbGwudjEuT3JpZW50RnJhbWUSFQoNcmVmZXJlbmNlX3VybBgDIAEoCRIWCg5rZXlwb2ludF9jb3VudBgEIAEoBRIlCgVxdWFkcxgFIAMoCzIWLmtyaWxsLnYxLktleXBvaW50UXVhZCJVCgtPcmllbnRGcmFtZRIiCgVmcmFtZRgBIAEoCzITLmtyaWxsLnYxLlRhc2tGcmFtZRIiCgVib3hlcxgCIAMoCzITLmtyaWxsLnYxLk9yaWVudEJveCI+CglPcmllbnRCb3gSFQoNYW5ub3RhdGlvbl9pZBgBIAEoAxIaCgNib3gYAiABKAsyDS5rcmlsbC52MS5Cb3giWAoTUmVwb3J0T3JpZW50UmVxdWVzdBIPCgd0YXNrX2lkGAEgASgDEiIKBWJveGVzGAIgAygLMhMua3JpbGwudjEuT3JpZW50Qm94EgwKBGRvbmUYAyABKAgiFgoUUmVwb3J0T3JpZW50UmVzcG9uc2UiOgoKVHJhY2tlZEJveBIQCghmcmFtZV9pZBgBIAEoAxIaCgNib3gYAiABKAsyDS5rcmlsbC52MS5Cb3giZwoSUmVwb3J0VHJhY2tSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAMSDQoFbW9kZWwYAiABKAkSIwoFYm94ZXMYAyADKAsyFC5rcmlsbC52MS5UcmFja2VkQm94EgwKBGRvbmUYBCABKAgiFQoTUmVwb3J0VHJhY2tSZXNwb25zZSJWChZSZXBvcnRFeGVtcGxhcnNSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAMSDQoFbW9kZWwYAiABKAkSHAoFYm94ZXMYAyADKAsyDS5rcmlsbC52MS5Cb3giGQoXUmVwb3J0RXhlbXBsYXJzUmVzcG9uc2UiNAoSUmVwb3J0RW1iZWRSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAMSDQoFbW9kZWwYAiABKAkiFQoTUmVwb3J0RW1iZWRSZXNwb25zZSIxCg9GYWlsVGFza1JlcXVlc3QSDwoHdGFza19pZBgBIAEoAxINCgVlcnJvchgCIAEoCSISChBGYWlsVGFza1Jlc3BvbnNlIoMEChBIZWFydGJlYXRSZXF1ZXN0EhMKC2luc3RhbmNlX2lkGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSDQoFbW9kZWwYBCABKAkSEwoLYWNjZWxlcmF0b3IYBSABKAkSLgoKc3RhcnRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIQoEaG9zdBgHIAEoCzITLmtyaWxsLnYxLkhvc3RTdGF0cxIgCgRncHVzGAggAygLMhIua3JpbGwudjEuR3B1U3RhdHMSDwoHdGFza19pZBgJIAEoAxIhCgRsb2dzGBQgAygLMhMua3JpbGwudjEuTG9nUmVjb3JkEi0KC21vZGVsX3N0YXRlGB4gASgOMhgua3JpbGwudjEuTW9kZWxMb2FkU3RhdGUSEwoLbW9kZWxfZXJyb3IYHyABKAkSJAocbW9kZWxfbWVtb3J5X2FsbG9jYXRlZF9ieXRlcxggIAEoBBIjChttb2RlbF9tZW1vcnlfcmVzZXJ2ZWRfYnl0ZXMYISABKAQSFAoMcGlubmVkX21vZGVsGCIgASgJEhUKDWNhY2hlZF9tb2RlbHMYIyADKAkSEgoKY29tbWFuZF9pZBgkIAEoBBIaChJzdXBwb3J0c19leGVtcGxhcnMYJSABKAgiZAoRSGVhcnRiZWF0UmVzcG9uc2USDQoFbW9kZWwYHiABKAkSKAoHY29tbWFuZBgfIAEoCzIXLmtyaWxsLnYxLldvcmtlckNvbW1hbmQSFgoOY2FuY2VsX3Rhc2tfaWQYICABKAMiQwoNV29ya2VyQ29tbWFuZBIKCgJpZBgBIAEoBBImCgZhY3Rpb24YAiABKA4yFi5rcmlsbC52MS5Xb3JrZXJBY3Rpb24qpwEKDk1vZGVsTG9hZFN0YXRlEiAKHE1PREVMX0xPQURfU1RBVEVfVU5TUEVDSUZJRUQQABIdChlNT0RFTF9MT0FEX1NUQVRFX1VOTE9BREVEEAESHAoYTU9ERUxfTE9BRF9TVEFURV9MT0FESU5HEAISGgoWTU9ERUxfTE9BRF9TVEFURV9SRUFEWRADEhoKFk1PREVMX0xPQURfU1RBVEVfRVJST1IQBCpiCgxXb3JrZXJBY3Rpb24SHQoZV09SS0VSX0FDVElPTl9VTlNQRUNJRklFRBAAEhkKFVdPUktFUl9BQ1RJT05fV0FSTV9VUBABEhgKFFdPUktFUl9BQ1RJT05fVU5MT0FEEAIyqAQKDVdvcmtlclNlcnZpY2USQwoITmV4dFRhc2sSGS5rcmlsbC52MS5OZXh0VGFza1JlcXVlc3QaGi5rcmlsbC52MS5OZXh0VGFza1Jlc3BvbnNlIgASTAoLUmVwb3J0VHJhY2sSHC5rcmlsbC52MS5SZXBvcnRUcmFja1JlcXVlc3QaHS5rcmlsbC52MS5SZXBvcnRUcmFja1Jlc3BvbnNlIgASWAoPUmVwb3J0RXhlbXBsYXJzEiAua3JpbGwudjEuUmVwb3J0RXhlbXBsYXJzUmVxdWVzdBohLmtyaWxsLnYxLlJlcG9ydEV4ZW1wbGFyc1Jlc3BvbnNlIgASTAoLUmVwb3J0RW1iZWQSHC5rcmlsbC52MS5SZXBvcnRFbWJlZFJlcXVlc3QaHS5rcmlsbC52MS5SZXBvcnRFbWJlZFJlc3BvbnNlIgASTwoMUmVwb3J0T3JpZW50Eh0ua3JpbGwudjEuUmVwb3J0T3JpZW50UmVxdWVzdBoeLmtyaWxsLnYxLlJlcG9ydE9yaWVudFJlc3BvbnNlIgASQwoIRmFpbFRhc2sSGS5rcmlsbC52MS5GYWlsVGFza1JlcXVlc3QaGi5rcmlsbC52MS5GYWlsVGFza1Jlc3BvbnNlIgASRgoJSGVhcnRiZWF0Ehoua3JpbGwudjEuSGVhcnRiZWF0UmVxdWVzdBobLmtyaWxsLnYxLkhlYXJ0YmVhdFJlc3BvbnNlIgBCjAEKDGNvbS5rcmlsbC52MUILV29ya2VyUHJvdG9QAVouZ2l0aHViLmNvbS93YXV2L2tyaWxsL2FwaS9nZW4va3JpbGwvdjE7a3JpbGx2MaICA0tYWKoCCEtyaWxsLlYxygIIS3JpbGxcVjHiAhRLcmlsbFxWMVxHUEJNZXRhZGF0YeoCCUtyaWxsOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_krill_v1_annotation, file_krill_v1_label, file_krill_v1_log, file_krill_v1_pipeline, file_krill_v1_system]);
+  fileDesc("ChVrcmlsbC92MS93b3JrZXIucHJvdG8SCGtyaWxsLnYxIhEKD05leHRUYXNrUmVxdWVzdCKuAwoQTmV4dFRhc2tSZXNwb25zZRIkCgV0cmFjaxgBIAEoCzITLmtyaWxsLnYxLlRyYWNrVGFza0gAEioKCGV4ZW1wbGFyGAIgASgLMhYua3JpbGwudjEuRXhlbXBsYXJUYXNrSAASJAoFZW1iZWQYAyABKAsyEy5rcmlsbC52MS5FbWJlZFRhc2tIABImCgZvcmllbnQYBCABKAsyFC5rcmlsbC52MS5PcmllbnRUYXNrSAASJAoFZGVwdGgYBSABKAsyEy5rcmlsbC52MS5EZXB0aFRhc2tIABImCgZzdGVyZW8YBiABKAsyFC5rcmlsbC52MS5TdGVyZW9UYXNrSAASJAoFdHJhaW4YCiABKAsyEy5rcmlsbC52MS5UcmFpblRhc2tIABIqCghwcmVsYWJlbBgLIAEoCzIWLmtyaWxsLnYxLlByZWxhYmVsVGFza0gAEigKB3ByZXZpZXcYDCABKAsyFS5rcmlsbC52MS5QcmV2aWV3VGFza0gAEigKB2luc3BlY3QYDSABKAsyFS5rcmlsbC52MS5JbnNwZWN0VGFza0gAQgYKBHRhc2sixAEKCVRhc2tGcmFtZRIKCgJpZBgBIAEoAxILCgN1cmwYAiABKAkSFQoNZW1iZWRkaW5nX3VybBgDIAEoCRIlCglrZXlwb2ludHMYBCADKAsyEi5rcmlsbC52MS5LZXlwb2ludBIiCgR0dXJuGAUgASgLMhQua3JpbGwudjEuQ2FtZXJhVHVybhIRCglkZXB0aF91cmwYBiABKAkSFgoOZGVwdGhfbWFza191cmwYByABKAkSEQoJcmlnaHRfdXJsGAggASgJImgKCkNhbWVyYVR1cm4SCQoBdxgBIAEoARIJCgF4GAIgASgBEgkKAXkYAyABKAESCQoBehgEIAEoARIKCgJmeBgFIAEoARIKCgJmeRgGIAEoARIKCgJjeBgHIAEoARIKCgJjeRgIIAEoASL8AgoJVHJhY2tUYXNrEgoKAmlkGAEgASgDEiMKBmZyYW1lcxgCIAMoCzITLmtyaWxsLnYxLlRhc2tGcmFtZRIgCgVwb2ludBgDIAEoCzIPLmtyaWxsLnYxLlBvaW50SAASHAoDYm94GAQgASgLMg0ua3JpbGwudjEuQm94SAASFwoPZW1iZWRkaW5nX21vZGVsGAUgASgJEhAKCG9yaWVudGVkGAYgASgIEhUKDXJlZmVyZW5jZV91cmwYByABKAkSFgoOa2V5cG9pbnRfY291bnQYCCABKAUSJQoFcXVhZHMYCSADKAsyFi5rcmlsbC52MS5LZXlwb2ludFF1YWQSIgoEZmlsbBgKIAEoCzIULmtyaWxsLnYxLlF1YWRQcm9tcHQSLQoObGFiZWxlZF9iZWZvcmUYCyADKAsyFS5rcmlsbC52MS5LZXlwb2ludFNldBIgCgZzdGVyZW8YDCABKAsyEC5rcmlsbC52MS5TdGVyZW9CCAoGcHJvbXB0IjIKBlN0ZXJlbxIUCgxmb2NhbF9sZW5ndGgYASABKAESEgoKYmFzZWxpbmVfbRgCIAEoASI0CgtLZXlwb2ludFNldBIlCglrZXlwb2ludHMYASADKAsyEi5rcmlsbC52MS5LZXlwb2ludCI9CglFbWJlZFRhc2sSCgoCaWQYASABKAMSJAoGZnJhbWVzGAIgAygLMhQua3JpbGwudjEuRW1iZWRGcmFtZSI5CgpFbWJlZEZyYW1lEgoKAmlkGAEgASgDEgsKA3VybBgCIAEoCRISCgp1cGxvYWRfdXJsGAMgASgJIr8BCglEZXB0aFRhc2sSCgoCaWQYASABKAMSJAoGZnJhbWVzGAIgAygLMhQua3JpbGwudjEuRGVwdGhGcmFtZRIpCghzZXR0aW5ncxgDIAEoCzIXLmtyaWxsLnYxLkRlcHRoU2V0dGluZ3MSFAoMZm9jYWxfbGVuZ3RoGAQgASgBEhIKCmJhc2VsaW5lX20YBSABKAESFAoMaG91c2luZ19sZWZ0GAYgASgMEhUKDWhvdXNpbmdfcmlnaHQYByABKAwicAoKRGVwdGhGcmFtZRIKCgJpZBgBIAEoAxIQCghsZWZ0X3VybBgCIAEoCRIRCglyaWdodF91cmwYAyABKAkSGAoQZGVwdGhfdXBsb2FkX3VybBgEIAEoCRIXCg9tYXNrX3VwbG9hZF91cmwYBSABKAkiigEKDURlcHRoU2V0dGluZ3MSDQoFc2NhbGUYASABKAESFwoPbnVtX2Rpc3Bhcml0aWVzGAIgASgFEhIKCmJsb2NrX3NpemUYAyABKAUSEgoKd2xzX2xhbWJkYRgEIAEoARIRCgl3bHNfc2lnbWEYBSABKAESFgoObWluX2NvbmZpZGVuY2UYBiABKAEiJQoSUmVwb3J0RGVwdGhSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAMiFQoTUmVwb3J0RGVwdGhSZXNwb25zZSJaCgxFeGVtcGxhclRhc2sSCgoCaWQYASABKAMSIgoFZnJhbWUYAiABKAsyEy5rcmlsbC52MS5UYXNrRnJhbWUSGgoDYm94GAMgASgLMg0ua3JpbGwudjEuQm94IpUBCgpPcmllbnRUYXNrEgoKAmlkGAEgASgDEiUKBmZyYW1lcxgCIAMoCzIVLmtyaWxsLnYxLk9yaWVudEZyYW1lEhUKDXJlZmVyZW5jZV91cmwYAyABKAkSFgoOa2V5cG9pbnRfY291bnQYBCABKAUSJQoFcXVhZHMYBSADKAsyFi5rcmlsbC52MS5LZXlwb2ludFF1YWQieQoLT3JpZW50RnJhbWUSIgoFZnJhbWUYASABKAsyEy5rcmlsbC52MS5UYXNrRnJhbWUSIgoFYm94ZXMYAiADKAsyEy5rcmlsbC52MS5PcmllbnRCb3gSIgoHZ3Jhdml0eRgDIAEoCzIRLmtyaWxsLnYxLkdyYXZpdHkiWgoHR3Jhdml0eRIJCgF4GAEgASgBEgkKAXkYAiABKAESCQoBehgDIAEoARIKCgJmeBgEIAEoARIKCgJmeRgFIAEoARIKCgJjeBgGIAEoARIKCgJjeRgHIAEoASI+CglPcmllbnRCb3gSFQoNYW5ub3RhdGlvbl9pZBgBIAEoAxIaCgNib3gYAiABKAsyDS5rcmlsbC52MS5Cb3giWAoTUmVwb3J0T3JpZW50UmVxdWVzdBIPCgd0YXNrX2lkGAEgASgDEiIKBWJveGVzGAIgAygLMhMua3JpbGwudjEuT3JpZW50Qm94EgwKBGRvbmUYAyABKAgiFgoUUmVwb3J0T3JpZW50UmVzcG9uc2UiPwoKU3RlcmVvVGFzaxIKCgJpZBgBIAEoAxIlCgZmcmFtZXMYAiADKAsyFS5rcmlsbC52MS5TdGVyZW9GcmFtZSJoCgtTdGVyZW9GcmFtZRIQCghmcmFtZV9pZBgBIAEoAxIQCghsZWZ0X3VybBgCIAEoCRIRCglyaWdodF91cmwYAyABKAkSIgoFYm94ZXMYBCADKAsyEy5rcmlsbC52MS5PcmllbnRCb3giZAoLU3RlcmVvTWF0Y2gSFQoNYW5ub3RhdGlvbl9pZBgBIAEoAxIaCgNib3gYAiABKAsyDS5rcmlsbC52MS5Cb3gSDwoHZHJvcHBlZBgDIAEoCRIRCglkaXNwYXJpdHkYBCABKAIiawoTUmVwb3J0U3RlcmVvUmVxdWVzdBIPCgd0YXNrX2lkGAEgASgDEg0KBW1vZGVsGAIgASgJEiYKB21hdGNoZXMYAyADKAsyFS5rcmlsbC52MS5TdGVyZW9NYXRjaBIMCgRkb25lGAQgASgIIhYKFFJlcG9ydFN0ZXJlb1Jlc3BvbnNlIlwKClRyYWNrZWRCb3gSEAoIZnJhbWVfaWQYASABKAMSGgoDYm94GAIgASgLMg0ua3JpbGwudjEuQm94EiAKBGV5ZXMYAyABKAsyEi5rcmlsbC52MS5FeWVDaGVjayJnChJSZXBvcnRUcmFja1JlcXVlc3QSDwoHdGFza19pZBgBIAEoAxINCgVtb2RlbBgCIAEoCRIjCgVib3hlcxgDIAMoCzIULmtyaWxsLnYxLlRyYWNrZWRCb3gSDAoEZG9uZRgEIAEoCCIVChNSZXBvcnRUcmFja1Jlc3BvbnNlIlYKFlJlcG9ydEV4ZW1wbGFyc1JlcXVlc3QSDwoHdGFza19pZBgBIAEoAxINCgVtb2RlbBgCIAEoCRIcCgVib3hlcxgDIAMoCzINLmtyaWxsLnYxLkJveCIZChdSZXBvcnRFeGVtcGxhcnNSZXNwb25zZSI0ChJSZXBvcnRFbWJlZFJlcXVlc3QSDwoHdGFza19pZBgBIAEoAxINCgVtb2RlbBgCIAEoCSIVChNSZXBvcnRFbWJlZFJlc3BvbnNlIjEKD0ZhaWxUYXNrUmVxdWVzdBIPCgd0YXNrX2lkGAEgASgDEg0KBWVycm9yGAIgASgJIhIKEEZhaWxUYXNrUmVzcG9uc2UigwQKEEhlYXJ0YmVhdFJlcXVlc3QSEwoLaW5zdGFuY2VfaWQYASABKAkSEAoIaG9zdG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRINCgVtb2RlbBgEIAEoCRITCgthY2NlbGVyYXRvchgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIhCgRob3N0GAcgASgLMhMua3JpbGwudjEuSG9zdFN0YXRzEiAKBGdwdXMYCCADKAsyEi5rcmlsbC52MS5HcHVTdGF0cxIPCgd0YXNrX2lkGAkgASgDEiEKBGxvZ3MYFCADKAsyEy5rcmlsbC52MS5Mb2dSZWNvcmQSLQoLbW9kZWxfc3RhdGUYHiABKA4yGC5rcmlsbC52MS5Nb2RlbExvYWRTdGF0ZRITCgttb2RlbF9lcnJvchgfIAEoCRIkChxtb2RlbF9tZW1vcnlfYWxsb2NhdGVkX2J5dGVzGCAgASgEEiMKG21vZGVsX21lbW9yeV9yZXNlcnZlZF9ieXRlcxghIAEoBBIUCgxwaW5uZWRfbW9kZWwYIiABKAkSFQoNY2FjaGVkX21vZGVscxgjIAMoCRISCgpjb21tYW5kX2lkGCQgASgEEhoKEnN1cHBvcnRzX2V4ZW1wbGFycxglIAEoCCJkChFIZWFydGJlYXRSZXNwb25zZRINCgVtb2RlbBgeIAEoCRIoCgdjb21tYW5kGB8gASgLMhcua3JpbGwudjEuV29ya2VyQ29tbWFuZBIWCg5jYW5jZWxfdGFza19pZBggIAEoAyJDCg1Xb3JrZXJDb21tYW5kEgoKAmlkGAEgASgEEiYKBmFjdGlvbhgCIAEoDjIWLmtyaWxsLnYxLldvcmtlckFjdGlvbiqnAQoOTW9kZWxMb2FkU3RhdGUSIAocTU9ERUxfTE9BRF9TVEFURV9VTlNQRUNJRklFRBAAEh0KGU1PREVMX0xPQURfU1RBVEVfVU5MT0FERUQQARIcChhNT0RFTF9MT0FEX1NUQVRFX0xPQURJTkcQAhIaChZNT0RFTF9MT0FEX1NUQVRFX1JFQURZEAMSGgoWTU9ERUxfTE9BRF9TVEFURV9FUlJPUhAEKmIKDFdvcmtlckFjdGlvbhIdChlXT1JLRVJfQUNUSU9OX1VOU1BFQ0lGSUVEEAASGQoVV09SS0VSX0FDVElPTl9XQVJNX1VQEAESGAoUV09SS0VSX0FDVElPTl9VTkxPQUQQAjLHBQoNV29ya2VyU2VydmljZRJDCghOZXh0VGFzaxIZLmtyaWxsLnYxLk5leHRUYXNrUmVxdWVzdBoaLmtyaWxsLnYxLk5leHRUYXNrUmVzcG9uc2UiABJMCgtSZXBvcnRUcmFjaxIcLmtyaWxsLnYxLlJlcG9ydFRyYWNrUmVxdWVzdBodLmtyaWxsLnYxLlJlcG9ydFRyYWNrUmVzcG9uc2UiABJYCg9SZXBvcnRFeGVtcGxhcnMSIC5rcmlsbC52MS5SZXBvcnRFeGVtcGxhcnNSZXF1ZXN0GiEua3JpbGwudjEuUmVwb3J0RXhlbXBsYXJzUmVzcG9uc2UiABJMCgtSZXBvcnRFbWJlZBIcLmtyaWxsLnYxLlJlcG9ydEVtYmVkUmVxdWVzdBodLmtyaWxsLnYxLlJlcG9ydEVtYmVkUmVzcG9uc2UiABJPCgxSZXBvcnRPcmllbnQSHS5rcmlsbC52MS5SZXBvcnRPcmllbnRSZXF1ZXN0Gh4ua3JpbGwudjEuUmVwb3J0T3JpZW50UmVzcG9uc2UiABJMCgtSZXBvcnREZXB0aBIcLmtyaWxsLnYxLlJlcG9ydERlcHRoUmVxdWVzdBodLmtyaWxsLnYxLlJlcG9ydERlcHRoUmVzcG9uc2UiABJPCgxSZXBvcnRTdGVyZW8SHS5rcmlsbC52MS5SZXBvcnRTdGVyZW9SZXF1ZXN0Gh4ua3JpbGwudjEuUmVwb3J0U3RlcmVvUmVzcG9uc2UiABJDCghGYWlsVGFzaxIZLmtyaWxsLnYxLkZhaWxUYXNrUmVxdWVzdBoaLmtyaWxsLnYxLkZhaWxUYXNrUmVzcG9uc2UiABJGCglIZWFydGJlYXQSGi5rcmlsbC52MS5IZWFydGJlYXRSZXF1ZXN0Ghsua3JpbGwudjEuSGVhcnRiZWF0UmVzcG9uc2UiAEKMAQoMY29tLmtyaWxsLnYxQgtXb3JrZXJQcm90b1ABWi5naXRodWIuY29tL3dhdXYva3JpbGwvYXBpL2dlbi9rcmlsbC92MTtrcmlsbHYxogIDS1hYqgIIS3JpbGwuVjHKAghLcmlsbFxWMeICFEtyaWxsXFYxXEdQQk1ldGFkYXRh6gIJS3JpbGw6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_krill_v1_annotation, file_krill_v1_label, file_krill_v1_log, file_krill_v1_pipeline, file_krill_v1_system]);
 
 /**
  * @generated from message krill.v1.NextTaskRequest
@@ -68,6 +68,18 @@ export type NextTaskResponse = Message<"krill.v1.NextTaskResponse"> & {
      */
     value: OrientTask;
     case: "orient";
+  } | {
+    /**
+     * @generated from field: krill.v1.DepthTask depth = 5;
+     */
+    value: DepthTask;
+    case: "depth";
+  } | {
+    /**
+     * @generated from field: krill.v1.StereoTask stereo = 6;
+     */
+    value: StereoTask;
+    case: "stereo";
   } | {
     /**
      * @generated from field: krill.v1.TrainTask train = 10;
@@ -134,6 +146,35 @@ export type TaskFrame = Message<"krill.v1.TaskFrame"> & {
    * @generated from field: repeated krill.v1.Keypoint keypoints = 4;
    */
   keypoints: Keypoint[];
+
+  /**
+   * How the camera turned since the task's previous frame, from its gyro.
+   * Set on track tasks' frames from cameras with a gyro, except the first.
+   *
+   * @generated from field: krill.v1.CameraTurn turn = 5;
+   */
+  turn?: CameraTurn | undefined;
+
+  /**
+   * Presigned URLs of the frame's stereo depth and its invalid mask, as
+   * DepthService stores them, for a track task on a video that has depth.
+   * Empty otherwise. Tracking trims SAM's masks with them.
+   *
+   * @generated from field: string depth_url = 6;
+   */
+  depthUrl: string;
+
+  /**
+   * @generated from field: string depth_mask_url = 7;
+   */
+  depthMaskUrl: string;
+
+  /**
+   * Presigned URL of the right eye's frame, for track tasks with stereo set.
+   *
+   * @generated from field: string right_url = 8;
+   */
+  rightUrl: string;
 };
 
 /**
@@ -142,6 +183,69 @@ export type TaskFrame = Message<"krill.v1.TaskFrame"> & {
  */
 export const TaskFrameSchema: GenMessage<TaskFrame> = /*@__PURE__*/
   messageDesc(file_krill_v1_worker, 2);
+
+/**
+ * CameraTurn is a camera's rotation between two frames, with the pinhole
+ * camera that took them, so the image's motion from the turn alone is
+ * K·R·K⁻¹.
+ *
+ * @generated from message krill.v1.CameraTurn
+ */
+export type CameraTurn = Message<"krill.v1.CameraTurn"> & {
+  /**
+   * A unit quaternion taking points in the camera's axes on the earlier
+   * frame to its axes on the later one: x to the frame's right, y down it,
+   * and z out through the lens.
+   *
+   * @generated from field: double w = 1;
+   */
+  w: number;
+
+  /**
+   * @generated from field: double x = 2;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 3;
+   */
+  y: number;
+
+  /**
+   * @generated from field: double z = 4;
+   */
+  z: number;
+
+  /**
+   * Focal lengths and image center as shares of the frame's width and
+   * height.
+   *
+   * @generated from field: double fx = 5;
+   */
+  fx: number;
+
+  /**
+   * @generated from field: double fy = 6;
+   */
+  fy: number;
+
+  /**
+   * @generated from field: double cx = 7;
+   */
+  cx: number;
+
+  /**
+   * @generated from field: double cy = 8;
+   */
+  cy: number;
+};
+
+/**
+ * Describes the message krill.v1.CameraTurn.
+ * Use `create(CameraTurnSchema)` to create a new message.
+ */
+export const CameraTurnSchema: GenMessage<CameraTurn> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 3);
 
 /**
  * @generated from message krill.v1.TrackTask
@@ -230,6 +334,15 @@ export type TrackTask = Message<"krill.v1.TrackTask"> & {
    * @generated from field: repeated krill.v1.KeypointSet labeled_before = 11;
    */
   labeledBefore: KeypointSet[];
+
+  /**
+   * Set for videos whose eyes are a rectified pair with depth. The worker
+   * then tracks the object in the right eye too and reports how the eyes
+   * compare on each box.
+   *
+   * @generated from field: krill.v1.Stereo stereo = 12;
+   */
+  stereo?: Stereo | undefined;
 };
 
 /**
@@ -237,7 +350,33 @@ export type TrackTask = Message<"krill.v1.TrackTask"> & {
  * Use `create(TrackTaskSchema)` to create a new message.
  */
 export const TrackTaskSchema: GenMessage<TrackTask> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 3);
+  messageDesc(file_krill_v1_worker, 4);
+
+/**
+ * @generated from message krill.v1.Stereo
+ */
+export type Stereo = Message<"krill.v1.Stereo"> & {
+  /**
+   * The pair's focal length as a share of the frame's width, and the
+   * distance between the eyes, so a point Z metres away is
+   * focal_length·width·baseline_m/Z pixels further left in the right eye.
+   *
+   * @generated from field: double focal_length = 1;
+   */
+  focalLength: number;
+
+  /**
+   * @generated from field: double baseline_m = 2;
+   */
+  baselineM: number;
+};
+
+/**
+ * Describes the message krill.v1.Stereo.
+ * Use `create(StereoSchema)` to create a new message.
+ */
+export const StereoSchema: GenMessage<Stereo> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 5);
 
 /**
  * @generated from message krill.v1.KeypointSet
@@ -254,7 +393,7 @@ export type KeypointSet = Message<"krill.v1.KeypointSet"> & {
  * Use `create(KeypointSetSchema)` to create a new message.
  */
 export const KeypointSetSchema: GenMessage<KeypointSet> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 4);
+  messageDesc(file_krill_v1_worker, 6);
 
 /**
  * EmbedTask computes the SAM image embedding of each frame.
@@ -278,7 +417,7 @@ export type EmbedTask = Message<"krill.v1.EmbedTask"> & {
  * Use `create(EmbedTaskSchema)` to create a new message.
  */
 export const EmbedTaskSchema: GenMessage<EmbedTask> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 5);
+  messageDesc(file_krill_v1_worker, 7);
 
 /**
  * @generated from message krill.v1.EmbedFrame
@@ -309,7 +448,187 @@ export type EmbedFrame = Message<"krill.v1.EmbedFrame"> & {
  * Use `create(EmbedFrameSchema)` to create a new message.
  */
 export const EmbedFrameSchema: GenMessage<EmbedFrame> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 6);
+  messageDesc(file_krill_v1_worker, 8);
+
+/**
+ * DepthTask computes stereo depth for frames of a video whose two eyes are a
+ * rectified pair, with SGBM and a WLS filter. It needs no model, so the worker
+ * runs it without loading SAM.
+ *
+ * @generated from message krill.v1.DepthTask
+ */
+export type DepthTask = Message<"krill.v1.DepthTask"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: repeated krill.v1.DepthFrame frames = 2;
+   */
+  frames: DepthFrame[];
+
+  /**
+   * @generated from field: krill.v1.DepthSettings settings = 3;
+   */
+  settings?: DepthSettings | undefined;
+
+  /**
+   * The rectified pair's focal length in pixels of the frames, and the
+   * distance between the eyes. Depth is focal_length·baseline_m/disparity.
+   *
+   * @generated from field: double focal_length = 4;
+   */
+  focalLength: number;
+
+  /**
+   * @generated from field: double baseline_m = 5;
+   */
+  baselineM: number;
+
+  /**
+   * PNGs the frames' size, nonzero where the camera housing covers each eye
+   * in the corrected frames. Empty when the camera's profile has no housing
+   * mask.
+   *
+   * @generated from field: bytes housing_left = 6;
+   */
+  housingLeft: Uint8Array;
+
+  /**
+   * @generated from field: bytes housing_right = 7;
+   */
+  housingRight: Uint8Array;
+};
+
+/**
+ * Describes the message krill.v1.DepthTask.
+ * Use `create(DepthTaskSchema)` to create a new message.
+ */
+export const DepthTaskSchema: GenMessage<DepthTask> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 9);
+
+/**
+ * @generated from message krill.v1.DepthFrame
+ */
+export type DepthFrame = Message<"krill.v1.DepthFrame"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * Presigned URLs for the worker to GET both eyes' frames.
+   *
+   * @generated from field: string left_url = 2;
+   */
+  leftUrl: string;
+
+  /**
+   * @generated from field: string right_url = 3;
+   */
+  rightUrl: string;
+
+  /**
+   * Presigned URLs for the worker to PUT the depth and mask PNGs.
+   *
+   * @generated from field: string depth_upload_url = 4;
+   */
+  depthUploadUrl: string;
+
+  /**
+   * @generated from field: string mask_upload_url = 5;
+   */
+  maskUploadUrl: string;
+};
+
+/**
+ * Describes the message krill.v1.DepthFrame.
+ * Use `create(DepthFrameSchema)` to create a new message.
+ */
+export const DepthFrameSchema: GenMessage<DepthFrame> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 10);
+
+/**
+ * DepthSettings are the stereo matcher's and filter's settings.
+ *
+ * @generated from message krill.v1.DepthSettings
+ */
+export type DepthSettings = Message<"krill.v1.DepthSettings"> & {
+  /**
+   * Frames are matched at this fraction of their size, and depth is stored at
+   * it.
+   *
+   * @generated from field: double scale = 1;
+   */
+  scale: number;
+
+  /**
+   * At the matched scale.
+   *
+   * @generated from field: int32 num_disparities = 2;
+   */
+  numDisparities: number;
+
+  /**
+   * @generated from field: int32 block_size = 3;
+   */
+  blockSize: number;
+
+  /**
+   * @generated from field: double wls_lambda = 4;
+   */
+  wlsLambda: number;
+
+  /**
+   * @generated from field: double wls_sigma = 5;
+   */
+  wlsSigma: number;
+
+  /**
+   * Pixels whose WLS confidence, 0 to 255, is below this are invalid.
+   *
+   * @generated from field: double min_confidence = 6;
+   */
+  minConfidence: number;
+};
+
+/**
+ * Describes the message krill.v1.DepthSettings.
+ * Use `create(DepthSettingsSchema)` to create a new message.
+ */
+export const DepthSettingsSchema: GenMessage<DepthSettings> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 11);
+
+/**
+ * @generated from message krill.v1.ReportDepthRequest
+ */
+export type ReportDepthRequest = Message<"krill.v1.ReportDepthRequest"> & {
+  /**
+   * @generated from field: int64 task_id = 1;
+   */
+  taskId: bigint;
+};
+
+/**
+ * Describes the message krill.v1.ReportDepthRequest.
+ * Use `create(ReportDepthRequestSchema)` to create a new message.
+ */
+export const ReportDepthRequestSchema: GenMessage<ReportDepthRequest> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 12);
+
+/**
+ * @generated from message krill.v1.ReportDepthResponse
+ */
+export type ReportDepthResponse = Message<"krill.v1.ReportDepthResponse"> & {
+};
+
+/**
+ * Describes the message krill.v1.ReportDepthResponse.
+ * Use `create(ReportDepthResponseSchema)` to create a new message.
+ */
+export const ReportDepthResponseSchema: GenMessage<ReportDepthResponse> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 13);
 
 /**
  * ExemplarTask finds every object on a frame that looks like the one in box.
@@ -338,7 +657,7 @@ export type ExemplarTask = Message<"krill.v1.ExemplarTask"> & {
  * Use `create(ExemplarTaskSchema)` to create a new message.
  */
 export const ExemplarTaskSchema: GenMessage<ExemplarTask> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 7);
+  messageDesc(file_krill_v1_worker, 14);
 
 /**
  * OrientTask fits a rotated box to each axis-aligned box of one oriented
@@ -385,7 +704,7 @@ export type OrientTask = Message<"krill.v1.OrientTask"> & {
  * Use `create(OrientTaskSchema)` to create a new message.
  */
 export const OrientTaskSchema: GenMessage<OrientTask> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 8);
+  messageDesc(file_krill_v1_worker, 15);
 
 /**
  * @generated from message krill.v1.OrientFrame
@@ -400,6 +719,14 @@ export type OrientFrame = Message<"krill.v1.OrientFrame"> & {
    * @generated from field: repeated krill.v1.OrientBox boxes = 2;
    */
   boxes: OrientBox[];
+
+  /**
+   * Which way is down when the frame was taken. Unset for frames from
+   * cameras without an accelerometer.
+   *
+   * @generated from field: krill.v1.Gravity gravity = 3;
+   */
+  gravity?: Gravity | undefined;
 };
 
 /**
@@ -407,7 +734,64 @@ export type OrientFrame = Message<"krill.v1.OrientFrame"> & {
  * Use `create(OrientFrameSchema)` to create a new message.
  */
 export const OrientFrameSchema: GenMessage<OrientFrame> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 9);
+  messageDesc(file_krill_v1_worker, 16);
+
+/**
+ * Gravity is the direction gravity pulls in a frame's camera, from its
+ * accelerometer, with the pinhole camera that took the frame so it can be
+ * followed into the image.
+ *
+ * @generated from message krill.v1.Gravity
+ */
+export type Gravity = Message<"krill.v1.Gravity"> & {
+  /**
+   * A unit vector in the camera's axes: x to the frame's right, y down it,
+   * and z out through the lens.
+   *
+   * @generated from field: double x = 1;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 2;
+   */
+  y: number;
+
+  /**
+   * @generated from field: double z = 3;
+   */
+  z: number;
+
+  /**
+   * Focal lengths and image center as shares of the frame's width and
+   * height.
+   *
+   * @generated from field: double fx = 4;
+   */
+  fx: number;
+
+  /**
+   * @generated from field: double fy = 5;
+   */
+  fy: number;
+
+  /**
+   * @generated from field: double cx = 6;
+   */
+  cx: number;
+
+  /**
+   * @generated from field: double cy = 7;
+   */
+  cy: number;
+};
+
+/**
+ * Describes the message krill.v1.Gravity.
+ * Use `create(GravitySchema)` to create a new message.
+ */
+export const GravitySchema: GenMessage<Gravity> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 17);
 
 /**
  * @generated from message krill.v1.OrientBox
@@ -429,7 +813,7 @@ export type OrientBox = Message<"krill.v1.OrientBox"> & {
  * Use `create(OrientBoxSchema)` to create a new message.
  */
 export const OrientBoxSchema: GenMessage<OrientBox> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 10);
+  messageDesc(file_krill_v1_worker, 18);
 
 /**
  * @generated from message krill.v1.ReportOrientRequest
@@ -459,7 +843,7 @@ export type ReportOrientRequest = Message<"krill.v1.ReportOrientRequest"> & {
  * Use `create(ReportOrientRequestSchema)` to create a new message.
  */
 export const ReportOrientRequestSchema: GenMessage<ReportOrientRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 11);
+  messageDesc(file_krill_v1_worker, 19);
 
 /**
  * @generated from message krill.v1.ReportOrientResponse
@@ -472,7 +856,155 @@ export type ReportOrientResponse = Message<"krill.v1.ReportOrientResponse"> & {
  * Use `create(ReportOrientResponseSchema)` to create a new message.
  */
 export const ReportOrientResponseSchema: GenMessage<ReportOrientResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 12);
+  messageDesc(file_krill_v1_worker, 20);
+
+/**
+ * StereoTask finds each box of a frame's left eye in its right eye. The eyes
+ * are rectified, so a point on a row of the left eye lies on the same row of
+ * the right one.
+ *
+ * @generated from message krill.v1.StereoTask
+ */
+export type StereoTask = Message<"krill.v1.StereoTask"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: repeated krill.v1.StereoFrame frames = 2;
+   */
+  frames: StereoFrame[];
+};
+
+/**
+ * Describes the message krill.v1.StereoTask.
+ * Use `create(StereoTaskSchema)` to create a new message.
+ */
+export const StereoTaskSchema: GenMessage<StereoTask> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 21);
+
+/**
+ * @generated from message krill.v1.StereoFrame
+ */
+export type StereoFrame = Message<"krill.v1.StereoFrame"> & {
+  /**
+   * @generated from field: int64 frame_id = 1;
+   */
+  frameId: bigint;
+
+  /**
+   * Presigned URLs of the two eyes.
+   *
+   * @generated from field: string left_url = 2;
+   */
+  leftUrl: string;
+
+  /**
+   * @generated from field: string right_url = 3;
+   */
+  rightUrl: string;
+
+  /**
+   * Boxes in the left eye, with their corners and keypoints.
+   *
+   * @generated from field: repeated krill.v1.OrientBox boxes = 4;
+   */
+  boxes: OrientBox[];
+};
+
+/**
+ * Describes the message krill.v1.StereoFrame.
+ * Use `create(StereoFrameSchema)` to create a new message.
+ */
+export const StereoFrameSchema: GenMessage<StereoFrame> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 22);
+
+/**
+ * @generated from message krill.v1.StereoMatch
+ */
+export type StereoMatch = Message<"krill.v1.StereoMatch"> & {
+  /**
+   * @generated from field: int64 annotation_id = 1;
+   */
+  annotationId: bigint;
+
+  /**
+   * The box in the right eye, with the same corners and keypoints moved
+   * there. Unset when the box was dropped.
+   *
+   * @generated from field: krill.v1.Box box = 2;
+   */
+  box?: Box | undefined;
+
+  /**
+   * Why the box couldn't be found in the right eye. Empty when it was.
+   *
+   * @generated from field: string dropped = 3;
+   */
+  dropped: string;
+
+  /**
+   * How far left the object sits in the right eye, in pixels.
+   *
+   * @generated from field: float disparity = 4;
+   */
+  disparity: number;
+};
+
+/**
+ * Describes the message krill.v1.StereoMatch.
+ * Use `create(StereoMatchSchema)` to create a new message.
+ */
+export const StereoMatchSchema: GenMessage<StereoMatch> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 23);
+
+/**
+ * @generated from message krill.v1.ReportStereoRequest
+ */
+export type ReportStereoRequest = Message<"krill.v1.ReportStereoRequest"> & {
+  /**
+   * @generated from field: int64 task_id = 1;
+   */
+  taskId: bigint;
+
+  /**
+   * @generated from field: string model = 2;
+   */
+  model: string;
+
+  /**
+   * One for each box of the task, found or dropped.
+   *
+   * @generated from field: repeated krill.v1.StereoMatch matches = 3;
+   */
+  matches: StereoMatch[];
+
+  /**
+   * @generated from field: bool done = 4;
+   */
+  done: boolean;
+};
+
+/**
+ * Describes the message krill.v1.ReportStereoRequest.
+ * Use `create(ReportStereoRequestSchema)` to create a new message.
+ */
+export const ReportStereoRequestSchema: GenMessage<ReportStereoRequest> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 24);
+
+/**
+ * @generated from message krill.v1.ReportStereoResponse
+ */
+export type ReportStereoResponse = Message<"krill.v1.ReportStereoResponse"> & {
+};
+
+/**
+ * Describes the message krill.v1.ReportStereoResponse.
+ * Use `create(ReportStereoResponseSchema)` to create a new message.
+ */
+export const ReportStereoResponseSchema: GenMessage<ReportStereoResponse> = /*@__PURE__*/
+  messageDesc(file_krill_v1_worker, 25);
 
 /**
  * @generated from message krill.v1.TrackedBox
@@ -487,6 +1019,13 @@ export type TrackedBox = Message<"krill.v1.TrackedBox"> & {
    * @generated from field: krill.v1.Box box = 2;
    */
   box?: Box | undefined;
+
+  /**
+   * Unset when the task has no stereo.
+   *
+   * @generated from field: krill.v1.EyeCheck eyes = 3;
+   */
+  eyes?: EyeCheck | undefined;
 };
 
 /**
@@ -494,7 +1033,7 @@ export type TrackedBox = Message<"krill.v1.TrackedBox"> & {
  * Use `create(TrackedBoxSchema)` to create a new message.
  */
 export const TrackedBoxSchema: GenMessage<TrackedBox> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 13);
+  messageDesc(file_krill_v1_worker, 26);
 
 /**
  * @generated from message krill.v1.ReportTrackRequest
@@ -528,7 +1067,7 @@ export type ReportTrackRequest = Message<"krill.v1.ReportTrackRequest"> & {
  * Use `create(ReportTrackRequestSchema)` to create a new message.
  */
 export const ReportTrackRequestSchema: GenMessage<ReportTrackRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 14);
+  messageDesc(file_krill_v1_worker, 27);
 
 /**
  * @generated from message krill.v1.ReportTrackResponse
@@ -541,7 +1080,7 @@ export type ReportTrackResponse = Message<"krill.v1.ReportTrackResponse"> & {
  * Use `create(ReportTrackResponseSchema)` to create a new message.
  */
 export const ReportTrackResponseSchema: GenMessage<ReportTrackResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 15);
+  messageDesc(file_krill_v1_worker, 28);
 
 /**
  * @generated from message krill.v1.ReportExemplarsRequest
@@ -570,7 +1109,7 @@ export type ReportExemplarsRequest = Message<"krill.v1.ReportExemplarsRequest"> 
  * Use `create(ReportExemplarsRequestSchema)` to create a new message.
  */
 export const ReportExemplarsRequestSchema: GenMessage<ReportExemplarsRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 16);
+  messageDesc(file_krill_v1_worker, 29);
 
 /**
  * @generated from message krill.v1.ReportExemplarsResponse
@@ -583,7 +1122,7 @@ export type ReportExemplarsResponse = Message<"krill.v1.ReportExemplarsResponse"
  * Use `create(ReportExemplarsResponseSchema)` to create a new message.
  */
 export const ReportExemplarsResponseSchema: GenMessage<ReportExemplarsResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 17);
+  messageDesc(file_krill_v1_worker, 30);
 
 /**
  * @generated from message krill.v1.ReportEmbedRequest
@@ -605,7 +1144,7 @@ export type ReportEmbedRequest = Message<"krill.v1.ReportEmbedRequest"> & {
  * Use `create(ReportEmbedRequestSchema)` to create a new message.
  */
 export const ReportEmbedRequestSchema: GenMessage<ReportEmbedRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 18);
+  messageDesc(file_krill_v1_worker, 31);
 
 /**
  * @generated from message krill.v1.ReportEmbedResponse
@@ -618,7 +1157,7 @@ export type ReportEmbedResponse = Message<"krill.v1.ReportEmbedResponse"> & {
  * Use `create(ReportEmbedResponseSchema)` to create a new message.
  */
 export const ReportEmbedResponseSchema: GenMessage<ReportEmbedResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 19);
+  messageDesc(file_krill_v1_worker, 32);
 
 /**
  * @generated from message krill.v1.FailTaskRequest
@@ -640,7 +1179,7 @@ export type FailTaskRequest = Message<"krill.v1.FailTaskRequest"> & {
  * Use `create(FailTaskRequestSchema)` to create a new message.
  */
 export const FailTaskRequestSchema: GenMessage<FailTaskRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 20);
+  messageDesc(file_krill_v1_worker, 33);
 
 /**
  * @generated from message krill.v1.FailTaskResponse
@@ -653,7 +1192,7 @@ export type FailTaskResponse = Message<"krill.v1.FailTaskResponse"> & {
  * Use `create(FailTaskResponseSchema)` to create a new message.
  */
 export const FailTaskResponseSchema: GenMessage<FailTaskResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 21);
+  messageDesc(file_krill_v1_worker, 34);
 
 /**
  * @generated from message krill.v1.HeartbeatRequest
@@ -775,7 +1314,7 @@ export type HeartbeatRequest = Message<"krill.v1.HeartbeatRequest"> & {
  * Use `create(HeartbeatRequestSchema)` to create a new message.
  */
 export const HeartbeatRequestSchema: GenMessage<HeartbeatRequest> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 22);
+  messageDesc(file_krill_v1_worker, 35);
 
 /**
  * @generated from message krill.v1.HeartbeatResponse
@@ -810,7 +1349,7 @@ export type HeartbeatResponse = Message<"krill.v1.HeartbeatResponse"> & {
  * Use `create(HeartbeatResponseSchema)` to create a new message.
  */
 export const HeartbeatResponseSchema: GenMessage<HeartbeatResponse> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 23);
+  messageDesc(file_krill_v1_worker, 36);
 
 /**
  * @generated from message krill.v1.WorkerCommand
@@ -832,7 +1371,7 @@ export type WorkerCommand = Message<"krill.v1.WorkerCommand"> & {
  * Use `create(WorkerCommandSchema)` to create a new message.
  */
 export const WorkerCommandSchema: GenMessage<WorkerCommand> = /*@__PURE__*/
-  messageDesc(file_krill_v1_worker, 24);
+  messageDesc(file_krill_v1_worker, 37);
 
 /**
  * @generated from enum krill.v1.ModelLoadState
@@ -972,6 +1511,28 @@ export const WorkerService: GenService<{
     methodKind: "unary";
     input: typeof ReportOrientRequestSchema;
     output: typeof ReportOrientResponseSchema;
+  },
+  /**
+   * ReportDepth finishes a depth task once every frame's depth and mask are
+   * uploaded.
+   *
+   * @generated from rpc krill.v1.WorkerService.ReportDepth
+   */
+  reportDepth: {
+    methodKind: "unary";
+    input: typeof ReportDepthRequestSchema;
+    output: typeof ReportDepthResponseSchema;
+  },
+  /**
+   * ReportStereo saves what a stereo task found in batches, with done set on
+   * the last one.
+   *
+   * @generated from rpc krill.v1.WorkerService.ReportStereo
+   */
+  reportStereo: {
+    methodKind: "unary";
+    input: typeof ReportStereoRequestSchema;
+    output: typeof ReportStereoResponseSchema;
   },
   /**
    * @generated from rpc krill.v1.WorkerService.FailTask

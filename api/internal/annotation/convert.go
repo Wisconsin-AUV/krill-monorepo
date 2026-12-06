@@ -63,5 +63,15 @@ func Annotation(a db.Annotation) *krillv1.Annotation {
 	if a.Confidence.Valid {
 		out.Confidence = &a.Confidence.Float32
 	}
+	if a.EyeMasks.Valid || a.EyeKeypoints.Valid {
+		out.Eyes = &krillv1.EyeCheck{}
+		if a.EyeMasks.Valid {
+			out.Eyes.Masks = &a.EyeMasks.Float32
+		}
+		if a.EyeKeypoints.Valid {
+			out.Eyes.Keypoints = &a.EyeKeypoints.Float32
+		}
+		out.EyesDisagree = a.Status == "proposed" && EyesDisagree(a.EyeMasks, a.EyeKeypoints)
+	}
 	return out
 }

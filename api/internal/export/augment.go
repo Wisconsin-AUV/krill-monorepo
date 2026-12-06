@@ -12,17 +12,46 @@ import (
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 )
 
+// waterModel holds the underwater model's constants in RGB order, the
+// reverse of Augmentation's and water.py's BGR, the range d is drawn from,
+// the most an object of known size is shown farther away, 0 for d drawn
+// over the range alone, and the probability that a frame with depth gets
+// its water by each pixel's own distance.
+type waterModel struct {
+	attenuation, backscatter, veilingLight [3]float64
+	distance                               [2]float64
+	farther                                float64
+	byDepth                                float64
+}
+
 // Krill's own effects match the worker's augment.py, which trains with them.
-// Its constants are BGR and these are RGB: water absorbs red first, so gains
-// fall toward red and the haze is blue-green.
-var (
-	waterGainLow  = [3]float64{0.55, 0.95, 1.0}
-	waterGainHigh = [3]float64{0.85, 1.1, 1.2}
-	waterHaze     = [3]float64{35, 105, 120}
-)
+// poolWater is the worker's water.py, which has the sources of its
+// constants. A test reads water.py to keep them equal.
+var poolWater = waterModel{
+	attenuation:  [3]float64{0.70, 0.10, 0.03},
+	backscatter:  [3]float64{0.17, 0.073, 0.028},
+	veilingLight: [3]float64{0.0, 0.08, 0.40},
+	distance:     [2]float64{0.0, 5.0},
+	farther:      3.0,
+	byDepth:      1.0,
+}
+
+// waterOf is a's water model, taking poolWater's constant for each field a
+// leaves unset.
+func waterOf(a *krillv1.Augmentation) waterModel {
+	w := poolWater
+	if a == nil {
+		return w
+	}
+	for _, f := range waterFields {
+		if v := *f.field(a); v != nil {
+			*f.model(&w) = *v
+		}
+	}
+	return w
+}
 
 const (
-	maxHaze      = 0.3
 	maxPatchGain = 0.45
 	maxPatches   = 3
 	noiseSigmaLo = 2.0
@@ -140,21 +169,37 @@ func fromAugBoxes(bs []augBox, oriented bool) []ItemBox {
 // become unlabeled when the warp pushes them out of the frame, and swap by
 // flipIdx when the image is mirrored left to right.
 // distractor returns an image to paste the objects onto, or nil when there
-// are none.
-func Augment(img *image.RGBA, boxes []ItemBox, oriented bool, flipIdx []int, a *krillv1.Augmentation, r *rand.Rand,
+// are none. sight tells how far away the frame's objects are, for the water
+// added to it. Pasting drops the frame's depth, which the distractor doesn't
+// share.
+func Augment(img *image.RGBA, boxes []ItemBox, sight Sight, oriented bool, flipIdx []int, a *krillv1.Augmentation, r *rand.Rand,
 	distractor func(*rand.Rand) *image.RGBA,
 ) (*image.RGBA, []ItemBox) {
 	bs := toAugBoxes(boxes, oriented)
 	if distractor != nil && r.Float64() < float64(a.GetDistractors()) {
 		if d := distractor(r); d != nil {
 			img, bs = pasteObjects(img, bs, d, r, oriented)
+			sight.Depth = nil
 		}
 	}
+	near := sight.nearest(bs, img.Rect.Dx(), img.Rect.Dy())
 	if a.GetAspect() > 1 {
 		img = stretch(img, r, float64(a.GetAspect()))
 	}
+	// The warp is drawn before the water so the water can match how far
+	// away its zoom makes objects look.
+	warped := a.GetDegrees() != 0 || a.GetTranslate() != 0 || a.GetScale() != 0 || a.GetShear() != 0 || a.GetPerspective() != 0
+	m, zoom := identity(), 1.0
+	if warped {
+		m, zoom = randomPerspective(a, img.Rect.Dx(), img.Rect.Dy(), r)
+	}
 	if r.Float64() < float64(a.GetUnderwater()) {
-		underwater(img, r)
+		w := waterOf(a)
+		if sight.Depth != nil && w.farther > 0 && r.Float64() < w.byDepth {
+			throughWaterByDepth(img, sight.Depth, uniform(r, 1, w.farther), zoom, w)
+		} else {
+			throughWater(img, w.depth(r, near, zoom), w)
+		}
 	}
 	if r.Float64() < float64(a.GetShadows()) {
 		shadows(img, r)
@@ -162,9 +207,8 @@ func Augment(img *image.RGBA, boxes []ItemBox, oriented bool, flipIdx []int, a *
 	if r.Float64() < float64(a.GetNoise()) {
 		noise(img, r)
 	}
-	if a.GetDegrees() != 0 || a.GetTranslate() != 0 || a.GetScale() != 0 || a.GetShear() != 0 || a.GetPerspective() != 0 {
-		m, s := randomPerspective(a, img.Rect.Dx(), img.Rect.Dy(), r)
-		img, bs = transform(img, bs, m, s, oriented)
+	if warped {
+		img, bs = transform(img, bs, m, zoom, oriented)
 	}
 	randomHSV(img, a, r)
 	if r.Float64() < float64(a.GetFlipud()) {
@@ -388,19 +432,39 @@ func applyLUT(img *image.RGBA, lut *[3][256]uint8) {
 	}
 }
 
-func underwater(img *image.RGBA, r *rand.Rand) {
-	var gain [3]float64
-	for c := range gain {
-		gain[c] = uniform(r, waterGainLow[c], waterGainHigh[c])
-	}
-	haze := uniform(r, 0, maxHaze)
+// throughWater shows img as if through d more meters of water, by the model
+// I = J·exp(-β_attn·d) + B_inf·(1 - exp(-β_bs·d)). The model is in light, so
+// it applies between decoding sRGB and encoding it again. Frames are already
+// underwater, so d only adds to what they show.
+func throughWater(img *image.RGBA, d float64, w waterModel) {
+	applyLUT(img, waterLUT(d, w))
+}
+
+func waterLUT(d float64, w waterModel) *[3][256]uint8 {
 	var lut [3][256]uint8
 	for c := range 3 {
+		kept := math.Exp(-w.attenuation[c] * d)
+		haze := w.veilingLight[c] * (1 - math.Exp(-w.backscatter[c]*d))
 		for v := range 256 {
-			lut[c][v] = clampByte(float64(v)*gain[c]*(1-haze) + waterHaze[c]*haze)
+			lut[c][v] = clampByte(math.Floor(encodeSRGB(decodeSRGB(float64(v)/255)*kept+haze)*255 + 0.5))
 		}
 	}
-	applyLUT(img, &lut)
+	return &lut
+}
+
+// decodeSRGB turns an sRGB value from 0 to 1 into linear light.
+func decodeSRGB(v float64) float64 {
+	if v <= 0.04045 {
+		return v / 12.92
+	}
+	return math.Pow((v+0.055)/1.055, 2.4)
+}
+
+func encodeSRGB(l float64) float64 {
+	if l <= 0.0031308 {
+		return l * 12.92
+	}
+	return 1.055*math.Pow(l, 1/2.4) - 0.055
 }
 
 // shadows adds soft blobs of light and shadow, like sun through the surface

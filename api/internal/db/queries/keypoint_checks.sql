@@ -1,7 +1,7 @@
 -- name: ListHandPosedBoxes :many
 -- Boxes a labeler placed keypoints on.
 SELECT
-    a.id, a.frame_id, f.idx AS frame_idx, f.video_id, c.id AS clip_id, a.x, a.y, a.width, a.height, a.updated_at,
+    a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, c.id AS clip_id, a.x, a.y, a.width, a.height, a.updated_at,
     a.keypoints, v.width AS video_width, v.height AS video_height
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
