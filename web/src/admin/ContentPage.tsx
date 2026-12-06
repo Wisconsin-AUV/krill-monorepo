@@ -2,6 +2,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import {
   ArrowPathIcon,
+  CameraIcon,
   CpuChipIcon,
   TrashIcon,
   UserMinusIcon,
@@ -17,7 +18,13 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
 import { Checkbox, CheckboxField } from '@/components/ui/Checkbox'
-import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
+import {
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/Dialog'
 import { Field, Label } from '@/components/ui/Fieldset'
 import { Heading, Subheading } from '@/components/ui/Heading'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
@@ -58,6 +65,7 @@ const jobKinds: Record<ContentJobKind, string> = {
   [ContentJobKind.REEXTRACT]: 'Re-extract',
   [ContentJobKind.EMBED]: 'Embeddings',
   [ContentJobKind.PURGE]: 'Purge',
+  [ContentJobKind.RECORRECT]: 'Re-correct',
   [ContentJobKind.DELETE_EMBEDDINGS]: 'Delete embeddings',
 }
 
@@ -181,6 +189,7 @@ function Videos() {
   const picked = videos.filter((v) => selection.has(String(v.id)))
   const [reextracting, setReextracting] = useState(false)
   const [embedding, setEmbedding] = useState(false)
+  const [recorrecting, setRecorrecting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deletingOld, setDeletingOld] = useState(false)
 
@@ -212,6 +221,12 @@ function Videos() {
               <CpuChipIcon data-slot="icon" />
               Embeddings
             </Button>
+            {picked.some((v) => v.cameraSerial) && (
+              <Button outline onClick={() => setRecorrecting(true)}>
+                <CameraIcon data-slot="icon" />
+                Re-correct
+              </Button>
+            )}
             <Button outline onClick={() => setDeleting(true)}>
               <TrashIcon data-slot="icon" />
               Delete embeddings
@@ -238,6 +253,7 @@ function Videos() {
             </TableHeader>
             <TableHeader>Video</TableHeader>
             <TableHeader>Status</TableHeader>
+            <TableHeader>Camera</TableHeader>
             <TableHeader className="text-right">Clips</TableHeader>
             <TableHeader className="text-right">Labeled frames</TableHeader>
             <TableHeader className="text-right">Boxes</TableHeader>
@@ -266,6 +282,9 @@ function Videos() {
               </TableCell>
               <TableCell title={v.error || undefined}>
                 <VideoStatusBadge video={v} />
+              </TableCell>
+              <TableCell>
+                <Camera video={v} />
               </TableCell>
               <TableCell className="text-right tabular-nums">{formatNumber(v.clipCount)}</TableCell>
               <TableCell className="text-right tabular-nums">
@@ -297,6 +316,11 @@ function Videos() {
         onClose={() => setEmbedding(false)}
         onDone={selection.clear}
       />
+      <RecorrectDialog
+        videos={recorrecting ? picked : []}
+        onClose={() => setRecorrecting(false)}
+        onDone={selection.clear}
+      />
       <DeleteEmbeddingsDialog
         open={deleting}
         videoIds={picked.map((v) => v.id)}
@@ -306,6 +330,132 @@ function Videos() {
       />
       <DeleteOldEmbeddingsDialog open={deletingOld} onClose={() => setDeletingOld(false)} />
     </>
+  )
+}
+
+// Camera shows which profile version a ZED recording's frames were corrected
+// with, and whether a newer one could be applied.
+function Camera({ video: v }: { video: ContentVideo }) {
+  if (!v.cameraSerial) return <span className="text-zinc-400">—</span>
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <span className="tabular-nums">
+        {v.cameraSerial}
+        {v.cameraProfileVersion > 0 && ` · v${v.cameraProfileVersion}`}
+      </span>
+      {v.recorrectVersion > 0 ? (
+        <Badge color="sky">Re-correcting to v{v.recorrectVersion}</Badge>
+      ) : (
+        v.latestCameraProfileVersion > v.cameraProfileVersion && (
+          <Badge color="amber">v{v.latestCameraProfileVersion} available</Badge>
+        )
+      )}
+    </span>
+  )
+}
+
+function RecorrectDialog({
+  videos,
+  onClose,
+  onDone,
+}: {
+  videos: ContentVideo[]
+  onClose: () => void
+  onDone: () => void
+}) {
+  const open = videos.length > 0
+  const videoIds = videos.map((v) => v.id)
+  const preview = useQuery(ContentService.method.previewRecorrect, { videoIds }, { enabled: open })
+  const recorrect = useMutation(ContentService.method.recorrectVideos, {
+    onSuccess: async () => {
+      await refreshContent()
+      flash.success(`Re-correcting ${plural(videoIds.length, 'video')}`)
+      onDone()
+      close()
+    },
+  })
+  const close = () => {
+    recorrect.reset()
+    onClose()
+  }
+  const impacts = preview.data?.videos ?? []
+  const blocked = impacts.filter((v) => v.blocked)
+
+  return (
+    <Dialog open={open} onClose={close} size="2xl">
+      <DialogTitle>Re-correct {plural(videos.length, 'video')}</DialogTitle>
+      <DialogDescription>
+        Corrects each recording's frames again from its SVO2 with its camera's current profile, and
+        moves its boxes and keypoints to the same spots in the new frames. Its frames can't be
+        labeled until it's done, and its embeddings are cleared.
+      </DialogDescription>
+      <DialogBody>
+        {preview.isPending ? (
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        ) : preview.error ? (
+          <QueryError title="Could not count labels" error={preview.error} />
+        ) : (
+          <Table dense className="[--gutter:--spacing(1)]">
+            <TableHead>
+              <TableRow>
+                <TableHeader>Video</TableHeader>
+                <TableHeader>Profile</TableHeader>
+                <TableHeader className="text-right">Boxes</TableHeader>
+                <TableHeader className="text-right">Keypoints</TableHeader>
+                <TableHeader className="text-right">Gold</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {impacts.map((v) => (
+                <TableRow key={String(v.videoId)}>
+                  <TableCell className="font-medium">
+                    {v.name}
+                    {v.blocked && (
+                      <div className="mt-1">
+                        <Badge color="amber">{v.blocked}</Badge>
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">
+                    {v.cameraSerial ? (
+                      <>
+                        {v.fromVersion > 0 ? `v${v.fromVersion}` : 'None'}
+                        {v.toVersion > 0 && ` → v${v.toVersion}`}
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(v.boxCount)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(v.keypointBoxCount)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(v.goldFrameCount)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <FormError error={recorrect.error} className="mt-6" />
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          disabled={preview.isPending || blocked.length > 0 || recorrect.isPending}
+          onClick={() => recorrect.mutate({ videoIds })}
+        >
+          Re-correct
+        </Button>
+      </DialogActions>
+    </Dialog>
   )
 }
 

@@ -1,4 +1,4 @@
-import { ModelTrialStatus, type ModelTrial } from '@/gen/krill/v1/pipeline_pb'
+import { ModelTrialStatus, type ModelTrial, type ModelTrialBand } from '@/gen/krill/v1/pipeline_pb'
 
 export interface TrialScore {
   matched: number
@@ -72,4 +72,13 @@ export function groupTrials(trials: ModelTrial[]): VideoTrials[] {
       score: scoreTrials(sorted),
     }
   })
+}
+
+export function bandName(b: Pick<ModelTrialBand, 'minM' | 'maxM'>): string {
+  const lo = b.minM
+  const hi = b.maxM
+  if (lo === undefined) return 'No depth'
+  if (hi === undefined) return `${lo} m and over`
+  if (lo === 0) return `Under ${hi} m`
+  return `${lo}–${hi} m`
 }

@@ -160,6 +160,11 @@ export const router = createBrowserRouter([
                       import('@/admin/KeypointsPage').then((m) => ({ Component: m.KeypointsPage })),
                   },
                   {
+                    path: 'cameras',
+                    lazy: () =>
+                      import('@/admin/CamerasPage').then((m) => ({ Component: m.CamerasPage })),
+                  },
+                  {
                     path: 'distractors',
                     lazy: () =>
                       import('@/admin/DistractorsPage').then((m) => ({
