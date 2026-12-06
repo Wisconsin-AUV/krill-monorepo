@@ -229,6 +229,60 @@ func (q *Queries) ListEmbedClips(ctx context.Context, arg ListEmbedClipsParams) 
 	return items, nil
 }
 
+const listEmbeddingDeleteClips = `-- name: ListEmbeddingDeleteClips :many
+SELECT c.id, c.video_id, v.name AS video_name, c.start_frame, c.frame_count,
+    (c.embedded_at IS NOT NULL)::bool AS embedded
+FROM clips c
+JOIN videos v ON v.id = c.video_id
+WHERE v.deleted_at IS NULL
+    AND (c.video_id = ANY($1::bigint[]) OR (c.id = ANY($2::bigint[]) AND c.deleted_at IS NULL))
+ORDER BY v.id, c.start_frame
+`
+
+type ListEmbeddingDeleteClipsParams struct {
+	VideoIds []int64 `json:"video_ids"`
+	ClipIds  []int64 `json:"clip_ids"`
+}
+
+type ListEmbeddingDeleteClipsRow struct {
+	ID         int64  `json:"id"`
+	VideoID    int64  `json:"video_id"`
+	VideoName  string `json:"video_name"`
+	StartFrame int32  `json:"start_frame"`
+	FrameCount int32  `json:"frame_count"`
+	Embedded   bool   `json:"embedded"`
+}
+
+// Clips whose embeddings deleting them from the given videos and clips
+// removes. A video's include those in the trash, whose embeddings stay in
+// storage too.
+func (q *Queries) ListEmbeddingDeleteClips(ctx context.Context, arg ListEmbeddingDeleteClipsParams) ([]ListEmbeddingDeleteClipsRow, error) {
+	rows, err := q.db.Query(ctx, listEmbeddingDeleteClips, arg.VideoIds, arg.ClipIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEmbeddingDeleteClipsRow
+	for rows.Next() {
+		var i ListEmbeddingDeleteClipsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VideoID,
+			&i.VideoName,
+			&i.StartFrame,
+			&i.FrameCount,
+			&i.Embedded,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReextractStats = `-- name: ListReextractStats :many
 SELECT
     v.id, v.name, v.status, v.extract_fps, v.recorrect_version_id IS NOT NULL AS recorrecting,

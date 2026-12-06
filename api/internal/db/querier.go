@@ -27,6 +27,8 @@ type Querier interface {
 	CancelTrainingRun(ctx context.Context, id int64) (int64, error)
 	// Takes the clip unless someone else claimed it and is still active.
 	ClaimClip(ctx context.Context, arg ClaimClipParams) (int64, error)
+	// Includes clips in the trash, whose embeddings stay in storage too.
+	ClearClipEmbeddings(ctx context.Context, id int64) (ClearClipEmbeddingsRow, error)
 	ClearEmptyFrame(ctx context.Context, id int64) error
 	ClearPassword(ctx context.Context, id uuid.UUID) error
 	ClearTrackKeypoints(ctx context.Context, trackID int64) error
@@ -281,6 +283,10 @@ type Querier interface {
 	// Clips to embed, from the given videos and clips. Stale clips have no
 	// embeddings or ones from another model than @model, when it is known.
 	ListEmbedClips(ctx context.Context, arg ListEmbedClipsParams) ([]int64, error)
+	// Clips whose embeddings deleting them from the given videos and clips
+	// removes. A video's include those in the trash, whose embeddings stay in
+	// storage too.
+	ListEmbeddingDeleteClips(ctx context.Context, arg ListEmbeddingDeleteClipsParams) ([]ListEmbeddingDeleteClipsRow, error)
 	ListEnabledPrelabelers(ctx context.Context) ([]Prelabeler, error)
 	ListExpiredScheduledBackups(ctx context.Context, offset int32) ([]Backup, error)
 	// A tracked object whose last box is still a proposal may have drifted, so
@@ -507,7 +513,9 @@ type Querier interface {
 	ScanVideos(ctx context.Context) ([]ScanVideosRow, error)
 	ServerVersion(ctx context.Context) (string, error)
 	SetAngularRates(ctx context.Context, arg SetAngularRatesParams) error
-	SetClipEmbedded(ctx context.Context, arg SetClipEmbeddedParams) error
+	// Does nothing when the clip's embeddings were deleted since @cleared_at,
+	// read when the embed job started.
+	SetClipEmbedded(ctx context.Context, arg SetClipEmbeddedParams) (int64, error)
 	SetDatasetProgress(ctx context.Context, arg SetDatasetProgressParams) error
 	SetDatasetStats(ctx context.Context, arg SetDatasetStatsParams) error
 	SetDrift(ctx context.Context, arg SetDriftParams) error

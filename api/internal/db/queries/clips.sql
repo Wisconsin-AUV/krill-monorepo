@@ -22,8 +22,17 @@ SELECT
 FROM clips c
 WHERE c.id = $1;
 
--- name: SetClipEmbedded :exec
-UPDATE clips SET embedded_at = now(), embed_model = $2 WHERE id = $1;
+-- name: SetClipEmbedded :execrows
+-- Does nothing when the clip's embeddings were deleted since @cleared_at,
+-- read when the embed job started.
+UPDATE clips SET embedded_at = now(), embed_model = @embed_model
+WHERE id = @id AND embeddings_cleared_at IS NOT DISTINCT FROM sqlc.narg(cleared_at)::timestamptz;
+
+-- name: ClearClipEmbeddings :one
+-- Includes clips in the trash, whose embeddings stay in storage too.
+UPDATE clips SET embedded_at = NULL, embed_model = '', embeddings_cleared_at = now()
+WHERE id = $1
+RETURNING video_id, start_frame, frame_count;
 
 -- name: SubtractClipFrames :one
 -- Locks the video row before touching its clips, so two clips trashed or

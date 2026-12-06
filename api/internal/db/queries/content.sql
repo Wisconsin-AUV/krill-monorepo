@@ -53,6 +53,18 @@ WHERE v.status = 'ready'
     AND (NOT @only_stale::bool OR c.embedded_at IS NULL OR (@model::text <> '' AND c.embed_model <> @model::text))
 ORDER BY v.id, c.idx;
 
+-- name: ListEmbeddingDeleteClips :many
+-- Clips whose embeddings deleting them from the given videos and clips
+-- removes. A video's include those in the trash, whose embeddings stay in
+-- storage too.
+SELECT c.id, c.video_id, v.name AS video_name, c.start_frame, c.frame_count,
+    (c.embedded_at IS NOT NULL)::bool AS embedded
+FROM clips c
+JOIN videos v ON v.id = c.video_id
+WHERE v.deleted_at IS NULL
+    AND (c.video_id = ANY(@video_ids::bigint[]) OR (c.id = ANY(@clip_ids::bigint[]) AND c.deleted_at IS NULL))
+ORDER BY v.id, c.start_frame;
+
 -- name: CreateContentJob :one
 INSERT INTO content_jobs (kind, summary, river_job_ids, created_by)
 VALUES (@kind, @summary, @river_job_ids::bigint[], sqlc.narg(created_by)::uuid)
