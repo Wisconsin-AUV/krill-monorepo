@@ -124,8 +124,9 @@ func (w *OrientWorker) runTrackingCheck(ctx context.Context, q *db.Queries, jobI
 		}
 	}
 	scored := 0
+	turns := newCameraTurns(w.store)
 	for _, boxes := range runs {
-		if err := w.trackRun(ctx, q, jobID, lt, pose, ref, boxes, check); err != nil {
+		if err := w.trackRun(ctx, q, jobID, lt, pose, ref, boxes, check, turns); err != nil {
 			return err
 		}
 		scored += len(boxes) - 1
@@ -151,7 +152,7 @@ func (w *OrientWorker) runTrackingCheck(ctx context.Context, q *db.Queries, jobI
 // trackRun tracks a track from its first box posed by hand through its last,
 // as tracking from that box would but without the labeler's later keypoints
 // to carry on from.
-func (w *OrientWorker) trackRun(ctx context.Context, q *db.Queries, jobID int64, lt db.LabelType, pose taxonomy.Pose, ref string, boxes []db.ListHandPosedTrackBoxesRow, check *trackingCheck) error {
+func (w *OrientWorker) trackRun(ctx context.Context, q *db.Queries, jobID int64, lt db.LabelType, pose taxonomy.Pose, ref string, boxes []db.ListHandPosedTrackBoxesRow, check *trackingCheck, turns *cameraTurns) error {
 	first, last := boxes[0], boxes[len(boxes)-1]
 	clip, err := q.GetClip(ctx, first.ClipID)
 	if err != nil {
@@ -179,7 +180,7 @@ func (w *OrientWorker) trackRun(ctx context.Context, q *db.Queries, jobID int64,
 	if clip.EmbeddedAt.Valid {
 		msg.EmbeddingModel = clip.EmbedModel
 	}
-	if msg.Frames, err = taskFrames(ctx, q, w.store, clip, frames[:n]); err != nil {
+	if msg.Frames, err = taskFrames(ctx, q, w.store, clip, frames[:n], turns); err != nil {
 		return err
 	}
 	posed := make(map[int64]int64, len(boxes)-1)

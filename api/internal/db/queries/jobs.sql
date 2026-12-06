@@ -22,7 +22,7 @@ SELECT * FROM users WHERE id = ANY(@ids::uuid[]);
 -- RequeueIngest readies a failed ingest for its job to run again.
 -- name: RequeueIngest :execrows
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0
-WHERE id = $1 AND status = 'failed';
+WHERE id = $1 AND status = 'failed' AND recorrect_version_id IS NULL;
 
 -- RequeueDataset readies a failed export for its job to run again.
 -- name: RequeueDataset :execrows

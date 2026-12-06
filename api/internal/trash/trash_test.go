@@ -172,7 +172,7 @@ func TestTrashedContentIsLeftOut(t *testing.T) {
 	// boxes counts what an export of the video would hold.
 	boxes := func() int32 {
 		t.Helper()
-		p, err := export.Load(f.ctx, f.q, &krillv1.ExportOptions{VideoIds: []int64{f.videoID}, Stride: 1})
+		p, err := export.Load(f.ctx, f.q, nil, &krillv1.ExportOptions{VideoIds: []int64{f.videoID}, Stride: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -398,7 +398,8 @@ func TestPurgeRemovesRowsAndObjects(t *testing.T) {
 	}
 	var want []string
 	for idx := int32(framesPerClip); idx < 2*framesPerClip; idx++ {
-		want = append(want, storage.FrameKey(f.videoID, idx), storage.EmbeddingKey(f.videoID, idx))
+		want = append(want, storage.FrameKey(f.videoID, idx), storage.RightFrameKey(f.videoID, idx), storage.EmbeddingKey(f.videoID, idx),
+			storage.DepthKey(f.videoID, idx), storage.DepthMaskKey(f.videoID, idx))
 	}
 	slices.Sort(want)
 	slices.Sort(objects.keys)
@@ -443,7 +444,8 @@ func TestPurgeKeepsFramesAReextractWroteAgain(t *testing.T) {
 	}
 	var want []string
 	for idx := int32(framesPerClip); idx < 2*framesPerClip; idx++ {
-		want = append(want, storage.FrameKey(f.videoID, idx), storage.EmbeddingKey(f.videoID, idx))
+		want = append(want, storage.FrameKey(f.videoID, idx), storage.RightFrameKey(f.videoID, idx), storage.EmbeddingKey(f.videoID, idx),
+			storage.DepthKey(f.videoID, idx), storage.DepthMaskKey(f.videoID, idx))
 	}
 	slices.Sort(want)
 	slices.Sort(objects.keys)

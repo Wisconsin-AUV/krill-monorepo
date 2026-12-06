@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,6 +18,7 @@ import (
 	"github.com/wauv/krill/api/internal/compute"
 	"github.com/wauv/krill/api/internal/db"
 	"github.com/wauv/krill/api/internal/logs"
+	"github.com/wauv/krill/api/internal/review"
 	"github.com/wauv/krill/api/internal/rpc"
 	"github.com/wauv/krill/api/internal/taxonomy"
 )
@@ -91,6 +93,8 @@ func (s *Service) ReportTrack(ctx context.Context, req *krillv1.ReportTrackReque
 		Keypoints:    make([]float64, 0, 3*pose.Count()*n),
 		Source:       "sam",
 		ModelVersion: req.GetModel(),
+		EyeMasks:     make([]float32, 0, n),
+		EyeKeypoints: make([]float32, 0, n),
 	}
 	var prompt *promptKeypoints
 	for _, b := range req.GetBoxes() {
@@ -120,6 +124,9 @@ func (s *Service) ReportTrack(ctx context.Context, req *krillv1.ReportTrackReque
 		p.Corners = append(p.Corners, corners...)
 		p.Keypoints = append(p.Keypoints, kps...)
 		p.KeypointEnds = append(p.KeypointEnds, int32(len(p.Keypoints))) //nolint:gosec // a report's keypoints fit in int32
+		masks, keypoints := eyeCheck(b.GetEyes())
+		p.EyeMasks = append(p.EyeMasks, masks)
+		p.EyeKeypoints = append(p.EyeKeypoints, keypoints)
 	}
 	if len(p.FrameIds) > 0 {
 		if err := s.saveProposals(ctx, p, pose, prompt); err != nil {
@@ -169,7 +176,44 @@ func (s *Service) saveProposals(ctx context.Context, p db.UpsertProposalsParams,
 			return err
 		}
 	}
+	for _, frameID := range eyeReviews(boxes, p.FrameIds) {
+		if _, err := review.Enqueue(ctx, q, frameID, review.ReasonDrift, uuid.Nil); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
+}
+
+// eyeCheck is how the eyes compared on a box, each -1 where they weren't.
+func eyeCheck(c *krillv1.EyeCheck) (masks, keypoints float32) {
+	masks, keypoints = -1, -1
+	if c != nil && c.Masks != nil {
+		masks = min(max(c.GetMasks(), 0), 1)
+	}
+	if c != nil && c.Keypoints != nil {
+		keypoints = max(c.GetKeypoints(), 0)
+	}
+	return masks, keypoints
+}
+
+// eyeReviews returns the frames of reported whose proposals the eyes disagree
+// on and the track's box on the frame before had them agree, so a reviewer
+// sees each stretch where tracking slid off once, at its start.
+func eyeReviews(boxes []db.ListTrackBoxesRow, reported []int64) []int64 {
+	saved := make(map[int64]bool, len(reported))
+	for _, id := range reported {
+		saved[id] = true
+	}
+	var out []int64
+	before := false
+	for _, b := range boxes {
+		disagree := annotation.EyesDisagree(b.EyeMasks, b.EyeKeypoints)
+		if disagree && !before && b.Status == "proposed" && saved[b.FrameID] {
+			out = append(out, b.FrameID)
+		}
+		before = disagree
+	}
+	return out
 }
 
 // mergePromptKeypoints adds the keypoints the worker found on the prompt
@@ -208,6 +252,7 @@ func staleDrift(boxes []db.ListTrackBoxesRow) db.SetDriftParams {
 		if i > 0 && !flagged {
 			flagged = annotation.KeypointsDrifted(prevKeypoints, b.Keypoints, prev, float64(b.FrameWidth), float64(b.FrameHeight))
 		}
+		flagged = flagged || annotation.EyesDisagree(b.EyeMasks, b.EyeKeypoints)
 		prev, prevKeypoints = cur, b.Keypoints
 		if b.Status != "proposed" {
 			continue
@@ -250,6 +295,18 @@ func (s *Service) ReportExemplars(_ context.Context, req *krillv1.ReportExemplar
 	}
 	t.finish(nil)
 	return &krillv1.ReportExemplarsResponse{}, nil
+}
+
+func (s *Service) ReportDepth(_ context.Context, req *krillv1.ReportDepthRequest) (*krillv1.ReportDepthResponse, error) {
+	t, ok := s.dispatcher.get(req.GetTaskId())
+	if !ok {
+		return nil, errUnknownTask
+	}
+	if t.msg.GetDepth() == nil {
+		return nil, rpc.Invalid("task %d is not a depth task", t.id)
+	}
+	t.finish(nil)
+	return &krillv1.ReportDepthResponse{}, nil
 }
 
 func (s *Service) ReportEmbed(_ context.Context, req *krillv1.ReportEmbedRequest) (*krillv1.ReportEmbedResponse, error) {

@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,12 +19,14 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
 	"github.com/wauv/krill/api/internal/audit"
+	"github.com/wauv/krill/api/internal/boxsize"
 	"github.com/wauv/krill/api/internal/db"
 	"github.com/wauv/krill/api/internal/rpc"
 	"github.com/wauv/krill/api/internal/storage"
@@ -36,6 +40,8 @@ const (
 	uploadExpiry      = 15 * time.Minute
 	// Matches the clip page's frame URLs so a long session keeps working.
 	urlExpiry = 12 * time.Hour
+	// maxSize is in meters, longer than any prop a sub would need to find.
+	maxSize = 100
 )
 
 var exampleName = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -68,6 +74,9 @@ func toProto(lt db.LabelType, tracks, boxes int32) (*krillv1.LabelType, error) {
 		TrackCount:  tracks,
 		BoxCount:    boxes,
 		Oriented:    lt.Oriented,
+		Size:        lt.Size.Float64,
+		SizeMin:     lt.SizeMin.Float64,
+		SizeMax:     lt.SizeMax.Float64,
 	}
 	pose, err := ParsePose(lt)
 	if err != nil {
@@ -92,6 +101,7 @@ type typeInput struct {
 	name, title, color, description, guideline string
 	attrs                                      []byte
 	oriented                                   bool
+	size, sizeMin, sizeMax                     pgtype.Float8
 	pose                                       Pose
 	keypoints, quads, edges                    []byte
 }
@@ -104,6 +114,9 @@ type typeRequest interface {
 	GetGuideline() string
 	GetAttributes() []*krillv1.LabelAttribute
 	GetOriented() bool
+	GetSize() float64
+	GetSizeMin() float64
+	GetSizeMax() float64
 	poseRequest
 }
 
@@ -131,6 +144,26 @@ func validate(req typeRequest) (typeInput, error) {
 		if len(f.value) > f.max {
 			return typeInput{}, rpc.Invalid("%s must be at most %d characters", f.field, f.max)
 		}
+	}
+	for _, f := range []struct {
+		field string
+		value float64
+		dst   *pgtype.Float8
+	}{
+		{"size", req.GetSize(), &in.size},
+		{"least size", req.GetSizeMin(), &in.sizeMin},
+		{"most size", req.GetSizeMax(), &in.sizeMax},
+	} {
+		if f.value == 0 {
+			continue
+		}
+		if math.IsNaN(f.value) || f.value < 0 || f.value > maxSize {
+			return typeInput{}, rpc.Invalid("%s must be between 0 and %d meters", f.field, maxSize)
+		}
+		*f.dst = pgtype.Float8{Float64: f.value, Valid: true}
+	}
+	if r, _ := boxsize.RangeOf(in.size.Float64, in.sizeMin.Float64, in.sizeMax.Float64); r.Min > 0 && r.Max > 0 && r.Min > r.Max {
+		return typeInput{}, rpc.Invalid("the least size, %.2f m, is more than the most, %.2f m", r.Min, r.Max)
 	}
 	if in.attrs, err = json.Marshal(clean); err != nil {
 		return typeInput{}, rpc.Internal(err, "encode attributes")
@@ -214,7 +247,7 @@ func (s *Service) CreateLabelType(ctx context.Context, req *krillv1.CreateLabelT
 	lt, err := q.CreateLabelType(ctx, db.CreateLabelTypeParams{
 		Name: in.name, Title: in.title, Color: in.color, Description: in.description,
 		Guideline: in.guideline, Attributes: in.attrs, Oriented: in.oriented,
-		Keypoints: in.keypoints, Quads: in.quads, KeypointEdges: in.edges,
+		Keypoints: in.keypoints, Quads: in.quads, KeypointEdges: in.edges, Size: in.size, SizeMin: in.sizeMin, SizeMax: in.sizeMax,
 	})
 	if err != nil {
 		if dup := duplicateName(err, in.name); dup != nil {
@@ -273,7 +306,7 @@ func (s *Service) UpdateLabelType(ctx context.Context, req *krillv1.UpdateLabelT
 	lt, err := q.UpdateLabelType(ctx, db.UpdateLabelTypeParams{
 		ID: req.GetId(), Name: in.name, Title: in.title, Color: in.color, Description: in.description,
 		Guideline: in.guideline, Attributes: in.attrs, Oriented: in.oriented,
-		Keypoints: in.keypoints, Quads: in.quads, KeypointEdges: in.edges,
+		Keypoints: in.keypoints, Quads: in.quads, KeypointEdges: in.edges, Size: in.size, SizeMin: in.sizeMin, SizeMax: in.sizeMax,
 	})
 	if err != nil {
 		if dup := duplicateName(err, in.name); dup != nil {
@@ -281,7 +314,8 @@ func (s *Service) UpdateLabelType(ctx context.Context, req *krillv1.UpdateLabelT
 		}
 		return nil, rpc.DBError(err, "label type")
 	}
-	if changed := changedFields(before, lt); len(changed) > 0 {
+	changed := changedFields(before, lt)
+	if len(changed) > 0 {
 		details := map[string]any{"changed": changed}
 		if before.Name != lt.Name {
 			details["from"], details["to"] = before.Name, lt.Name
@@ -290,6 +324,11 @@ func (s *Service) UpdateLabelType(ctx context.Context, req *krillv1.UpdateLabelT
 			details["remapped_boxes"] = remapped
 		}
 		if err := record(ctx, q, audit.LabelTypeUpdate, lt, details); err != nil {
+			return nil, err
+		}
+	}
+	if slices.Contains(changed, "size") {
+		if err := s.checkSizes(ctx, tx, q, lt.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -306,6 +345,26 @@ func (s *Service) UpdateLabelType(ctx context.Context, req *krillv1.UpdateLabelT
 		}
 	}
 	return nil, connect.NewError(connect.CodeNotFound, errors.New("label type not found"))
+}
+
+// checkSizes measures again the done boxes of the label type on videos with
+// depth, after its size range changed.
+func (s *Service) checkSizes(ctx context.Context, tx pgx.Tx, q *db.Queries, labelTypeID int64) error {
+	videos, err := q.ListSizeCheckVideos(ctx, labelTypeID)
+	if err != nil {
+		return rpc.Internal(err, "list videos to check sizes on")
+	}
+	if len(videos) == 0 {
+		return nil
+	}
+	jobs := make([]river.InsertManyParams, len(videos))
+	for i, id := range videos {
+		jobs[i] = river.InsertManyParams{Args: boxsize.Args{VideoID: id}}
+	}
+	if _, err := s.jobs.InsertManyTx(ctx, tx, jobs); err != nil {
+		return rpc.Internal(err, "queue box size checks")
+	}
+	return nil
 }
 
 func (s *Service) DeleteLabelType(ctx context.Context, req *krillv1.DeleteLabelTypeRequest) (*krillv1.DeleteLabelTypeResponse, error) {
@@ -373,6 +432,7 @@ func changedFields(a, b db.LabelType) []string {
 		{"guideline", a.Guideline != b.Guideline},
 		{"attributes", !bytes.Equal(a.Attributes, b.Attributes)},
 		{"oriented", a.Oriented != b.Oriented},
+		{"size", a.Size != b.Size || a.SizeMin != b.SizeMin || a.SizeMax != b.SizeMax},
 		{"keypoints", !bytes.Equal(a.Keypoints, b.Keypoints) || !bytes.Equal(a.Quads, b.Quads) || !bytes.Equal(a.KeypointEdges, b.KeypointEdges)},
 	} {
 		if f.changed {
