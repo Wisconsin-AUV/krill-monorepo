@@ -259,7 +259,7 @@ func (q *Queries) ListExportAnnotations(ctx context.Context, videoIds []int64) (
 }
 
 const listExportFrames = `-- name: ListExportFrames :many
-SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status
+SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status, f.blurry
 FROM frames f
 JOIN live_clips c ON c.id = f.clip_id
 JOIN videos v ON v.id = f.video_id
@@ -275,6 +275,7 @@ type ListExportFramesRow struct {
 	Idx     int32  `json:"idx"`
 	Phash   int64  `json:"phash"`
 	Status  string `json:"status"`
+	Blurry  bool   `json:"blurry"`
 }
 
 func (q *Queries) ListExportFrames(ctx context.Context, videoIds []int64) ([]ListExportFramesRow, error) {
@@ -293,6 +294,7 @@ func (q *Queries) ListExportFrames(ctx context.Context, videoIds []int64) ([]Lis
 			&i.Idx,
 			&i.Phash,
 			&i.Status,
+			&i.Blurry,
 		); err != nil {
 			return nil, err
 		}

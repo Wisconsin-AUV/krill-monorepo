@@ -25,6 +25,7 @@ type Options struct {
 	DedupDistance int
 	// AugmentedCopies are written of each train image.
 	AugmentedCopies int
+	DropBlurry      bool
 }
 
 type LabelType struct {
@@ -48,6 +49,7 @@ type Frame struct {
 	Idx     int32
 	PHash   uint64
 	Status  string
+	Blurry  bool
 }
 
 type Box struct {
@@ -177,6 +179,10 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 				item.Boxes = append(item.Boxes, ib)
 			}
 
+			if opts.DropBlurry && f.Blurry {
+				stats.BlurrySkipped++
+				continue
+			}
 			eligible++
 			if (eligible-1)%stride != 0 {
 				stats.StrideSkipped++

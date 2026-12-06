@@ -165,6 +165,8 @@ type Frame struct {
 	StatusBy    pgtype.UUID        `json:"status_by"`
 	StatusAt    pgtype.Timestamptz `json:"status_at"`
 	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
+	AngularRate pgtype.Float4      `json:"angular_rate"`
+	Blurry      bool               `json:"blurry"`
 }
 
 type GoldAttempt struct {

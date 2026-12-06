@@ -37,7 +37,7 @@ WHERE status = 'ready'
 ORDER BY id;
 
 -- name: ListExportFrames :many
-SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status
+SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status, f.blurry
 FROM frames f
 JOIN live_clips c ON c.id = f.clip_id
 JOIN videos v ON v.id = f.video_id
