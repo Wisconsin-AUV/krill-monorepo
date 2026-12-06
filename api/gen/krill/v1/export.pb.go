@@ -1369,11 +1369,272 @@ func (x *GetExportDefaultsResponse) GetOptions() *ExportOptions {
 	return nil
 }
 
+type PreviewAugmentationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Picks the train frames, as an export with these options would split
+	// them, and gives the augmentation. augmented_copies is ignored.
+	Options *ExportOptions `protobuf:"bytes,1,opt,name=options,proto3" json:"options,omitempty"`
+	// Frames to augment again, so settings can be compared on the same images.
+	// Ones no longer in train are replaced by random train frames.
+	FrameIds []int64 `protobuf:"varint,2,rep,packed,name=frame_ids,json=frameIds,proto3" json:"frame_ids,omitempty"`
+	// How many frames, from 1 to 12.
+	Count         int32 `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewAugmentationRequest) Reset() {
+	*x = PreviewAugmentationRequest{}
+	mi := &file_krill_v1_export_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewAugmentationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewAugmentationRequest) ProtoMessage() {}
+
+func (x *PreviewAugmentationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_export_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewAugmentationRequest.ProtoReflect.Descriptor instead.
+func (*PreviewAugmentationRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_export_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PreviewAugmentationRequest) GetOptions() *ExportOptions {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *PreviewAugmentationRequest) GetFrameIds() []int64 {
+	if x != nil {
+		return x.FrameIds
+	}
+	return nil
+}
+
+func (x *PreviewAugmentationRequest) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type AugmentedBox struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As the export names the class.
+	ClassName string `protobuf:"bytes,1,opt,name=class_name,json=className,proto3" json:"class_name,omitempty"`
+	// The label type's color.
+	Color string `protobuf:"bytes,2,opt,name=color,proto3" json:"color,omitempty"`
+	// Where the augmentation moved the box. Corners are set when the export is
+	// oriented, and keypoints when it has any.
+	Box           *Box `protobuf:"bytes,3,opt,name=box,proto3" json:"box,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AugmentedBox) Reset() {
+	*x = AugmentedBox{}
+	mi := &file_krill_v1_export_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AugmentedBox) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AugmentedBox) ProtoMessage() {}
+
+func (x *AugmentedBox) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_export_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AugmentedBox.ProtoReflect.Descriptor instead.
+func (*AugmentedBox) Descriptor() ([]byte, []int) {
+	return file_krill_v1_export_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *AugmentedBox) GetClassName() string {
+	if x != nil {
+		return x.ClassName
+	}
+	return ""
+}
+
+func (x *AugmentedBox) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
+}
+
+func (x *AugmentedBox) GetBox() *Box {
+	if x != nil {
+		return x.Box
+	}
+	return nil
+}
+
+type AugmentedSample struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	FrameId   int64                  `protobuf:"varint,1,opt,name=frame_id,json=frameId,proto3" json:"frame_id,omitempty"`
+	VideoId   int64                  `protobuf:"varint,2,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	VideoName string                 `protobuf:"bytes,3,opt,name=video_name,json=videoName,proto3" json:"video_name,omitempty"`
+	// 0-based.
+	FrameIndex int32 `protobuf:"varint,4,opt,name=frame_index,json=frameIndex,proto3" json:"frame_index,omitempty"`
+	// The augmented frame as a JPEG, shrunk to at most 1280 pixels on its long
+	// side.
+	Image         []byte          `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
+	Boxes         []*AugmentedBox `protobuf:"bytes,6,rep,name=boxes,proto3" json:"boxes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AugmentedSample) Reset() {
+	*x = AugmentedSample{}
+	mi := &file_krill_v1_export_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AugmentedSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AugmentedSample) ProtoMessage() {}
+
+func (x *AugmentedSample) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_export_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AugmentedSample.ProtoReflect.Descriptor instead.
+func (*AugmentedSample) Descriptor() ([]byte, []int) {
+	return file_krill_v1_export_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *AugmentedSample) GetFrameId() int64 {
+	if x != nil {
+		return x.FrameId
+	}
+	return 0
+}
+
+func (x *AugmentedSample) GetVideoId() int64 {
+	if x != nil {
+		return x.VideoId
+	}
+	return 0
+}
+
+func (x *AugmentedSample) GetVideoName() string {
+	if x != nil {
+		return x.VideoName
+	}
+	return ""
+}
+
+func (x *AugmentedSample) GetFrameIndex() int32 {
+	if x != nil {
+		return x.FrameIndex
+	}
+	return 0
+}
+
+func (x *AugmentedSample) GetImage() []byte {
+	if x != nil {
+		return x.Image
+	}
+	return nil
+}
+
+func (x *AugmentedSample) GetBoxes() []*AugmentedBox {
+	if x != nil {
+		return x.Boxes
+	}
+	return nil
+}
+
+type PreviewAugmentationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Fewer than asked for when there are fewer train frames.
+	Samples       []*AugmentedSample `protobuf:"bytes,1,rep,name=samples,proto3" json:"samples,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewAugmentationResponse) Reset() {
+	*x = PreviewAugmentationResponse{}
+	mi := &file_krill_v1_export_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewAugmentationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewAugmentationResponse) ProtoMessage() {}
+
+func (x *PreviewAugmentationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_export_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewAugmentationResponse.ProtoReflect.Descriptor instead.
+func (*PreviewAugmentationResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_export_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *PreviewAugmentationResponse) GetSamples() []*AugmentedSample {
+	if x != nil {
+		return x.Samples
+	}
+	return nil
+}
+
 var File_krill_v1_export_proto protoreflect.FileDescriptor
 
 const file_krill_v1_export_proto_rawDesc = "" +
 	"\n" +
-	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x03\n" +
+	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19krill/v1/annotation.proto\"\x8d\x03\n" +
 	"\rExportOptions\x12!\n" +
 	"\fval_fraction\x18\x01 \x01(\x02R\vvalFraction\x12\x16\n" +
 	"\x06stride\x18\x02 \x01(\x05R\x06stride\x12\x14\n" +
@@ -1489,19 +1750,40 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x14DeleteExportResponse\"\x1a\n" +
 	"\x18GetExportDefaultsRequest\"N\n" +
 	"\x19GetExportDefaultsResponse\x121\n" +
-	"\aoptions\x18\x01 \x01(\v2\x17.krill.v1.ExportOptionsR\aoptions*\x95\x01\n" +
+	"\aoptions\x18\x01 \x01(\v2\x17.krill.v1.ExportOptionsR\aoptions\"\x82\x01\n" +
+	"\x1aPreviewAugmentationRequest\x121\n" +
+	"\aoptions\x18\x01 \x01(\v2\x17.krill.v1.ExportOptionsR\aoptions\x12\x1b\n" +
+	"\tframe_ids\x18\x02 \x03(\x03R\bframeIds\x12\x14\n" +
+	"\x05count\x18\x03 \x01(\x05R\x05count\"d\n" +
+	"\fAugmentedBox\x12\x1d\n" +
+	"\n" +
+	"class_name\x18\x01 \x01(\tR\tclassName\x12\x14\n" +
+	"\x05color\x18\x02 \x01(\tR\x05color\x12\x1f\n" +
+	"\x03box\x18\x03 \x01(\v2\r.krill.v1.BoxR\x03box\"\xcb\x01\n" +
+	"\x0fAugmentedSample\x12\x19\n" +
+	"\bframe_id\x18\x01 \x01(\x03R\aframeId\x12\x19\n" +
+	"\bvideo_id\x18\x02 \x01(\x03R\avideoId\x12\x1d\n" +
+	"\n" +
+	"video_name\x18\x03 \x01(\tR\tvideoName\x12\x1f\n" +
+	"\vframe_index\x18\x04 \x01(\x05R\n" +
+	"frameIndex\x12\x14\n" +
+	"\x05image\x18\x05 \x01(\fR\x05image\x12,\n" +
+	"\x05boxes\x18\x06 \x03(\v2\x16.krill.v1.AugmentedBoxR\x05boxes\"R\n" +
+	"\x1bPreviewAugmentationResponse\x123\n" +
+	"\asamples\x18\x01 \x03(\v2\x19.krill.v1.AugmentedSampleR\asamples*\x95\x01\n" +
 	"\fExportStatus\x12\x1d\n" +
 	"\x19EXPORT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14EXPORT_STATUS_QUEUED\x10\x01\x12\x19\n" +
 	"\x15EXPORT_STATUS_RUNNING\x10\x02\x12\x17\n" +
 	"\x13EXPORT_STATUS_READY\x10\x03\x12\x18\n" +
-	"\x14EXPORT_STATUS_FAILED\x10\x042\xb3\x03\n" +
+	"\x14EXPORT_STATUS_FAILED\x10\x042\x99\x04\n" +
 	"\rExportService\x12R\n" +
 	"\rPreviewExport\x12\x1e.krill.v1.PreviewExportRequest\x1a\x1f.krill.v1.PreviewExportResponse\"\x00\x12O\n" +
 	"\fCreateExport\x12\x1d.krill.v1.CreateExportRequest\x1a\x1e.krill.v1.CreateExportResponse\"\x00\x12L\n" +
 	"\vListExports\x12\x1c.krill.v1.ListExportsRequest\x1a\x1d.krill.v1.ListExportsResponse\"\x00\x12O\n" +
 	"\fDeleteExport\x12\x1d.krill.v1.DeleteExportRequest\x1a\x1e.krill.v1.DeleteExportResponse\"\x00\x12^\n" +
-	"\x11GetExportDefaults\x12\".krill.v1.GetExportDefaultsRequest\x1a#.krill.v1.GetExportDefaultsResponse\"\x00B\x8c\x01\n" +
+	"\x11GetExportDefaults\x12\".krill.v1.GetExportDefaultsRequest\x1a#.krill.v1.GetExportDefaultsResponse\"\x00\x12d\n" +
+	"\x13PreviewAugmentation\x12$.krill.v1.PreviewAugmentationRequest\x1a%.krill.v1.PreviewAugmentationResponse\"\x00B\x8c\x01\n" +
 	"\fcom.krill.v1B\vExportProtoP\x01Z.github.com/wauv/krill/api/gen/krill/v1;krillv1\xa2\x02\x03KXX\xaa\x02\bKrill.V1\xca\x02\bKrill\\V1\xe2\x02\x14Krill\\V1\\GPBMetadata\xea\x02\tKrill::V1b\x06proto3"
 
 var (
@@ -1517,26 +1799,31 @@ func file_krill_v1_export_proto_rawDescGZIP() []byte {
 }
 
 var file_krill_v1_export_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_krill_v1_export_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_krill_v1_export_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_krill_v1_export_proto_goTypes = []any{
-	(ExportStatus)(0),                 // 0: krill.v1.ExportStatus
-	(*ExportOptions)(nil),             // 1: krill.v1.ExportOptions
-	(*Augmentation)(nil),              // 2: krill.v1.Augmentation
-	(*ExportClassStats)(nil),          // 3: krill.v1.ExportClassStats
-	(*ExportVideoStats)(nil),          // 4: krill.v1.ExportVideoStats
-	(*ExportStats)(nil),               // 5: krill.v1.ExportStats
-	(*Export)(nil),                    // 6: krill.v1.Export
-	(*PreviewExportRequest)(nil),      // 7: krill.v1.PreviewExportRequest
-	(*PreviewExportResponse)(nil),     // 8: krill.v1.PreviewExportResponse
-	(*CreateExportRequest)(nil),       // 9: krill.v1.CreateExportRequest
-	(*CreateExportResponse)(nil),      // 10: krill.v1.CreateExportResponse
-	(*ListExportsRequest)(nil),        // 11: krill.v1.ListExportsRequest
-	(*ListExportsResponse)(nil),       // 12: krill.v1.ListExportsResponse
-	(*DeleteExportRequest)(nil),       // 13: krill.v1.DeleteExportRequest
-	(*DeleteExportResponse)(nil),      // 14: krill.v1.DeleteExportResponse
-	(*GetExportDefaultsRequest)(nil),  // 15: krill.v1.GetExportDefaultsRequest
-	(*GetExportDefaultsResponse)(nil), // 16: krill.v1.GetExportDefaultsResponse
-	(*timestamppb.Timestamp)(nil),     // 17: google.protobuf.Timestamp
+	(ExportStatus)(0),                   // 0: krill.v1.ExportStatus
+	(*ExportOptions)(nil),               // 1: krill.v1.ExportOptions
+	(*Augmentation)(nil),                // 2: krill.v1.Augmentation
+	(*ExportClassStats)(nil),            // 3: krill.v1.ExportClassStats
+	(*ExportVideoStats)(nil),            // 4: krill.v1.ExportVideoStats
+	(*ExportStats)(nil),                 // 5: krill.v1.ExportStats
+	(*Export)(nil),                      // 6: krill.v1.Export
+	(*PreviewExportRequest)(nil),        // 7: krill.v1.PreviewExportRequest
+	(*PreviewExportResponse)(nil),       // 8: krill.v1.PreviewExportResponse
+	(*CreateExportRequest)(nil),         // 9: krill.v1.CreateExportRequest
+	(*CreateExportResponse)(nil),        // 10: krill.v1.CreateExportResponse
+	(*ListExportsRequest)(nil),          // 11: krill.v1.ListExportsRequest
+	(*ListExportsResponse)(nil),         // 12: krill.v1.ListExportsResponse
+	(*DeleteExportRequest)(nil),         // 13: krill.v1.DeleteExportRequest
+	(*DeleteExportResponse)(nil),        // 14: krill.v1.DeleteExportResponse
+	(*GetExportDefaultsRequest)(nil),    // 15: krill.v1.GetExportDefaultsRequest
+	(*GetExportDefaultsResponse)(nil),   // 16: krill.v1.GetExportDefaultsResponse
+	(*PreviewAugmentationRequest)(nil),  // 17: krill.v1.PreviewAugmentationRequest
+	(*AugmentedBox)(nil),                // 18: krill.v1.AugmentedBox
+	(*AugmentedSample)(nil),             // 19: krill.v1.AugmentedSample
+	(*PreviewAugmentationResponse)(nil), // 20: krill.v1.PreviewAugmentationResponse
+	(*timestamppb.Timestamp)(nil),       // 21: google.protobuf.Timestamp
+	(*Box)(nil),                         // 22: krill.v1.Box
 }
 var file_krill_v1_export_proto_depIdxs = []int32{
 	2,  // 0: krill.v1.ExportOptions.augmentation:type_name -> krill.v1.Augmentation
@@ -1545,29 +1832,35 @@ var file_krill_v1_export_proto_depIdxs = []int32{
 	0,  // 3: krill.v1.Export.status:type_name -> krill.v1.ExportStatus
 	1,  // 4: krill.v1.Export.options:type_name -> krill.v1.ExportOptions
 	5,  // 5: krill.v1.Export.stats:type_name -> krill.v1.ExportStats
-	17, // 6: krill.v1.Export.created_at:type_name -> google.protobuf.Timestamp
-	17, // 7: krill.v1.Export.finished_at:type_name -> google.protobuf.Timestamp
+	21, // 6: krill.v1.Export.created_at:type_name -> google.protobuf.Timestamp
+	21, // 7: krill.v1.Export.finished_at:type_name -> google.protobuf.Timestamp
 	1,  // 8: krill.v1.PreviewExportRequest.options:type_name -> krill.v1.ExportOptions
 	5,  // 9: krill.v1.PreviewExportResponse.stats:type_name -> krill.v1.ExportStats
 	1,  // 10: krill.v1.CreateExportRequest.options:type_name -> krill.v1.ExportOptions
 	6,  // 11: krill.v1.CreateExportResponse.export:type_name -> krill.v1.Export
 	6,  // 12: krill.v1.ListExportsResponse.exports:type_name -> krill.v1.Export
 	1,  // 13: krill.v1.GetExportDefaultsResponse.options:type_name -> krill.v1.ExportOptions
-	7,  // 14: krill.v1.ExportService.PreviewExport:input_type -> krill.v1.PreviewExportRequest
-	9,  // 15: krill.v1.ExportService.CreateExport:input_type -> krill.v1.CreateExportRequest
-	11, // 16: krill.v1.ExportService.ListExports:input_type -> krill.v1.ListExportsRequest
-	13, // 17: krill.v1.ExportService.DeleteExport:input_type -> krill.v1.DeleteExportRequest
-	15, // 18: krill.v1.ExportService.GetExportDefaults:input_type -> krill.v1.GetExportDefaultsRequest
-	8,  // 19: krill.v1.ExportService.PreviewExport:output_type -> krill.v1.PreviewExportResponse
-	10, // 20: krill.v1.ExportService.CreateExport:output_type -> krill.v1.CreateExportResponse
-	12, // 21: krill.v1.ExportService.ListExports:output_type -> krill.v1.ListExportsResponse
-	14, // 22: krill.v1.ExportService.DeleteExport:output_type -> krill.v1.DeleteExportResponse
-	16, // 23: krill.v1.ExportService.GetExportDefaults:output_type -> krill.v1.GetExportDefaultsResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	1,  // 14: krill.v1.PreviewAugmentationRequest.options:type_name -> krill.v1.ExportOptions
+	22, // 15: krill.v1.AugmentedBox.box:type_name -> krill.v1.Box
+	18, // 16: krill.v1.AugmentedSample.boxes:type_name -> krill.v1.AugmentedBox
+	19, // 17: krill.v1.PreviewAugmentationResponse.samples:type_name -> krill.v1.AugmentedSample
+	7,  // 18: krill.v1.ExportService.PreviewExport:input_type -> krill.v1.PreviewExportRequest
+	9,  // 19: krill.v1.ExportService.CreateExport:input_type -> krill.v1.CreateExportRequest
+	11, // 20: krill.v1.ExportService.ListExports:input_type -> krill.v1.ListExportsRequest
+	13, // 21: krill.v1.ExportService.DeleteExport:input_type -> krill.v1.DeleteExportRequest
+	15, // 22: krill.v1.ExportService.GetExportDefaults:input_type -> krill.v1.GetExportDefaultsRequest
+	17, // 23: krill.v1.ExportService.PreviewAugmentation:input_type -> krill.v1.PreviewAugmentationRequest
+	8,  // 24: krill.v1.ExportService.PreviewExport:output_type -> krill.v1.PreviewExportResponse
+	10, // 25: krill.v1.ExportService.CreateExport:output_type -> krill.v1.CreateExportResponse
+	12, // 26: krill.v1.ExportService.ListExports:output_type -> krill.v1.ListExportsResponse
+	14, // 27: krill.v1.ExportService.DeleteExport:output_type -> krill.v1.DeleteExportResponse
+	16, // 28: krill.v1.ExportService.GetExportDefaults:output_type -> krill.v1.GetExportDefaultsResponse
+	20, // 29: krill.v1.ExportService.PreviewAugmentation:output_type -> krill.v1.PreviewAugmentationResponse
+	24, // [24:30] is the sub-list for method output_type
+	18, // [18:24] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_krill_v1_export_proto_init() }
@@ -1575,13 +1868,14 @@ func file_krill_v1_export_proto_init() {
 	if File_krill_v1_export_proto != nil {
 		return
 	}
+	file_krill_v1_annotation_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_krill_v1_export_proto_rawDesc), len(file_krill_v1_export_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -1,6 +1,7 @@
 import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from krill.v1 import annotation_pb2 as _annotation_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -250,3 +251,45 @@ class GetExportDefaultsResponse(_message.Message):
     OPTIONS_FIELD_NUMBER: _ClassVar[int]
     options: ExportOptions
     def __init__(self, options: _Optional[_Union[ExportOptions, _Mapping]] = ...) -> None: ...
+
+class PreviewAugmentationRequest(_message.Message):
+    __slots__ = ("options", "frame_ids", "count")
+    OPTIONS_FIELD_NUMBER: _ClassVar[int]
+    FRAME_IDS_FIELD_NUMBER: _ClassVar[int]
+    COUNT_FIELD_NUMBER: _ClassVar[int]
+    options: ExportOptions
+    frame_ids: _containers.RepeatedScalarFieldContainer[int]
+    count: int
+    def __init__(self, options: _Optional[_Union[ExportOptions, _Mapping]] = ..., frame_ids: _Optional[_Iterable[int]] = ..., count: _Optional[int] = ...) -> None: ...
+
+class AugmentedBox(_message.Message):
+    __slots__ = ("class_name", "color", "box")
+    CLASS_NAME_FIELD_NUMBER: _ClassVar[int]
+    COLOR_FIELD_NUMBER: _ClassVar[int]
+    BOX_FIELD_NUMBER: _ClassVar[int]
+    class_name: str
+    color: str
+    box: _annotation_pb2.Box
+    def __init__(self, class_name: _Optional[str] = ..., color: _Optional[str] = ..., box: _Optional[_Union[_annotation_pb2.Box, _Mapping]] = ...) -> None: ...
+
+class AugmentedSample(_message.Message):
+    __slots__ = ("frame_id", "video_id", "video_name", "frame_index", "image", "boxes")
+    FRAME_ID_FIELD_NUMBER: _ClassVar[int]
+    VIDEO_ID_FIELD_NUMBER: _ClassVar[int]
+    VIDEO_NAME_FIELD_NUMBER: _ClassVar[int]
+    FRAME_INDEX_FIELD_NUMBER: _ClassVar[int]
+    IMAGE_FIELD_NUMBER: _ClassVar[int]
+    BOXES_FIELD_NUMBER: _ClassVar[int]
+    frame_id: int
+    video_id: int
+    video_name: str
+    frame_index: int
+    image: bytes
+    boxes: _containers.RepeatedCompositeFieldContainer[AugmentedBox]
+    def __init__(self, frame_id: _Optional[int] = ..., video_id: _Optional[int] = ..., video_name: _Optional[str] = ..., frame_index: _Optional[int] = ..., image: _Optional[bytes] = ..., boxes: _Optional[_Iterable[_Union[AugmentedBox, _Mapping]]] = ...) -> None: ...
+
+class PreviewAugmentationResponse(_message.Message):
+    __slots__ = ("samples",)
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    samples: _containers.RepeatedCompositeFieldContainer[AugmentedSample]
+    def __init__(self, samples: _Optional[_Iterable[_Union[AugmentedSample, _Mapping]]] = ...) -> None: ...

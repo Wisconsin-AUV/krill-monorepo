@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"regexp"
 	"strconv"
 	"strings"
@@ -78,6 +79,50 @@ func (s *Service) PreviewExport(ctx context.Context, req *krillv1.PreviewExportR
 		return nil, rpc.Internal(err, "plan export")
 	}
 	return &krillv1.PreviewExportResponse{Stats: plan.Stats}, nil
+}
+
+func (s *Service) PreviewAugmentation(ctx context.Context, req *krillv1.PreviewAugmentationRequest) (*krillv1.PreviewAugmentationResponse, error) {
+	n := int(req.GetCount())
+	if n < 1 || n > MaxPreviewFrames {
+		return nil, rpc.Invalid("count must be between 1 and %d", MaxPreviewFrames)
+	}
+	opts, err := Normalize(req.GetOptions())
+	if err != nil {
+		return nil, rpc.Invalid("%s", err)
+	}
+	// Planned as an export writing copies, which is what picks the
+	// augmentation's distractors.
+	opts.AugmentedCopies = 1
+	plan, err := Load(ctx, s.q, s.store.Get, opts)
+	if err != nil {
+		return nil, rpc.Internal(err, "plan export")
+	}
+	r := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())) //nolint:gosec // variety, not secrecy
+	samples, err := Preview(ctx, plan, req.GetFrameIds(), n, s.store.Get, r)
+	if err != nil {
+		return nil, rpc.Internal(err, "augment frames")
+	}
+
+	videos := map[int64]string{}
+	for _, v := range plan.Stats.GetVideos() {
+		videos[v.GetVideoId()] = v.GetName()
+	}
+	out := &krillv1.PreviewAugmentationResponse{Samples: make([]*krillv1.AugmentedSample, len(samples))}
+	for i, smp := range samples {
+		f := smp.Item.Frame
+		ps := &krillv1.AugmentedSample{
+			FrameId:    f.ID,
+			VideoId:    f.VideoID,
+			VideoName:  videos[f.VideoID],
+			FrameIndex: f.Idx,
+			Image:      smp.JPEG,
+		}
+		for _, b := range smp.Boxes {
+			ps.Boxes = append(ps.Boxes, PreviewBox(plan, b))
+		}
+		out.Samples[i] = ps
+	}
+	return out, nil
 }
 
 func (s *Service) CreateExport(ctx context.Context, req *krillv1.CreateExportRequest) (*krillv1.CreateExportResponse, error) {

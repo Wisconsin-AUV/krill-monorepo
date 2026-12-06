@@ -38,6 +38,7 @@ type Options struct {
 type LabelType struct {
 	ID         int64
 	Name       string
+	Color      string
 	Attributes []taxonomy.Attribute
 	Oriented   bool
 	Pose       taxonomy.Pose
@@ -121,8 +122,10 @@ type PendingFrame struct {
 
 type Plan struct {
 	Classes []string
-	Items   []Item
-	Stats   *krillv1.ExportStats
+	// ClassColors are the colors of each class's label type.
+	ClassColors []string
+	Items       []Item
+	Stats       *krillv1.ExportStats
 	// Oriented plans are written as YOLO-OBB.
 	Oriented bool
 	// Keypoints plans are written as YOLO-pose with this many keypoints per
@@ -152,7 +155,7 @@ type videoPlan struct {
 func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxes []Box) Plan {
 	stats := &krillv1.ExportStats{}
 	classIDs := map[string]int{}
-	var classes []string
+	var classes, colors []string
 	typesByID := map[int64]LabelType{}
 	oriented := false
 	for _, t := range types {
@@ -162,6 +165,7 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 		for _, c := range taxonomy.Classes(t.Name, t.Attributes) {
 			classIDs[c] = len(classes)
 			classes = append(classes, c)
+			colors = append(colors, t.Color)
 		}
 	}
 
@@ -346,7 +350,7 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 	stats.AugmentedImages = stats.TrainImages * int32(copies) //nolint:gosec // copies are at most maxAugmentedCopies
 
 	return Plan{
-		Classes: classes, Items: items, Stats: stats, Oriented: stats.Oriented,
+		Classes: classes, ClassColors: colors, Items: items, Stats: stats, Oriented: stats.Oriented,
 		Keypoints: k, FlipIdx: flipIdx(types, k), Copies: copies, RightPending: pending,
 	}
 }

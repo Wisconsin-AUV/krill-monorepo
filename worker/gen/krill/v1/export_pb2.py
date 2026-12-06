@@ -23,9 +23,10 @@ _sym_db = _symbol_database.Default()
 
 
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
+from krill.v1 import annotation_pb2 as krill_dot_v1_dot_annotation__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x15krill/v1/export.proto\x12\x08krill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x03\n\rExportOptions\x12!\n\x0cval_fraction\x18\x01 \x01(\x02R\x0bvalFraction\x12\x16\n\x06stride\x18\x02 \x01(\x05R\x06stride\x12\x14\n\x05\x64\x65\x64up\x18\x03 \x01(\x08R\x05\x64\x65\x64up\x12%\n\x0e\x64\x65\x64up_distance\x18\x04 \x01(\x05R\rdedupDistance\x12\x1d\n\nthin_still\x18\n \x01(\x08R\tthinStill\x12#\n\rstill_seconds\x18\x0b \x01(\x02R\x0cstillSeconds\x12\x1b\n\tvideo_ids\x18\x05 \x03(\x03R\x08videoIds\x12)\n\x10\x61ugmented_copies\x18\x06 \x01(\x05R\x0f\x61ugmentedCopies\x12:\n\x0c\x61ugmentation\x18\x07 \x01(\x0b\x32\x16.krill.v1.AugmentationR\x0c\x61ugmentation\x12\x1b\n\tright_eye\x18\x08 \x01(\x08R\x08rightEye\x12\x1f\n\x0b\x64rop_blurry\x18\t \x01(\x08R\ndropBlurry\"\xa5\x03\n\x0c\x41ugmentation\x12\x18\n\x07\x64\x65grees\x18\x01 \x01(\x02R\x07\x64\x65grees\x12\x1c\n\ttranslate\x18\x02 \x01(\x02R\ttranslate\x12\x14\n\x05scale\x18\x03 \x01(\x02R\x05scale\x12\x14\n\x05shear\x18\x04 \x01(\x02R\x05shear\x12 \n\x0bperspective\x18\x05 \x01(\x02R\x0bperspective\x12\x13\n\x05hsv_h\x18\x06 \x01(\x02R\x04hsvH\x12\x13\n\x05hsv_s\x18\x07 \x01(\x02R\x04hsvS\x12\x13\n\x05hsv_v\x18\x08 \x01(\x02R\x04hsvV\x12\x16\n\x06\x66liplr\x18\t \x01(\x02R\x06\x66liplr\x12\x16\n\x06\x66lipud\x18\n \x01(\x02R\x06\x66lipud\x12\x16\n\x06mosaic\x18\x0b \x01(\x02R\x06mosaic\x12\x16\n\x06\x61spect\x18\x0c \x01(\x02R\x06\x61spect\x12\x1e\n\nunderwater\x18\r \x01(\x02R\nunderwater\x12\x18\n\x07shadows\x18\x0e \x01(\x02R\x07shadows\x12\x14\n\x05noise\x18\x0f \x01(\x02R\x05noise\x12 \n\x0b\x64istractors\x18\x10 \x01(\x02R\x0b\x64istractors\"\xc1\x01\n\x10\x45xportClassStats\x12\x0e\n\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n\x0btrain_boxes\x18\x03 \x01(\x05R\ntrainBoxes\x12\x1b\n\tval_boxes\x18\x04 \x01(\x05R\x08valBoxes\x12\x14\n\x05\x63lips\x18\x05 \x01(\x05R\x05\x63lips\x12\x16\n\x06videos\x18\x06 \x01(\x05R\x06videos\x12\x1d\n\ntest_boxes\x18\x07 \x01(\x05R\ttestBoxes\"\x9d\x01\n\x10\x45xportVideoStats\x12\x19\n\x08video_id\x18\x01 \x01(\x03R\x07videoId\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n\x05split\x18\x03 \x01(\tR\x05split\x12\x16\n\x06pinned\x18\x04 \x01(\x08R\x06pinned\x12\x16\n\x06images\x18\x05 \x01(\x05R\x06images\x12\x14\n\x05\x62oxes\x18\x06 \x01(\x05R\x05\x62oxes\"\xf8\x06\n\x0b\x45xportStats\x12!\n\x0ctrain_images\x18\x01 \x01(\x05R\x0btrainImages\x12\x1d\n\nval_images\x18\x02 \x01(\x05R\tvalImages\x12\x1f\n\x0btrain_boxes\x18\x03 \x01(\x05R\ntrainBoxes\x12\x1b\n\tval_boxes\x18\x04 \x01(\x05R\x08valBoxes\x12\'\n\x0fnegative_images\x18\x05 \x01(\x05R\x0enegativeImages\x12)\n\x10unlabeled_frames\x18\x06 \x01(\x05R\x0funlabeledFrames\x12+\n\x11incomplete_frames\x18\x07 \x01(\x05R\x10incompleteFrames\x12+\n\x11unverified_frames\x18\x08 \x01(\x05R\x10unverifiedFrames\x12%\n\x0estride_skipped\x18\t \x01(\x05R\rstrideSkipped\x12+\n\x11\x64uplicate_skipped\x18\n \x01(\x05R\x10\x64uplicateSkipped\x12#\n\rstill_skipped\x18\x17 \x01(\x05R\x0cstillSkipped\x12\x34\n\x07\x63lasses\x18\x0b \x03(\x0b\x32\x1a.krill.v1.ExportClassStatsR\x07\x63lasses\x12\x32\n\x06videos\x18\x0c \x03(\x0b\x32\x1a.krill.v1.ExportVideoStatsR\x06videos\x12\x1f\n\x0btest_images\x18\r \x01(\x05R\ntestImages\x12\x1d\n\ntest_boxes\x18\x0e \x01(\x05R\ttestBoxes\x12\x1a\n\x08oriented\x18\x0f \x01(\x08R\x08oriented\x12)\n\x10\x61ugmented_images\x18\x10 \x01(\x05R\x0f\x61ugmentedImages\x12\x1c\n\tkeypoints\x18\x11 \x01(\x05R\tkeypoints\x12!\n\x0cright_images\x18\x12 \x01(\x05R\x0brightImages\x12\x1f\n\x0bright_boxes\x18\x13 \x01(\x05R\nrightBoxes\x12#\n\rright_dropped\x18\x14 \x01(\x05R\x0crightDropped\x12#\n\rright_pending\x18\x15 \x01(\x05R\x0crightPending\x12%\n\x0e\x62lurry_skipped\x18\x16 \x01(\x05R\rblurrySkipped\"\xa8\x03\n\x06\x45xport\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12.\n\x06status\x18\x03 \x01(\x0e\x32\x16.krill.v1.ExportStatusR\x06status\x12\x14\n\x05\x65rror\x18\x04 \x01(\tR\x05\x65rror\x12\x1a\n\x08progress\x18\x05 \x01(\x02R\x08progress\x12\x31\n\x07options\x18\x06 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options\x12+\n\x05stats\x18\x07 \x01(\x0b\x32\x15.krill.v1.ExportStatsR\x05stats\x12\x1d\n\nsize_bytes\x18\x08 \x01(\x03R\tsizeBytes\x12!\n\x0c\x64ownload_url\x18\t \x01(\tR\x0b\x64ownloadUrl\x12\x39\n\ncreated_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n\x0b\x66inished_at\x18\x0b \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nfinishedAt\"I\n\x14PreviewExportRequest\x12\x31\n\x07options\x18\x01 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options\"D\n\x15PreviewExportResponse\x12+\n\x05stats\x18\x01 \x01(\x0b\x32\x15.krill.v1.ExportStatsR\x05stats\"\\\n\x13\x43reateExportRequest\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\x31\n\x07options\x18\x02 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options\"@\n\x14\x43reateExportResponse\x12(\n\x06\x65xport\x18\x01 \x01(\x0b\x32\x10.krill.v1.ExportR\x06\x65xport\"\x14\n\x12ListExportsRequest\"A\n\x13ListExportsResponse\x12*\n\x07\x65xports\x18\x01 \x03(\x0b\x32\x10.krill.v1.ExportR\x07\x65xports\"%\n\x13\x44\x65leteExportRequest\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\"\x16\n\x14\x44\x65leteExportResponse\"\x1a\n\x18GetExportDefaultsRequest\"N\n\x19GetExportDefaultsResponse\x12\x31\n\x07options\x18\x01 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options*\x95\x01\n\x0c\x45xportStatus\x12\x1d\n\x19\x45XPORT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n\x14\x45XPORT_STATUS_QUEUED\x10\x01\x12\x19\n\x15\x45XPORT_STATUS_RUNNING\x10\x02\x12\x17\n\x13\x45XPORT_STATUS_READY\x10\x03\x12\x18\n\x14\x45XPORT_STATUS_FAILED\x10\x04\x32\xb3\x03\n\rExportService\x12R\n\rPreviewExport\x12\x1e.krill.v1.PreviewExportRequest\x1a\x1f.krill.v1.PreviewExportResponse\"\x00\x12O\n\x0c\x43reateExport\x12\x1d.krill.v1.CreateExportRequest\x1a\x1e.krill.v1.CreateExportResponse\"\x00\x12L\n\x0bListExports\x12\x1c.krill.v1.ListExportsRequest\x1a\x1d.krill.v1.ListExportsResponse\"\x00\x12O\n\x0c\x44\x65leteExport\x12\x1d.krill.v1.DeleteExportRequest\x1a\x1e.krill.v1.DeleteExportResponse\"\x00\x12^\n\x11GetExportDefaults\x12\".krill.v1.GetExportDefaultsRequest\x1a#.krill.v1.GetExportDefaultsResponse\"\x00\x42\x8c\x01\n\x0c\x63om.krill.v1B\x0b\x45xportProtoP\x01Z.github.com/wauv/krill/api/gen/krill/v1;krillv1\xa2\x02\x03KXX\xaa\x02\x08Krill.V1\xca\x02\x08Krill\\V1\xe2\x02\x14Krill\\V1\\GPBMetadata\xea\x02\tKrill::V1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x15krill/v1/export.proto\x12\x08krill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19krill/v1/annotation.proto\"\x8d\x03\n\rExportOptions\x12!\n\x0cval_fraction\x18\x01 \x01(\x02R\x0bvalFraction\x12\x16\n\x06stride\x18\x02 \x01(\x05R\x06stride\x12\x14\n\x05\x64\x65\x64up\x18\x03 \x01(\x08R\x05\x64\x65\x64up\x12%\n\x0e\x64\x65\x64up_distance\x18\x04 \x01(\x05R\rdedupDistance\x12\x1d\n\nthin_still\x18\n \x01(\x08R\tthinStill\x12#\n\rstill_seconds\x18\x0b \x01(\x02R\x0cstillSeconds\x12\x1b\n\tvideo_ids\x18\x05 \x03(\x03R\x08videoIds\x12)\n\x10\x61ugmented_copies\x18\x06 \x01(\x05R\x0f\x61ugmentedCopies\x12:\n\x0c\x61ugmentation\x18\x07 \x01(\x0b\x32\x16.krill.v1.AugmentationR\x0c\x61ugmentation\x12\x1b\n\tright_eye\x18\x08 \x01(\x08R\x08rightEye\x12\x1f\n\x0b\x64rop_blurry\x18\t \x01(\x08R\ndropBlurry\"\xa5\x03\n\x0c\x41ugmentation\x12\x18\n\x07\x64\x65grees\x18\x01 \x01(\x02R\x07\x64\x65grees\x12\x1c\n\ttranslate\x18\x02 \x01(\x02R\ttranslate\x12\x14\n\x05scale\x18\x03 \x01(\x02R\x05scale\x12\x14\n\x05shear\x18\x04 \x01(\x02R\x05shear\x12 \n\x0bperspective\x18\x05 \x01(\x02R\x0bperspective\x12\x13\n\x05hsv_h\x18\x06 \x01(\x02R\x04hsvH\x12\x13\n\x05hsv_s\x18\x07 \x01(\x02R\x04hsvS\x12\x13\n\x05hsv_v\x18\x08 \x01(\x02R\x04hsvV\x12\x16\n\x06\x66liplr\x18\t \x01(\x02R\x06\x66liplr\x12\x16\n\x06\x66lipud\x18\n \x01(\x02R\x06\x66lipud\x12\x16\n\x06mosaic\x18\x0b \x01(\x02R\x06mosaic\x12\x16\n\x06\x61spect\x18\x0c \x01(\x02R\x06\x61spect\x12\x1e\n\nunderwater\x18\r \x01(\x02R\nunderwater\x12\x18\n\x07shadows\x18\x0e \x01(\x02R\x07shadows\x12\x14\n\x05noise\x18\x0f \x01(\x02R\x05noise\x12 \n\x0b\x64istractors\x18\x10 \x01(\x02R\x0b\x64istractors\"\xc1\x01\n\x10\x45xportClassStats\x12\x0e\n\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n\x0btrain_boxes\x18\x03 \x01(\x05R\ntrainBoxes\x12\x1b\n\tval_boxes\x18\x04 \x01(\x05R\x08valBoxes\x12\x14\n\x05\x63lips\x18\x05 \x01(\x05R\x05\x63lips\x12\x16\n\x06videos\x18\x06 \x01(\x05R\x06videos\x12\x1d\n\ntest_boxes\x18\x07 \x01(\x05R\ttestBoxes\"\x9d\x01\n\x10\x45xportVideoStats\x12\x19\n\x08video_id\x18\x01 \x01(\x03R\x07videoId\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n\x05split\x18\x03 \x01(\tR\x05split\x12\x16\n\x06pinned\x18\x04 \x01(\x08R\x06pinned\x12\x16\n\x06images\x18\x05 \x01(\x05R\x06images\x12\x14\n\x05\x62oxes\x18\x06 \x01(\x05R\x05\x62oxes\"\xf8\x06\n\x0b\x45xportStats\x12!\n\x0ctrain_images\x18\x01 \x01(\x05R\x0btrainImages\x12\x1d\n\nval_images\x18\x02 \x01(\x05R\tvalImages\x12\x1f\n\x0btrain_boxes\x18\x03 \x01(\x05R\ntrainBoxes\x12\x1b\n\tval_boxes\x18\x04 \x01(\x05R\x08valBoxes\x12\'\n\x0fnegative_images\x18\x05 \x01(\x05R\x0enegativeImages\x12)\n\x10unlabeled_frames\x18\x06 \x01(\x05R\x0funlabeledFrames\x12+\n\x11incomplete_frames\x18\x07 \x01(\x05R\x10incompleteFrames\x12+\n\x11unverified_frames\x18\x08 \x01(\x05R\x10unverifiedFrames\x12%\n\x0estride_skipped\x18\t \x01(\x05R\rstrideSkipped\x12+\n\x11\x64uplicate_skipped\x18\n \x01(\x05R\x10\x64uplicateSkipped\x12#\n\rstill_skipped\x18\x17 \x01(\x05R\x0cstillSkipped\x12\x34\n\x07\x63lasses\x18\x0b \x03(\x0b\x32\x1a.krill.v1.ExportClassStatsR\x07\x63lasses\x12\x32\n\x06videos\x18\x0c \x03(\x0b\x32\x1a.krill.v1.ExportVideoStatsR\x06videos\x12\x1f\n\x0btest_images\x18\r \x01(\x05R\ntestImages\x12\x1d\n\ntest_boxes\x18\x0e \x01(\x05R\ttestBoxes\x12\x1a\n\x08oriented\x18\x0f \x01(\x08R\x08oriented\x12)\n\x10\x61ugmented_images\x18\x10 \x01(\x05R\x0f\x61ugmentedImages\x12\x1c\n\tkeypoints\x18\x11 \x01(\x05R\tkeypoints\x12!\n\x0cright_images\x18\x12 \x01(\x05R\x0brightImages\x12\x1f\n\x0bright_boxes\x18\x13 \x01(\x05R\nrightBoxes\x12#\n\rright_dropped\x18\x14 \x01(\x05R\x0crightDropped\x12#\n\rright_pending\x18\x15 \x01(\x05R\x0crightPending\x12%\n\x0e\x62lurry_skipped\x18\x16 \x01(\x05R\rblurrySkipped\"\xa8\x03\n\x06\x45xport\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12.\n\x06status\x18\x03 \x01(\x0e\x32\x16.krill.v1.ExportStatusR\x06status\x12\x14\n\x05\x65rror\x18\x04 \x01(\tR\x05\x65rror\x12\x1a\n\x08progress\x18\x05 \x01(\x02R\x08progress\x12\x31\n\x07options\x18\x06 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options\x12+\n\x05stats\x18\x07 \x01(\x0b\x32\x15.krill.v1.ExportStatsR\x05stats\x12\x1d\n\nsize_bytes\x18\x08 \x01(\x03R\tsizeBytes\x12!\n\x0c\x64ownload_url\x18\t \x01(\tR\x0b\x64ownloadUrl\x12\x39\n\ncreated_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n\x0b\x66inished_at\x18\x0b \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nfinishedAt\"I\n\x14PreviewExportRequest\x12\x31\n\x07options\x18\x01 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options\"D\n\x15PreviewExportResponse\x12+\n\x05stats\x18\x01 \x01(\x0b\x32\x15.krill.v1.ExportStatsR\x05stats\"\\\n\x13\x43reateExportRequest\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\x31\n\x07options\x18\x02 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options\"@\n\x14\x43reateExportResponse\x12(\n\x06\x65xport\x18\x01 \x01(\x0b\x32\x10.krill.v1.ExportR\x06\x65xport\"\x14\n\x12ListExportsRequest\"A\n\x13ListExportsResponse\x12*\n\x07\x65xports\x18\x01 \x03(\x0b\x32\x10.krill.v1.ExportR\x07\x65xports\"%\n\x13\x44\x65leteExportRequest\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\"\x16\n\x14\x44\x65leteExportResponse\"\x1a\n\x18GetExportDefaultsRequest\"N\n\x19GetExportDefaultsResponse\x12\x31\n\x07options\x18\x01 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options\"\x82\x01\n\x1aPreviewAugmentationRequest\x12\x31\n\x07options\x18\x01 \x01(\x0b\x32\x17.krill.v1.ExportOptionsR\x07options\x12\x1b\n\tframe_ids\x18\x02 \x03(\x03R\x08\x66rameIds\x12\x14\n\x05\x63ount\x18\x03 \x01(\x05R\x05\x63ount\"d\n\x0c\x41ugmentedBox\x12\x1d\n\nclass_name\x18\x01 \x01(\tR\tclassName\x12\x14\n\x05\x63olor\x18\x02 \x01(\tR\x05\x63olor\x12\x1f\n\x03\x62ox\x18\x03 \x01(\x0b\x32\r.krill.v1.BoxR\x03\x62ox\"\xcb\x01\n\x0f\x41ugmentedSample\x12\x19\n\x08\x66rame_id\x18\x01 \x01(\x03R\x07\x66rameId\x12\x19\n\x08video_id\x18\x02 \x01(\x03R\x07videoId\x12\x1d\n\nvideo_name\x18\x03 \x01(\tR\tvideoName\x12\x1f\n\x0b\x66rame_index\x18\x04 \x01(\x05R\nframeIndex\x12\x14\n\x05image\x18\x05 \x01(\x0cR\x05image\x12,\n\x05\x62oxes\x18\x06 \x03(\x0b\x32\x16.krill.v1.AugmentedBoxR\x05\x62oxes\"R\n\x1bPreviewAugmentationResponse\x12\x33\n\x07samples\x18\x01 \x03(\x0b\x32\x19.krill.v1.AugmentedSampleR\x07samples*\x95\x01\n\x0c\x45xportStatus\x12\x1d\n\x19\x45XPORT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n\x14\x45XPORT_STATUS_QUEUED\x10\x01\x12\x19\n\x15\x45XPORT_STATUS_RUNNING\x10\x02\x12\x17\n\x13\x45XPORT_STATUS_READY\x10\x03\x12\x18\n\x14\x45XPORT_STATUS_FAILED\x10\x04\x32\x99\x04\n\rExportService\x12R\n\rPreviewExport\x12\x1e.krill.v1.PreviewExportRequest\x1a\x1f.krill.v1.PreviewExportResponse\"\x00\x12O\n\x0c\x43reateExport\x12\x1d.krill.v1.CreateExportRequest\x1a\x1e.krill.v1.CreateExportResponse\"\x00\x12L\n\x0bListExports\x12\x1c.krill.v1.ListExportsRequest\x1a\x1d.krill.v1.ListExportsResponse\"\x00\x12O\n\x0c\x44\x65leteExport\x12\x1d.krill.v1.DeleteExportRequest\x1a\x1e.krill.v1.DeleteExportResponse\"\x00\x12^\n\x11GetExportDefaults\x12\".krill.v1.GetExportDefaultsRequest\x1a#.krill.v1.GetExportDefaultsResponse\"\x00\x12\x64\n\x13PreviewAugmentation\x12$.krill.v1.PreviewAugmentationRequest\x1a%.krill.v1.PreviewAugmentationResponse\"\x00\x42\x8c\x01\n\x0c\x63om.krill.v1B\x0b\x45xportProtoP\x01Z.github.com/wauv/krill/api/gen/krill/v1;krillv1\xa2\x02\x03KXX\xaa\x02\x08Krill.V1\xca\x02\x08Krill\\V1\xe2\x02\x14Krill\\V1\\GPBMetadata\xea\x02\tKrill::V1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,40 +34,48 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'krill.v1.export_pb2', _glob
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'\n\014com.krill.v1B\013ExportProtoP\001Z.github.com/wauv/krill/api/gen/krill/v1;krillv1\242\002\003KXX\252\002\010Krill.V1\312\002\010Krill\\V1\342\002\024Krill\\V1\\GPBMetadata\352\002\tKrill::V1'
-  _globals['_EXPORTSTATUS']._serialized_start=3132
-  _globals['_EXPORTSTATUS']._serialized_end=3281
-  _globals['_EXPORTOPTIONS']._serialized_start=69
-  _globals['_EXPORTOPTIONS']._serialized_end=466
-  _globals['_AUGMENTATION']._serialized_start=469
-  _globals['_AUGMENTATION']._serialized_end=890
-  _globals['_EXPORTCLASSSTATS']._serialized_start=893
-  _globals['_EXPORTCLASSSTATS']._serialized_end=1086
-  _globals['_EXPORTVIDEOSTATS']._serialized_start=1089
-  _globals['_EXPORTVIDEOSTATS']._serialized_end=1246
-  _globals['_EXPORTSTATS']._serialized_start=1249
-  _globals['_EXPORTSTATS']._serialized_end=2137
-  _globals['_EXPORT']._serialized_start=2140
-  _globals['_EXPORT']._serialized_end=2564
-  _globals['_PREVIEWEXPORTREQUEST']._serialized_start=2566
-  _globals['_PREVIEWEXPORTREQUEST']._serialized_end=2639
-  _globals['_PREVIEWEXPORTRESPONSE']._serialized_start=2641
-  _globals['_PREVIEWEXPORTRESPONSE']._serialized_end=2709
-  _globals['_CREATEEXPORTREQUEST']._serialized_start=2711
-  _globals['_CREATEEXPORTREQUEST']._serialized_end=2803
-  _globals['_CREATEEXPORTRESPONSE']._serialized_start=2805
-  _globals['_CREATEEXPORTRESPONSE']._serialized_end=2869
-  _globals['_LISTEXPORTSREQUEST']._serialized_start=2871
-  _globals['_LISTEXPORTSREQUEST']._serialized_end=2891
-  _globals['_LISTEXPORTSRESPONSE']._serialized_start=2893
-  _globals['_LISTEXPORTSRESPONSE']._serialized_end=2958
-  _globals['_DELETEEXPORTREQUEST']._serialized_start=2960
-  _globals['_DELETEEXPORTREQUEST']._serialized_end=2997
-  _globals['_DELETEEXPORTRESPONSE']._serialized_start=2999
-  _globals['_DELETEEXPORTRESPONSE']._serialized_end=3021
-  _globals['_GETEXPORTDEFAULTSREQUEST']._serialized_start=3023
-  _globals['_GETEXPORTDEFAULTSREQUEST']._serialized_end=3049
-  _globals['_GETEXPORTDEFAULTSRESPONSE']._serialized_start=3051
-  _globals['_GETEXPORTDEFAULTSRESPONSE']._serialized_end=3129
-  _globals['_EXPORTSERVICE']._serialized_start=3284
-  _globals['_EXPORTSERVICE']._serialized_end=3719
+  _globals['_EXPORTSTATUS']._serialized_start=3684
+  _globals['_EXPORTSTATUS']._serialized_end=3833
+  _globals['_EXPORTOPTIONS']._serialized_start=96
+  _globals['_EXPORTOPTIONS']._serialized_end=493
+  _globals['_AUGMENTATION']._serialized_start=496
+  _globals['_AUGMENTATION']._serialized_end=917
+  _globals['_EXPORTCLASSSTATS']._serialized_start=920
+  _globals['_EXPORTCLASSSTATS']._serialized_end=1113
+  _globals['_EXPORTVIDEOSTATS']._serialized_start=1116
+  _globals['_EXPORTVIDEOSTATS']._serialized_end=1273
+  _globals['_EXPORTSTATS']._serialized_start=1276
+  _globals['_EXPORTSTATS']._serialized_end=2164
+  _globals['_EXPORT']._serialized_start=2167
+  _globals['_EXPORT']._serialized_end=2591
+  _globals['_PREVIEWEXPORTREQUEST']._serialized_start=2593
+  _globals['_PREVIEWEXPORTREQUEST']._serialized_end=2666
+  _globals['_PREVIEWEXPORTRESPONSE']._serialized_start=2668
+  _globals['_PREVIEWEXPORTRESPONSE']._serialized_end=2736
+  _globals['_CREATEEXPORTREQUEST']._serialized_start=2738
+  _globals['_CREATEEXPORTREQUEST']._serialized_end=2830
+  _globals['_CREATEEXPORTRESPONSE']._serialized_start=2832
+  _globals['_CREATEEXPORTRESPONSE']._serialized_end=2896
+  _globals['_LISTEXPORTSREQUEST']._serialized_start=2898
+  _globals['_LISTEXPORTSREQUEST']._serialized_end=2918
+  _globals['_LISTEXPORTSRESPONSE']._serialized_start=2920
+  _globals['_LISTEXPORTSRESPONSE']._serialized_end=2985
+  _globals['_DELETEEXPORTREQUEST']._serialized_start=2987
+  _globals['_DELETEEXPORTREQUEST']._serialized_end=3024
+  _globals['_DELETEEXPORTRESPONSE']._serialized_start=3026
+  _globals['_DELETEEXPORTRESPONSE']._serialized_end=3048
+  _globals['_GETEXPORTDEFAULTSREQUEST']._serialized_start=3050
+  _globals['_GETEXPORTDEFAULTSREQUEST']._serialized_end=3076
+  _globals['_GETEXPORTDEFAULTSRESPONSE']._serialized_start=3078
+  _globals['_GETEXPORTDEFAULTSRESPONSE']._serialized_end=3156
+  _globals['_PREVIEWAUGMENTATIONREQUEST']._serialized_start=3159
+  _globals['_PREVIEWAUGMENTATIONREQUEST']._serialized_end=3289
+  _globals['_AUGMENTEDBOX']._serialized_start=3291
+  _globals['_AUGMENTEDBOX']._serialized_end=3391
+  _globals['_AUGMENTEDSAMPLE']._serialized_start=3394
+  _globals['_AUGMENTEDSAMPLE']._serialized_end=3597
+  _globals['_PREVIEWAUGMENTATIONRESPONSE']._serialized_start=3599
+  _globals['_PREVIEWAUGMENTATIONRESPONSE']._serialized_end=3681
+  _globals['_EXPORTSERVICE']._serialized_start=3836
+  _globals['_EXPORTSERVICE']._serialized_end=4373
 # @@protoc_insertion_point(module_scope)

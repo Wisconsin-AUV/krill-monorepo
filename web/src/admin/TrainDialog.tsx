@@ -46,6 +46,15 @@ function TrainForm({
   const [rightEye, setRightEye] = useState(dataset?.rightEye ?? false)
   const [augmentation, setAugmentation] = useState(() => augmentationValues(defaults.augmentation))
   const finished = runs.filter((r) => r.status === TrainingStatus.SUCCEEDED)
+  const datasetOptions = create(ExportOptionsSchema, {
+    valFraction: Math.round(valFraction * 100) / 100,
+    stride,
+    dedup,
+    dedupDistance: dedup ? dedupDistance : 0,
+    thinStill,
+    stillSeconds: thinStill ? stillSeconds : 0,
+    rightEye,
+  })
 
   const start = useMutation(PipelineService.method.startTraining, {
     onSuccess: async (res) => {
@@ -66,15 +75,7 @@ function TrainForm({
             epochs,
             imageSize,
             batch,
-            dataset: create(ExportOptionsSchema, {
-              valFraction: Math.round(valFraction * 100) / 100,
-              stride,
-              dedup,
-              dedupDistance: dedup ? dedupDistance : 0,
-              thinStill,
-              stillSeconds: thinStill ? stillSeconds : 0,
-              rightEye,
-            }),
+            dataset: datasetOptions,
             augmentation: create(AugmentationSchema, augmentation),
           }),
         })
@@ -178,7 +179,11 @@ function TrainForm({
               <Label>Add right-eye frames of stereo videos</Label>
             </CheckboxField>
           </Fieldset>
-          <AugmentationFields value={augmentation} onChange={setAugmentation} />
+          <AugmentationFields
+            value={augmentation}
+            onChange={setAugmentation}
+            dataset={datasetOptions}
+          />
           <FormError error={start.error} />
         </FieldGroup>
       </DialogBody>
