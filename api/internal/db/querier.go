@@ -356,6 +356,13 @@ type Querier interface {
 	ListRunTrialVerifiedBoxes(ctx context.Context, arg ListRunTrialVerifiedBoxesParams) ([]ListRunTrialVerifiedBoxesRow, error)
 	ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error)
 	ListSettings(ctx context.Context) ([]ListSettingsRow, error)
+	// The boxes on a video's done frames, or on @frame_ids of them, whose type
+	// has a size to check them against. A frame already reviewed for size since
+	// its boxes last changed is left out, so a reviewer who accepted it isn't
+	// asked again.
+	ListSizeCheckBoxes(ctx context.Context, arg ListSizeCheckBoxesParams) ([]ListSizeCheckBoxesRow, error)
+	// Videos with depth that have done frames with a box of the label type.
+	ListSizeCheckVideos(ctx context.Context, labelTypeID int64) ([]int64, error)
 	ListStorageOrphans(ctx context.Context, arg ListStorageOrphansParams) ([]ListStorageOrphansRow, error)
 	ListStorageScanVideos(ctx context.Context, scanID int64) ([]ListStorageScanVideosRow, error)
 	ListStuckClips(ctx context.Context, idleBefore pgtype.Timestamptz) ([]ListStuckClipsRow, error)

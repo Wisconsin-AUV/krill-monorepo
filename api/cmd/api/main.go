@@ -29,6 +29,7 @@ import (
 	"github.com/wauv/krill/api/internal/audit"
 	"github.com/wauv/krill/api/internal/auth"
 	"github.com/wauv/krill/api/internal/backup"
+	"github.com/wauv/krill/api/internal/boxsize"
 	"github.com/wauv/krill/api/internal/camera"
 	"github.com/wauv/krill/api/internal/clip"
 	"github.com/wauv/krill/api/internal/compute"
@@ -229,6 +230,7 @@ func run(logHub *logs.Hub) error {
 	river.AddWorker(workers, tracker.NewEmbedWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewOrientWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewDepthWorker(pool, store, dispatcher))
+	river.AddWorker(workers, boxsize.NewWorker(pool, store))
 	liveConfig := func() config.Config { return live.Load().cfg }
 	river.AddWorker(workers, storagescan.NewScanWorker(pool, store))
 	river.AddWorker(workers, storagescan.NewCleanupWorker(pool, store))

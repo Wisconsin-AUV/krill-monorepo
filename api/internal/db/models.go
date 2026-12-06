@@ -252,6 +252,8 @@ type LabelType struct {
 	Quads         []byte             `json:"quads"`
 	KeypointEdges []byte             `json:"keypoint_edges"`
 	Size          pgtype.Float8      `json:"size"`
+	SizeMin       pgtype.Float8      `json:"size_min"`
+	SizeMax       pgtype.Float8      `json:"size_max"`
 }
 
 type LiveClip struct {
@@ -334,6 +336,7 @@ type Review struct {
 	ResolvedBy pgtype.UUID        `json:"resolved_by"`
 	ResolvedAt pgtype.Timestamptz `json:"resolved_at"`
 	Resolution pgtype.Text        `json:"resolution"`
+	Detail     string             `json:"detail"`
 }
 
 type RightEyeBox struct {

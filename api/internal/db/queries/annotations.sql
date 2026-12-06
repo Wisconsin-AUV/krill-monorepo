@@ -105,7 +105,7 @@ UPDATE frames SET
     END
 WHERE frames.id = sqlc.arg('id')
     AND frames.clip_id IN (SELECT lc.id FROM live_clips lc)
-RETURNING status, clip_id;
+RETURNING status, clip_id, video_id;
 
 -- name: CountFrameAnnotations :one
 SELECT count(*)::int FROM annotations WHERE frame_id = $1 AND status <> 'rejected';

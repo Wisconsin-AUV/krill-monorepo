@@ -17,6 +17,7 @@ import (
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
 	"github.com/wauv/krill/api/internal/auth"
+	"github.com/wauv/krill/api/internal/boxsize"
 	"github.com/wauv/krill/api/internal/db"
 	"github.com/wauv/krill/api/internal/review"
 	"github.com/wauv/krill/api/internal/rpc"
@@ -456,6 +457,16 @@ func (s *Service) SetFrameStatus(ctx context.Context, req *krillv1.SetFrameStatu
 		err = q.AcceptFrameProposals(ctx, db.AcceptFrameProposalsParams{FrameID: req.GetFrameId(), UserID: auth.CallerID(ctx)})
 		if err != nil {
 			return nil, rpc.Internal(err, "accept proposals")
+		}
+		v, err := q.GetVideoDepth(ctx, saved.VideoID)
+		if err != nil {
+			return nil, rpc.Internal(err, "load video")
+		}
+		if v.DepthProfileVersionID.Valid {
+			args := boxsize.Args{VideoID: saved.VideoID, FrameIDs: []int64{req.GetFrameId()}}
+			if _, err := s.jobs.InsertTx(ctx, tx, args, nil); err != nil {
+				return nil, rpc.Internal(err, "queue box size check")
+			}
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

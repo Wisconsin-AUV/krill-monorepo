@@ -445,7 +445,7 @@ UPDATE frames SET
     END
 WHERE frames.id = $3
     AND frames.clip_id IN (SELECT lc.id FROM live_clips lc)
-RETURNING status, clip_id
+RETURNING status, clip_id, video_id
 `
 
 type SetFrameStatusParams struct {
@@ -455,15 +455,16 @@ type SetFrameStatusParams struct {
 }
 
 type SetFrameStatusRow struct {
-	Status string `json:"status"`
-	ClipID int64  `json:"clip_id"`
+	Status  string `json:"status"`
+	ClipID  int64  `json:"clip_id"`
+	VideoID int64  `json:"video_id"`
 }
 
 // Credit stays with whoever first set the current status.
 func (q *Queries) SetFrameStatus(ctx context.Context, arg SetFrameStatusParams) (SetFrameStatusRow, error) {
 	row := q.db.QueryRow(ctx, setFrameStatus, arg.Status, arg.UserID, arg.ID)
 	var i SetFrameStatusRow
-	err := row.Scan(&i.Status, &i.ClipID)
+	err := row.Scan(&i.Status, &i.ClipID, &i.VideoID)
 	return i, err
 }
 

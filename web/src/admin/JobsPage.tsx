@@ -50,6 +50,7 @@ const jobKinds: Record<string, string> = {
   distractor: 'Distractor',
   embed: 'Embedding',
   depth: 'Depth',
+  box_size: 'Box sizes',
   track: 'Tracking',
   exemplar: 'Similar objects',
   export: 'Export',

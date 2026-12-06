@@ -43,7 +43,7 @@ func (q *Queries) DeleteOwnFlag(ctx context.Context, arg DeleteOwnFlagParams) er
 }
 
 const enqueueReview = `-- name: EnqueueReview :exec
-INSERT INTO reviews (frame_id, reason, created_by) VALUES ($1, $2, $3::uuid)
+INSERT INTO reviews (frame_id, reason, created_by, detail) VALUES ($1, $2, $3::uuid, $4)
 ON CONFLICT (frame_id) WHERE resolved_at IS NULL DO NOTHING
 `
 
@@ -51,16 +51,22 @@ type EnqueueReviewParams struct {
 	FrameID   int64       `json:"frame_id"`
 	Reason    string      `json:"reason"`
 	CreatedBy pgtype.UUID `json:"created_by"`
+	Detail    string      `json:"detail"`
 }
 
 func (q *Queries) EnqueueReview(ctx context.Context, arg EnqueueReviewParams) error {
-	_, err := q.db.Exec(ctx, enqueueReview, arg.FrameID, arg.Reason, arg.CreatedBy)
+	_, err := q.db.Exec(ctx, enqueueReview,
+		arg.FrameID,
+		arg.Reason,
+		arg.CreatedBy,
+		arg.Detail,
+	)
 	return err
 }
 
 const getOpenReview = `-- name: GetOpenReview :one
 SELECT
-    r.id, r.frame_id, r.reason, r.created_at,
+    r.id, r.frame_id, r.reason, r.created_at, r.detail,
     u.id AS creator_id, u.name AS creator_name, u.username AS creator_username,
     u.role AS creator_role, u.created_at AS creator_created_at
 FROM reviews r
@@ -73,6 +79,7 @@ type GetOpenReviewRow struct {
 	FrameID          int64              `json:"frame_id"`
 	Reason           string             `json:"reason"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	Detail           string             `json:"detail"`
 	CreatorID        pgtype.UUID        `json:"creator_id"`
 	CreatorName      pgtype.Text        `json:"creator_name"`
 	CreatorUsername  pgtype.Text        `json:"creator_username"`
@@ -88,6 +95,7 @@ func (q *Queries) GetOpenReview(ctx context.Context, frameID int64) (GetOpenRevi
 		&i.FrameID,
 		&i.Reason,
 		&i.CreatedAt,
+		&i.Detail,
 		&i.CreatorID,
 		&i.CreatorName,
 		&i.CreatorUsername,
@@ -99,7 +107,7 @@ func (q *Queries) GetOpenReview(ctx context.Context, frameID int64) (GetOpenRevi
 
 const listClipOpenReviews = `-- name: ListClipOpenReviews :many
 SELECT
-    r.id, r.frame_id, r.reason, r.created_at,
+    r.id, r.frame_id, r.reason, r.created_at, r.detail,
     u.id AS creator_id, u.name AS creator_name, u.username AS creator_username,
     u.role AS creator_role, u.created_at AS creator_created_at
 FROM reviews r
@@ -113,6 +121,7 @@ type ListClipOpenReviewsRow struct {
 	FrameID          int64              `json:"frame_id"`
 	Reason           string             `json:"reason"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	Detail           string             `json:"detail"`
 	CreatorID        pgtype.UUID        `json:"creator_id"`
 	CreatorName      pgtype.Text        `json:"creator_name"`
 	CreatorUsername  pgtype.Text        `json:"creator_username"`
@@ -134,6 +143,7 @@ func (q *Queries) ListClipOpenReviews(ctx context.Context, clipID int64) ([]List
 			&i.FrameID,
 			&i.Reason,
 			&i.CreatedAt,
+			&i.Detail,
 			&i.CreatorID,
 			&i.CreatorName,
 			&i.CreatorUsername,
@@ -152,7 +162,7 @@ func (q *Queries) ListClipOpenReviews(ctx context.Context, clipID int64) ([]List
 
 const listOpenReviews = `-- name: ListOpenReviews :many
 SELECT
-    r.id, r.frame_id, r.reason, r.created_at,
+    r.id, r.frame_id, r.reason, r.created_at, r.detail,
     u.id AS creator_id, u.name AS creator_name, u.username AS creator_username,
     u.role AS creator_role, u.created_at AS creator_created_at,
     f.clip_id, c.idx AS clip_idx, f.idx AS frame_idx, f.video_id, v.name AS video_name,
@@ -173,6 +183,7 @@ type ListOpenReviewsRow struct {
 	FrameID          int64              `json:"frame_id"`
 	Reason           string             `json:"reason"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	Detail           string             `json:"detail"`
 	CreatorID        pgtype.UUID        `json:"creator_id"`
 	CreatorName      pgtype.Text        `json:"creator_name"`
 	CreatorUsername  pgtype.Text        `json:"creator_username"`
@@ -204,6 +215,7 @@ func (q *Queries) ListOpenReviews(ctx context.Context, reason pgtype.Text) ([]Li
 			&i.FrameID,
 			&i.Reason,
 			&i.CreatedAt,
+			&i.Detail,
 			&i.CreatorID,
 			&i.CreatorName,
 			&i.CreatorUsername,
