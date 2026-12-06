@@ -38,6 +38,14 @@ message ExportOptions {
   // Frames whose dHash differs from the last kept frame by at most this
   // many bits are dropped as near-duplicates.
   int32 dedup_distance = 4;
+  // Thin runs of frames during which the camera's IMU says it was still:
+  // of each run, keep a frame every still_seconds, or sooner when something
+  // in view moved enough to change its dHash by more than 10 bits from the
+  // run's last kept frame. Frames from cameras without an IMU, and frames
+  // while it moves, are picked as without this.
+  bool thin_still = 10;
+  // Seconds between frames kept from a still run, from 0.5 to 60. 0 means 5.
+  float still_seconds = 11;
   // Videos to include. Empty means every ready video.
   repeated int64 video_ids = 5;
   // Augmented copies written of each train image, from 0 to 10.
@@ -45,6 +53,13 @@ message ExportOptions {
   // Unset uses the defaults. Mosaic is left to whatever trains on the
   // export.
   Augmentation augmentation = 7;
+  // Also export the right eye of each frame of a rectified stereo video,
+  // with its boxes found there by the GPU worker, in its video's split. A
+  // right eye is left out when any of its frame's boxes can't be found in it.
+  bool right_eye = 8;
+  // Leave out frames the camera turned fast enough to blur, by its gyro.
+  // Frames of cameras without one are kept.
+  bool drop_blurry = 9;
 }
 
 // Augmentation is how training images are varied, each epoch while training
@@ -146,6 +161,8 @@ message ExportStats {
   int32 unverified_frames = 8;
   int32 stride_skipped = 9;
   int32 duplicate_skipped = 10;
+  // Frames dropped from runs the camera's IMU says it was still for.
+  int32 still_skipped = 23;
   repeated ExportClassStats classes = 11;
   repeated ExportVideoStats videos = 12;
   int32 test_images = 13;
@@ -159,6 +176,18 @@ message ExportStats {
   // exported type has, because a type has keypoints. Other boxes get
   // unlabeled ones.
   int32 keypoints = 17;
+  // Right-eye images and their boxes, which the image and box counts above
+  // include.
+  int32 right_images = 18;
+  int32 right_boxes = 19;
+  // Frames whose right eye is left out because one of their boxes wasn't
+  // found in it.
+  int32 right_dropped = 20;
+  // Frames whose boxes the GPU worker hasn't looked for in the right eye
+  // yet. Exporting looks for them first.
+  int32 right_pending = 21;
+  // Frames left out because the camera turned fast enough to blur them.
+  int32 blurry_skipped = 22;
 }
 
 message Export {

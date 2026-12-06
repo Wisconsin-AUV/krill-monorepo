@@ -14,6 +14,7 @@ import {
   SparklesIcon,
   StarIcon,
   TrashIcon,
+  ViewfinderCircleIcon,
 } from '@heroicons/react/20/solid'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -90,6 +91,7 @@ import { ShortcutsDialog } from '@/workspace/ShortcutsDialog'
 import { Timeline } from '@/workspace/Timeline'
 import { navigationShortcuts, viewShortcuts } from '@/workspace/shortcuts'
 import { useHotkeys } from '@/workspace/useHotkeys'
+import { useDepth } from '@/workspace/useDepth'
 import { usePlayback } from '@/workspace/usePlayback'
 import { usePrefetchNeighbours } from '@/workspace/usePrefetchNeighbours'
 import { fitView, useWorkspaceStore } from '@/workspace/useWorkspaceStore'
@@ -255,6 +257,9 @@ export function ClipPage() {
   }, [compareParam, trialLoaded, setParams])
   const corrected = useUIStore((s) => s.displayCorrection)
   const toggleCorrected = useUIStore((s) => s.toggleDisplayCorrection)
+  const showDistance = useUIStore((s) => s.showDistance)
+  const toggleDistance = useUIStore((s) => s.toggleShowDistance)
+  const depth = useDepth(data?.video?.id, showDistance)
 
   const canReview = useCan(Permission.REVIEW_LABELS)
   const [takenClipId, setTakenClipId] = useState<bigint>()
@@ -522,6 +527,7 @@ export function ClipPage() {
           p: () => setPlaying(!playing),
           f: fit,
           v: toggleCorrected,
+          z: () => depth.available && toggleDistance(),
           '[': () => goClip(data?.previousClipId),
           ']': () => goClip(data?.nextClipId),
           n: nextFromQueue,
@@ -734,6 +740,19 @@ export function ClipPage() {
         >
           <SparklesIcon data-slot="icon" className={corrected ? 'fill-sky-400!' : undefined} />
         </NavbarItem>
+        {depth.available && (
+          <NavbarItem
+            aria-label="Distance"
+            aria-pressed={showDistance}
+            title="Distance (Z)"
+            onClick={toggleDistance}
+          >
+            <ViewfinderCircleIcon
+              data-slot="icon"
+              className={showDistance ? 'fill-sky-400!' : undefined}
+            />
+          </NavbarItem>
+        )}
         <NavbarItem aria-label="Fit to screen" title="Fit to screen (F)" onClick={fit}>
           <span className="min-w-10 text-center tabular-nums">{zoomPct}%</span>
         </NavbarItem>
@@ -793,6 +812,7 @@ export function ClipPage() {
               types={types}
               drift={review.drift}
               overlay={<TrialLayer types={types} />}
+              depth={showDistance && depth.available ? depth : undefined}
             />
             {switching && (
               <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/40">
@@ -804,6 +824,7 @@ export function ClipPage() {
             tracks={tracks}
             types={types}
             unconfirmed={review.unconfirmed}
+            eyes={review.eyes}
             top={
               showTrials && (
                 <TrialPanel

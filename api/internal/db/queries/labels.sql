@@ -176,7 +176,7 @@ UPDATE gold_attempts g SET boxes = (
 WHERE g.boxes @> jsonb_build_array(jsonb_build_object('label_type_id', @source_id::bigint));
 
 -- name: ListUnrotatedBoxes :many
-SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, a.x, a.y, a.width, a.height, a.updated_at
+SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, a.x, a.y, a.width, a.height, a.updated_at
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN live_clips c ON c.id = t.clip_id
@@ -256,7 +256,7 @@ UPDATE gold_attempts g SET boxes = (
 WHERE g.boxes @> jsonb_build_array(jsonb_build_object('label_type_id', @label_type_id::bigint));
 
 -- name: ListUnposedBoxes :many
-SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, a.x, a.y, a.width, a.height, a.updated_at
+SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, a.x, a.y, a.width, a.height, a.updated_at
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN live_clips c ON c.id = t.clip_id

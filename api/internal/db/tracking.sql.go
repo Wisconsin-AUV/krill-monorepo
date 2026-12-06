@@ -133,7 +133,7 @@ func (q *Queries) ListFrameBoxes(ctx context.Context, frameID int64) ([]ListFram
 }
 
 const listFramesFrom = `-- name: ListFramesFrom :many
-SELECT id, video_id, clip_id, idx, phash, status, status_by, status_at, timestamp_ns FROM frames WHERE clip_id = $1 AND idx >= $2 ORDER BY idx
+SELECT id, video_id, clip_id, idx, phash, status, status_by, status_at, timestamp_ns, angular_rate, blurry FROM frames WHERE clip_id = $1 AND idx >= $2 ORDER BY idx
 `
 
 type ListFramesFromParams struct {
@@ -160,6 +160,8 @@ func (q *Queries) ListFramesFrom(ctx context.Context, arg ListFramesFromParams) 
 			&i.StatusBy,
 			&i.StatusAt,
 			&i.TimestampNs,
+			&i.AngularRate,
+			&i.Blurry,
 		); err != nil {
 			return nil, err
 		}
@@ -172,7 +174,7 @@ func (q *Queries) ListFramesFrom(ctx context.Context, arg ListFramesFromParams) 
 }
 
 const listTrackBoxes = `-- name: ListTrackBoxes :many
-SELECT a.id, a.x, a.y, a.width, a.height, a.keypoints, a.status, a.drift, v.width AS frame_width, v.height AS frame_height
+SELECT a.id, a.frame_id, a.x, a.y, a.width, a.height, a.keypoints, a.status, a.drift, a.eye_masks, a.eye_keypoints, v.width AS frame_width, v.height AS frame_height
 FROM annotations a
 JOIN frames f ON f.id = a.frame_id
 JOIN videos v ON v.id = f.video_id
@@ -181,16 +183,19 @@ ORDER BY f.idx
 `
 
 type ListTrackBoxesRow struct {
-	ID          int64       `json:"id"`
-	X           float64     `json:"x"`
-	Y           float64     `json:"y"`
-	Width       float64     `json:"width"`
-	Height      float64     `json:"height"`
-	Keypoints   []float64   `json:"keypoints"`
-	Status      string      `json:"status"`
-	Drift       pgtype.Text `json:"drift"`
-	FrameWidth  int32       `json:"frame_width"`
-	FrameHeight int32       `json:"frame_height"`
+	ID           int64         `json:"id"`
+	FrameID      int64         `json:"frame_id"`
+	X            float64       `json:"x"`
+	Y            float64       `json:"y"`
+	Width        float64       `json:"width"`
+	Height       float64       `json:"height"`
+	Keypoints    []float64     `json:"keypoints"`
+	Status       string        `json:"status"`
+	Drift        pgtype.Text   `json:"drift"`
+	EyeMasks     pgtype.Float4 `json:"eye_masks"`
+	EyeKeypoints pgtype.Float4 `json:"eye_keypoints"`
+	FrameWidth   int32         `json:"frame_width"`
+	FrameHeight  int32         `json:"frame_height"`
 }
 
 func (q *Queries) ListTrackBoxes(ctx context.Context, trackID int64) ([]ListTrackBoxesRow, error) {
@@ -204,6 +209,7 @@ func (q *Queries) ListTrackBoxes(ctx context.Context, trackID int64) ([]ListTrac
 		var i ListTrackBoxesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.FrameID,
 			&i.X,
 			&i.Y,
 			&i.Width,
@@ -211,6 +217,8 @@ func (q *Queries) ListTrackBoxes(ctx context.Context, trackID int64) ([]ListTrac
 			&i.Keypoints,
 			&i.Status,
 			&i.Drift,
+			&i.EyeMasks,
+			&i.EyeKeypoints,
 			&i.FrameWidth,
 			&i.FrameHeight,
 		); err != nil {
@@ -227,7 +235,7 @@ func (q *Queries) ListTrackBoxes(ctx context.Context, trackID int64) ([]ListTrac
 const listVerifiedKeypoints = `-- name: ListVerifiedKeypoints :many
 SELECT a.frame_id, f.idx, a.keypoints FROM annotations a
 JOIN frames f ON f.id = a.frame_id
-WHERE a.track_id = $1 AND a.status = 'verified' AND a.keypoints IS NOT NULL
+WHERE a.track_id = $1 AND a.status = 'verified' AND a.keypoints IS NOT NULL AND NOT f.blurry
 ORDER BY f.idx
 `
 
@@ -237,6 +245,8 @@ type ListVerifiedKeypointsRow struct {
 	Keypoints []float64 `json:"keypoints"`
 }
 
+// Keypoints on blurry frames are left out, since a smeared frame is a poor
+// place for tracking to restart from.
 func (q *Queries) ListVerifiedKeypoints(ctx context.Context, trackID int64) ([]ListVerifiedKeypointsRow, error) {
 	rows, err := q.db.Query(ctx, listVerifiedKeypoints, trackID)
 	if err != nil {
@@ -405,7 +415,7 @@ func (q *Queries) SetFittedKeypoints(ctx context.Context, arg SetFittedKeypoints
 }
 
 const upsertProposals = `-- name: UpsertProposals :execrows
-INSERT INTO annotations (track_id, frame_id, x, y, width, height, corners, keypoints, source, status, model_version)
+INSERT INTO annotations (track_id, frame_id, x, y, width, height, corners, keypoints, source, status, model_version, eye_masks, eye_keypoints)
 SELECT
     $1,
     ($2::bigint[])[i],
@@ -419,7 +429,9 @@ SELECT
     END,
     $11,
     'proposed',
-    $12
+    $12,
+    nullif(greatest(($13::float4[])[i], -1), -1),
+    nullif(greatest(($14::float4[])[i], -1), -1)
 FROM generate_subscripts($2::bigint[], 1) AS i
 ON CONFLICT (track_id, frame_id) DO UPDATE SET
     x = excluded.x,
@@ -430,6 +442,8 @@ ON CONFLICT (track_id, frame_id) DO UPDATE SET
     keypoints = excluded.keypoints,
     source = excluded.source,
     model_version = excluded.model_version,
+    eye_masks = excluded.eye_masks,
+    eye_keypoints = excluded.eye_keypoints,
     updated_at = now()
 WHERE annotations.status = 'proposed'
 `
@@ -447,13 +461,16 @@ type UpsertProposalsParams struct {
 	Keypoints    []float64 `json:"keypoints"`
 	Source       string    `json:"source"`
 	ModelVersion string    `json:"model_version"`
+	EyeMasks     []float32 `json:"eye_masks"`
+	EyeKeypoints []float32 `json:"eye_keypoints"`
 }
 
 // Only proposals are replaced. Boxes a labeler drew, accepted, or rejected stay.
 // @corners holds eight values per box, which are ignored unless the box's
 // @has_corners is set. @keypoints holds each box's keypoints one after
 // another, with box i's ending at @keypoint_ends[i], and a box with none
-// gets NULL.
+// gets NULL. @eye_masks and @eye_keypoints hold how the eyes compared on each
+// box, negative where they weren't.
 func (q *Queries) UpsertProposals(ctx context.Context, arg UpsertProposalsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, upsertProposals,
 		arg.TrackID,
@@ -468,6 +485,8 @@ func (q *Queries) UpsertProposals(ctx context.Context, arg UpsertProposalsParams
 		arg.Keypoints,
 		arg.Source,
 		arg.ModelVersion,
+		arg.EyeMasks,
+		arg.EyeKeypoints,
 	)
 	if err != nil {
 		return 0, err

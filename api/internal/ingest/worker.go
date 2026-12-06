@@ -156,7 +156,7 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 		return err
 	}
 
-	hashes, width, height, err := w.uploadFrames(ctx, id, ext.files, ext.right, func(done int) {
+	hashes, width, height, err := w.uploadFrames(ctx, id, nil, ext.files, ext.right, func(done int) {
 		progress.set(extractFraction + (1-extractFraction)*float64(done)/float64(len(ext.files)))
 	})
 	if err != nil {
@@ -164,10 +164,13 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	}
 	var serial pgtype.Text
 	var profileID pgtype.Int8
+	var rates []pgtype.Float4
 	if ext.zed != nil {
-		if err := w.putJSON(ctx, storage.ZEDKey(id), ext.zed.sidecar()); err != nil {
+		zed := ext.zed.sidecar()
+		if err := w.putJSON(ctx, storage.ZEDKey(id), zed); err != nil {
 			return err
 		}
+		rates = angularRates(zed.IMU.TimestampNs, zed.IMU.GyroDegS, ext.timestamps, halfFrame(ext.zed.Timestamps))
 		if err := w.putJSON(ctx, storage.CameraKey(id), correction.Calibration(profile.Serial, profile.Version)); err != nil {
 			return err
 		}
@@ -189,7 +192,7 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	}); err != nil {
 		return fmt.Errorf("save probe: %w", err)
 	}
-	clipIDs, err := insertClips(ctx, qtx, id, hashes, ext.timestamps, ext.fps)
+	clipIDs, err := insertClips(ctx, qtx, id, hashes, ext.timestamps, rates, ext.fps)
 	if err != nil {
 		return err
 	}
@@ -217,9 +220,9 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	return nil
 }
 
-// timestamps holds each frame's capture time, or is nil when the source
-// doesn't record one.
-func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uint64, timestamps []int64, fps float64) ([]int64, error) {
+// timestamps holds each frame's capture time and rates how fast the camera
+// turned during it, each nil when the source doesn't record them.
+func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uint64, timestamps []int64, rates []pgtype.Float4, fps float64) ([]int64, error) {
 	var ids []int64
 	for i, c := range chunkClips(len(hashes), fps) {
 		clipID, err := q.CreateClip(ctx, db.CreateClipParams{
@@ -243,6 +246,9 @@ func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uin
 			if timestamps != nil {
 				rows[j].TimestampNs = pgtype.Int8{Int64: timestamps[idx], Valid: true}
 			}
+			if rates != nil {
+				rows[j].AngularRate, rows[j].Blurry = rates[idx], isBlurry(rates[idx])
+			}
 		}
 		if _, err := q.InsertFrames(ctx, rows); err != nil {
 			return nil, fmt.Errorf("insert frames for clip %d: %w", i, err)
@@ -252,9 +258,10 @@ func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uin
 	return ids, nil
 }
 
-// uploadFrames uploads files, and right at the same indexes when it isn't
-// nil, returning each of files' dHash and the first one's size.
-func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files, right []string, onDone func(int)) ([]uint64, int32, int32, error) {
+// uploadFrames uploads files as the frames at idxs, or at their own indexes
+// when idxs is nil, and right at the same indexes when it isn't nil,
+// returning each of files' dHash and the first one's size.
+func (w *Worker) uploadFrames(ctx context.Context, videoID int64, idxs []int32, files, right []string, onDone func(int)) ([]uint64, int32, int32, error) {
 	hashes := make([]uint64, len(files))
 	var width, height int32
 	var done atomic.Int64
@@ -262,6 +269,10 @@ func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files, right [
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(uploadWorkers)
 	for i, path := range files {
+		idx := int32(i) //nolint:gosec // i is bounded by the frame count
+		if idxs != nil {
+			idx = idxs[i]
+		}
 		g.Go(func() error {
 			hash, w2, h2, err := hashFile(path)
 			if err != nil {
@@ -271,13 +282,11 @@ func (w *Worker) uploadFrames(ctx context.Context, videoID int64, files, right [
 			if i == 0 {
 				width, height = w2, h2
 			}
-			//nolint:gosec // i is bounded by the frame count
-			if err := w.putFile(gctx, storage.FrameKey(videoID, int32(i)), path); err != nil {
+			if err := w.putFile(gctx, storage.FrameKey(videoID, idx), path); err != nil {
 				return err
 			}
 			if right != nil {
-				//nolint:gosec // i is bounded by the frame count
-				if err := w.putFile(gctx, storage.RightFrameKey(videoID, int32(i)), right[i]); err != nil {
+				if err := w.putFile(gctx, storage.RightFrameKey(videoID, idx), right[i]); err != nil {
 					return err
 				}
 			}

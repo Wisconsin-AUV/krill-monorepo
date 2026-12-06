@@ -5,8 +5,10 @@ import type { LabelType } from '@/gen/krill/v1/label_pb'
 import { hasKeypoints, padKeypoints, promptQuad } from '@/lib/keypoints'
 import { useUIStore } from '@/store/useUIStore'
 import { correctFrame } from '@/workspace/correctedFrames'
+import { depthAt, formatMetres, invalidReason, medianDepth } from '@/workspace/depth'
 import { FrameCanvas } from '@/workspace/FrameCanvas'
 import { loadFrame } from '@/workspace/imageCache'
+import type { Depth } from '@/workspace/useDepth'
 import { useWorkspaceStore } from '@/workspace/useWorkspaceStore'
 import { AnnotationLayer, type TrackInfo } from './AnnotationLayer'
 import { clickedKeypoint, placeKeypoint } from './keypointEdit'
@@ -36,12 +38,15 @@ export function LabelCanvas({
   drift,
   canTrack = true,
   overlay,
+  depth,
 }: {
   tracks: Map<string, TrackInfo>
   types: LabelType[]
   drift: TrackReview['drift']
   canTrack?: boolean
   overlay?: ReactNode
+  // Set while distances are shown.
+  depth?: Depth
 }) {
   const frames = useWorkspaceStore((s) => s.frames)
   const index = useWorkspaceStore((s) => s.index)
@@ -147,6 +152,25 @@ export function LabelCanvas({
     )
   }
 
+  const frameBoxes = frame ? boxes[idKey(frame.id)] : undefined
+  const depthMap = depth?.map
+  const distances = useMemo(() => {
+    if (!depthMap || !frameBoxes) return undefined
+    const out = new Map<string, number | undefined>()
+    for (const [k, a] of Object.entries(frameBoxes)) {
+      if (!a.box) continue
+      const m = medianDepth(depthMap, {
+        x: a.box.x * imageSize.width,
+        y: a.box.y * imageSize.height,
+        width: a.box.width * imageSize.width,
+        height: a.box.height * imageSize.height,
+      })
+      out.set(k, m?.metres)
+    }
+    return out
+  }, [depthMap, frameBoxes, imageSize])
+  const reading = depthMap && pointer ? depthAt(depthMap, pointer.x, pointer.y) : undefined
+
   const continuing =
     selectedTrackId !== null && frame && !boxes[idKey(frame.id)]?.[idKey(selectedTrackId)]
   const drawType = continuing
@@ -230,6 +254,7 @@ export function LabelCanvas({
             draftColor={drawType?.color ?? '#a1a1aa'}
             pointer={drawType ? pointer : null}
             activeKeypoint={active}
+            distances={distances}
             onKeypointDrag={setKeypointDrag}
             onSelectedClick={onSelectedClick}
           />
@@ -261,6 +286,19 @@ export function LabelCanvas({
           {active + 1} {poseType.keypoints[active]?.name}
         </div>
       )}
+      {reading && pointer && !draft && !keypointDrag && (
+        <div
+          className="pointer-events-none absolute rounded-sm bg-zinc-900/80 px-1 text-xs/5 text-zinc-100 tabular-nums"
+          style={{
+            left: view.x + pointer.x * view.scale + 12,
+            top: view.y + pointer.y * view.scale + (poseType && active !== null ? 34 : 12),
+          }}
+        >
+          {'metres' in reading
+            ? formatMetres(reading.metres)
+            : `No depth: ${invalidReason(reading.invalid)}`}
+        </div>
+      )}
       {searching && (
         <TrackingShimmer
           prompt={{ box: { x: 0, y: 0, width: 1, height: 1 } }}
@@ -276,6 +314,11 @@ export function LabelCanvas({
         {trackHint}
         {insideHint}
       </div>
+      {depth?.note && (
+        <div className="pointer-events-none absolute top-11 left-3 rounded-md bg-zinc-900/80 px-2.5 py-1 text-xs/5 text-zinc-300 ring-1 ring-white/10 backdrop-blur">
+          {depth.note}
+        </div>
+      )}
     </>
   )
 }

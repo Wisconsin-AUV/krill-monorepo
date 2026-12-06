@@ -74,7 +74,7 @@ func (s *Service) PreviewExport(ctx context.Context, req *krillv1.PreviewExportR
 	if err != nil {
 		return nil, rpc.Invalid("%s", err)
 	}
-	plan, err := Load(ctx, s.q, opts)
+	plan, err := Load(ctx, s.q, s.store.Get, opts)
 	if err != nil {
 		return nil, rpc.Internal(err, "plan export")
 	}
@@ -93,7 +93,7 @@ func (s *Service) PreviewAugmentation(ctx context.Context, req *krillv1.PreviewA
 	// Planned as an export writing copies, which is what picks the
 	// augmentation's distractors.
 	opts.AugmentedCopies = 1
-	plan, err := Load(ctx, s.q, opts)
+	plan, err := Load(ctx, s.q, s.store.Get, opts)
 	if err != nil {
 		return nil, rpc.Internal(err, "plan export")
 	}
@@ -138,7 +138,7 @@ func (s *Service) CreateExport(ctx context.Context, req *krillv1.CreateExportReq
 		return nil, rpc.Invalid("name must be at most %d characters", maxNameLen)
 	}
 
-	plan, err := Load(ctx, s.q, opts)
+	plan, err := Load(ctx, s.q, s.store.Get, opts)
 	if err != nil {
 		return nil, rpc.Internal(err, "plan export")
 	}
