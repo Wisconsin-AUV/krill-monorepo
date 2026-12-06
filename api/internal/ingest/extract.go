@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/wauv/krill/api/internal/camera"
 )
 
 // extraction is the frames an ingest decoded from its source, in order.
@@ -55,30 +57,19 @@ func extractVideo(ctx context.Context, src, tmp string, extractFPS float64, onPr
 	return &extraction{files: files, fps: fps, durationMs: info.DurationMs}, nil
 }
 
-// extractSVO2 decodes a ZED SVO2 recording, keeping the left eye as the
-// video's frames as the robot sees them and the right eye beside it.
-func extractSVO2(ctx context.Context, src, tmp string, extractFPS float64, onProgress func(float64)) (*extraction, error) {
+// extractSVO2 decodes the ZED SVO2 recording scanSVO2 found rec in,
+// correcting both eyes with c, and keeps the left eye as the video's frames
+// as the robot sees them and the right eye beside it.
+func extractSVO2(ctx context.Context, src, tmp string, extractFPS float64, rec *zedRecording, c *camera.Correction, onProgress func(float64)) (*extraction, error) {
+	native := rec.fps()
+	if native <= 0 {
+		return nil, errors.New("SVO2 needs two or more frames with rising timestamps to measure its frame rate")
+	}
 	leftDir, err := mkdir(tmp, "left")
 	if err != nil {
 		return nil, err
 	}
 	rightDir, err := mkdir(tmp, "right")
-	if err != nil {
-		return nil, err
-	}
-	rec, err := readSVO2(ctx, src, leftDir, rightDir, onProgress)
-	if err != nil {
-		return nil, err
-	}
-	native := rec.fps()
-	if native <= 0 {
-		return nil, errors.New("SVO2 needs two or more frames with rising timestamps to measure its frame rate")
-	}
-	left, err := listFrames(leftDir)
-	if err != nil {
-		return nil, err
-	}
-	right, err := listFrames(rightDir)
 	if err != nil {
 		return nil, err
 	}
@@ -90,14 +81,29 @@ func extractSVO2(ctx context.Context, src, tmp string, extractFPS float64, onPro
 		durationMs: int64(math.Round((span + 1e9/native) / 1e6)),
 		zed:        rec,
 	}
+	var keep []int
 	if extractFPS <= 0 || extractFPS >= native {
-		e.files, e.right, e.timestamps = left, right, ts
-		return e, nil
+		keep = make([]int, len(ts))
+		for i := range keep {
+			keep[i] = i
+		}
+	} else {
+		e.fps = extractFPS
+		keep = selectFrames(ts, extractFPS)
 	}
-	e.fps = extractFPS
-	for _, i := range selectFrames(ts, extractFPS) {
-		e.files = append(e.files, left[i])
-		e.right = append(e.right, right[i])
+	if err := decodeSVO2(ctx, src, rec, keep, c.Remapper(), leftDir, rightDir, onProgress); err != nil {
+		return nil, err
+	}
+	if e.files, err = listFrames(leftDir); err != nil {
+		return nil, err
+	}
+	if e.right, err = listFrames(rightDir); err != nil {
+		return nil, err
+	}
+	if len(e.files) != len(keep) || len(e.right) != len(keep) {
+		return nil, fmt.Errorf("wrote %d left and %d right frames of %d", len(e.files), len(e.right), len(keep))
+	}
+	for _, i := range keep {
 		e.timestamps = append(e.timestamps, ts[i])
 	}
 	return e, nil

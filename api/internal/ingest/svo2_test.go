@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
-	"fmt"
 	"image/jpeg"
 	"math"
 	"os"
@@ -18,6 +17,8 @@ import (
 	"testing"
 
 	"github.com/foxglove/mcap/go/mcap"
+
+	"github.com/wauv/krill/api/internal/camera"
 )
 
 func TestParseSideBySide(t *testing.T) {
@@ -60,7 +61,7 @@ func TestSelectFrames(t *testing.T) {
 	}
 }
 
-func TestReadSVO2(t *testing.T) {
+func TestSVO2(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("needs ffmpeg")
 	}
@@ -92,22 +93,12 @@ func TestReadSVO2(t *testing.T) {
 	}
 	src := writeMCAP(t, dir, serial, msgs)
 
-	left, right := filepath.Join(dir, "left"), filepath.Join(dir, "right")
-	for _, d := range []string{left, right} {
-		if err := os.Mkdir(d, 0o750); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var progress float64
-	rec, err := readSVO2(context.Background(), src, left, right, func(f float64) { progress = f })
+	rec, err := scanSVO2(context.Background(), src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if progress != 1 {
-		t.Errorf("progress ended at %g", progress)
-	}
-	if rec.Serial != serial {
-		t.Errorf("serial %q", rec.Serial)
+	if rec.Serial != serial || rec.Width != 32 || rec.Height != 16 {
+		t.Errorf("serial %q, eyes %dx%d", rec.Serial, rec.Width, rec.Height)
 	}
 	if len(rec.Timestamps) != len(aus) {
 		t.Fatalf("%d timestamps for %d frames", len(rec.Timestamps), len(aus))
@@ -130,14 +121,25 @@ func TestReadSVO2(t *testing.T) {
 		t.Errorf("image metadata %+v", rec.ImageMetadata)
 	}
 
-	// The left half of the stereo test pattern is red and the right half blue.
+	correction := testCorrection(t, 32, 16)
+	var progress float64
+	ext, err := extractSVO2(context.Background(), src, t.TempDir(), 0, rec, correction, func(f float64) { progress = f })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if progress != 1 {
+		t.Errorf("progress ended at %g", progress)
+	}
+	if len(ext.files) != len(aus) || len(ext.right) != len(aus) || !slices.Equal(ext.timestamps, rec.Timestamps) {
+		t.Fatalf("extracted %d left and %d right frames at %v", len(ext.files), len(ext.right), ext.timestamps)
+	}
+	// The left half of the stereo test pattern is red and the right half
+	// blue, at full range.
 	for _, c := range []struct {
-		dir     string
-		red     bool
-		width   int
-		frameNo int
-	}{{left, true, 32, 0}, {right, false, 32, 0}, {left, true, 32, 5}, {right, false, 32, 5}} {
-		f, err := os.Open(filepath.Join(c.dir, fmt.Sprintf("%06d.jpg", c.frameNo)))
+		path string
+		red  bool
+	}{{ext.files[0], true}, {ext.right[0], false}, {ext.files[5], true}, {ext.right[5], false}} {
+		f, err := os.Open(c.path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,13 +148,21 @@ func TestReadSVO2(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if img.Bounds().Dx() != c.width || img.Bounds().Dy() != 16 {
-			t.Errorf("%s frame %d is %v", c.dir, c.frameNo, img.Bounds())
+		if img.Bounds().Dx() != 32 || img.Bounds().Dy() != 16 {
+			t.Errorf("%s is %v", c.path, img.Bounds())
 		}
 		r, _, b, _ := img.At(16, 8).RGBA()
-		if (r > b) != c.red {
-			t.Errorf("%s frame %d centre has red %d blue %d", filepath.Base(c.dir), c.frameNo, r>>8, b>>8)
+		if (r > b) != c.red || max(r, b)>>8 < 245 {
+			t.Errorf("%s centre has red %d blue %d", c.path, r>>8, b>>8)
 		}
+	}
+
+	ext, err = extractSVO2(context.Background(), src, t.TempDir(), 5, rec, correction, func(float64) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{rec.Timestamps[0], rec.Timestamps[3]}; ext.fps != 5 || len(ext.files) != 2 || len(ext.right) != 2 || !slices.Equal(ext.timestamps, want) {
+		t.Errorf("at 5 fps: %g fps, %d left and %d right frames at %v, want %v", ext.fps, len(ext.files), len(ext.right), ext.timestamps, want)
 	}
 
 	var side zedSidecar
@@ -168,12 +178,12 @@ func TestReadSVO2(t *testing.T) {
 	}
 }
 
-func TestReadSVO2WithoutSideBySide(t *testing.T) {
+func TestScanSVO2WithoutSideBySide(t *testing.T) {
 	dir := t.TempDir()
 	src := writeMCAP(t, dir, "1", []testMessage{
 		{"sensors", 1, sensorsMessage(t, [3]float32{}, [3]float32{})},
 	})
-	_, err := readSVO2(context.Background(), src, dir, dir, func(float64) {})
+	_, err := scanSVO2(context.Background(), src)
 	if err == nil || !strings.Contains(err.Error(), "no Camera_SN<serial>/side_by_side topic") {
 		t.Fatalf("err %v", err)
 	}
@@ -197,6 +207,19 @@ func TestIsMCAP(t *testing.T) {
 			t.Errorf("%s: got %v %v", name, got, err)
 		}
 	}
+}
+
+// testCorrection rectifies an ideal pair of w by h pinholes, which leaves
+// their frames nearly as they are.
+func testCorrection(t *testing.T, w, h int) *camera.Correction {
+	t.Helper()
+	lens := camera.Lens{Fx: 20, Fy: 20, Cx: float64(w-1) / 2, Cy: float64(h-1) / 2}
+	rig := &camera.Rig{Resolution: "test", Width: w, Height: h, Left: lens, Right: lens, Translation: [3]float64{-0.05, 0, 0}}
+	c, err := camera.New(rig, camera.Settings{Rectify: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
 }
 
 // encodeStereo encodes n frames of a 64x16 side-by-side picture, red on the

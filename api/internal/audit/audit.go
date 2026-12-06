@@ -74,6 +74,7 @@ const (
 	ModelTrialCancel    = "model_trial.cancel"
 	DistractorAdd       = "distractor.add"
 	DistractorDelete    = "distractor.delete"
+	CameraProfileSave   = "camera_profile.save"
 )
 
 const (
@@ -98,6 +99,7 @@ const (
 	TargetPlugin        = "prelabeler"
 	TargetModelTrial    = "model_trial"
 	TargetDistractor    = "distractor"
+	TargetCameraProfile = "camera_profile"
 )
 
 type Entry struct {

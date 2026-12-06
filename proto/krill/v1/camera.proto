@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package krill.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// CameraService manages camera profiles: how frames from each ZED camera are
+// corrected when its SVO2 recordings are imported, so they match what the
+// robot sees. An SVO2 from a camera without a profile fails to import.
+service CameraService {
+  rpc ListCameraProfiles(ListCameraProfilesRequest) returns (ListCameraProfilesResponse) {}
+  // SaveCameraProfile adds a profile, or a new version of one. Videos keep
+  // the version they were corrected with.
+  rpc SaveCameraProfile(SaveCameraProfileRequest) returns (SaveCameraProfileResponse) {}
+}
+
+// SnellCorrection bends each eye's rays at a flat port into water, so the
+// corrected eye is an ideal pinhole underwater.
+message SnellCorrection {
+  // Water's refractive index relative to air.
+  double refractive_index = 1;
+  // The water pinhole's focal length in pixels of the recording's frames, or
+  // 0 for the shortest one whose frame the raw frame still covers.
+  double focal_length = 2;
+  // The water pinhole's principal point in pixels. Unset centers it on the
+  // frame.
+  optional double center_x = 3;
+  optional double center_y = 4;
+}
+
+message CameraProfileSettings {
+  // Rectify turns the pair so that a point lies on the same row in both
+  // eyes, with one focal length and principal point between them.
+  bool rectify = 1;
+  // Unset leaves frames as the factory calibration sees them in air.
+  SnellCorrection snell = 2;
+}
+
+// CameraOutput is what a profile makes of frames at one resolution.
+message CameraOutput {
+  // As the calibration file names it, like FHD.
+  string resolution = 1;
+  int32 width = 2;
+  int32 height = 3;
+  // The corrected left eye's intrinsics in pixels. With rectify, the right
+  // eye shares them.
+  double focal_length = 4;
+  double center_x = 5;
+  double center_y = 6;
+  double baseline_m = 7;
+  double horizontal_fov_deg = 8;
+  double vertical_fov_deg = 9;
+  // Set when the profile can't correct this resolution.
+  string error = 10;
+}
+
+message CameraProfile {
+  string serial = 1;
+  // Goes up by one with every save.
+  int32 version = 2;
+  // The factory calibration file's text.
+  string conf = 3;
+  string conf_filename = 4;
+  CameraProfileSettings settings = 5;
+  string updated_by = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  // Videos, not in the trash, corrected with any version of this profile.
+  int32 video_count = 8;
+  repeated CameraOutput outputs = 9;
+}
+
+message ListCameraProfilesRequest {}
+
+message ListCameraProfilesResponse {
+  // By serial.
+  repeated CameraProfile profiles = 1;
+}
+
+message SaveCameraProfileRequest {
+  string serial = 1;
+  // The factory calibration file, as Stereolabs serves it for the serial at
+  // calib.stereolabs.com. Empty keeps the current version's.
+  string conf = 2;
+  string conf_filename = 3;
+  CameraProfileSettings settings = 4;
+  // The version being edited, or 0 for a new profile. A save based on an
+  // older version fails, so two admins don't overwrite each other.
+  int32 base_version = 5;
+}
+
+message SaveCameraProfileResponse {
+  CameraProfile profile = 1;
+}

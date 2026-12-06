@@ -34,6 +34,8 @@ type Querier interface {
 	CountActiveSessions(ctx context.Context) ([]CountActiveSessionsRow, error)
 	CountActiveTrainingRuns(ctx context.Context) (int32, error)
 	CountActiveWorkerTokens(ctx context.Context) (int64, error)
+	// Videos not in the trash corrected with any of the serial's versions.
+	CountCameraProfileVideos(ctx context.Context, serial string) (int32, error)
 	CountClips(ctx context.Context, videoID int64) (int32, error)
 	CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error
 	CountFrameAnnotations(ctx context.Context, frameID int64) (int32, error)
@@ -54,6 +56,9 @@ type Querier interface {
 	CoverageCells(ctx context.Context) ([]CoverageCellsRow, error)
 	CoverageVideos(ctx context.Context) ([]CoverageVideosRow, error)
 	CreateBackup(ctx context.Context, arg CreateBackupParams) (Backup, error)
+	// Concurrent saves of one serial collide on the unique version instead of
+	// both winning.
+	CreateCameraProfileVersion(ctx context.Context, arg CreateCameraProfileVersionParams) (CameraProfileVersion, error)
 	CreateClip(ctx context.Context, arg CreateClipParams) (int64, error)
 	CreateContentJob(ctx context.Context, arg CreateContentJobParams) (ContentJob, error)
 	CreateDataset(ctx context.Context, arg CreateDatasetParams) (Dataset, error)
@@ -139,6 +144,9 @@ type Querier interface {
 	FinishTrainingRun(ctx context.Context, arg FinishTrainingRunParams) (int64, error)
 	FramesSinceGoldCheck(ctx context.Context, userID uuid.UUID) (int32, error)
 	GetBackup(ctx context.Context, id int64) (Backup, error)
+	// The serial's latest version.
+	GetCameraProfile(ctx context.Context, serial string) (CameraProfileVersion, error)
+	GetCameraProfileVersion(ctx context.Context, id int64) (CameraProfileVersion, error)
 	GetClip(ctx context.Context, id int64) (Clip, error)
 	GetClipAuditName(ctx context.Context, id int64) (GetClipAuditNameRow, error)
 	GetClipLabelStats(ctx context.Context, clipID int64) (GetClipLabelStatsRow, error)
@@ -232,6 +240,8 @@ type Querier interface {
 	// box columns null when frame_id is set.
 	ListBoxStates(ctx context.Context, arg ListBoxStatesParams) ([]ListBoxStatesRow, error)
 	ListBoxesOnFrames(ctx context.Context, frameIds []int64) ([]ListBoxesOnFramesRow, error)
+	// Each serial's latest version.
+	ListCameraProfiles(ctx context.Context) ([]ListCameraProfilesRow, error)
 	ListClipAnnotations(ctx context.Context, clipID int64) ([]ListClipAnnotationsRow, error)
 	ListClipClaims(ctx context.Context, clipIds []int64) ([]ListClipClaimsRow, error)
 	ListClipFrames(ctx context.Context, clipID int64) ([]Frame, error)

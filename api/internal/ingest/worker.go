@@ -19,6 +19,7 @@ import (
 	"github.com/riverqueue/river"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/wauv/krill/api/internal/camera"
 	"github.com/wauv/krill/api/internal/db"
 	"github.com/wauv/krill/api/internal/storage"
 )
@@ -102,6 +103,9 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	if err := w.store.Remove(ctx, storage.ZEDKey(id)); err != nil {
 		return fmt.Errorf("clear old ZED sensors: %w", err)
 	}
+	if err := w.store.Remove(ctx, storage.CameraKey(id)); err != nil {
+		return fmt.Errorf("clear old camera calibration: %w", err)
+	}
 
 	tmp, err := os.MkdirTemp("", fmt.Sprintf("krill-ingest-%d-", id))
 	if err != nil {
@@ -122,12 +126,21 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 		return err
 	}
 	var ext *extraction
+	var profile *db.CameraProfileVersion
+	var correction *camera.Correction
 	if svo2 {
-		ext, err = extractSVO2(ctx, src, tmp, video.ExtractFps, onExtract)
-	} else {
-		ext, err = extractVideo(ctx, src, tmp, video.ExtractFps, onExtract)
-	}
-	if err != nil {
+		rec, err := scanSVO2(ctx, src)
+		if err != nil {
+			return err
+		}
+		if profile, correction, err = loadCorrection(ctx, q, rec); err != nil {
+			return err
+		}
+		ext, err = extractSVO2(ctx, src, tmp, video.ExtractFps, rec, correction, onExtract)
+		if err != nil {
+			return err
+		}
+	} else if ext, err = extractVideo(ctx, src, tmp, video.ExtractFps, onExtract); err != nil {
 		return err
 	}
 
@@ -138,11 +151,16 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 		return err
 	}
 	var serial pgtype.Text
+	var profileID pgtype.Int8
 	if ext.zed != nil {
-		if err := w.putZED(ctx, id, ext.zed); err != nil {
+		if err := w.putJSON(ctx, storage.ZEDKey(id), ext.zed.sidecar()); err != nil {
+			return err
+		}
+		if err := w.putJSON(ctx, storage.CameraKey(id), correction.Calibration(profile.Serial, profile.Version)); err != nil {
 			return err
 		}
 		serial = pgtype.Text{String: ext.zed.Serial, Valid: true}
+		profileID = pgtype.Int8{Int64: profile.ID, Valid: true}
 	}
 	progress.stop()
 
@@ -154,7 +172,8 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	qtx := q.WithTx(tx)
 
 	if err := qtx.SetVideoProbe(ctx, db.SetVideoProbeParams{
-		ID: id, Width: width, Height: height, Fps: ext.fps, DurationMs: ext.durationMs, CameraSerial: serial,
+		ID: id, Width: width, Height: height, Fps: ext.fps, DurationMs: ext.durationMs,
+		CameraSerial: serial, CameraProfileVersionID: profileID,
 	}); err != nil {
 		return fmt.Errorf("save probe: %w", err)
 	}
@@ -268,12 +287,30 @@ func (w *Worker) putFile(ctx context.Context, key, path string) error {
 	return w.store.Put(ctx, key, f, st.Size(), "image/jpeg")
 }
 
-func (w *Worker) putZED(ctx context.Context, videoID int64, rec *zedRecording) error {
-	b, err := json.Marshal(rec.sidecar())
+func (w *Worker) putJSON(ctx context.Context, key string, v any) error {
+	b, err := json.Marshal(v)
 	if err != nil {
-		return fmt.Errorf("encode ZED sensors: %w", err)
+		return fmt.Errorf("encode %s: %w", key, err)
 	}
-	return w.store.Put(ctx, storage.ZEDKey(videoID), bytes.NewReader(b), int64(len(b)), "application/json")
+	return w.store.Put(ctx, key, bytes.NewReader(b), int64(len(b)), "application/json")
+}
+
+// loadCorrection builds the correction for rec's frames from its camera's
+// current profile.
+func loadCorrection(ctx context.Context, q *db.Queries, rec *zedRecording) (*db.CameraProfileVersion, *camera.Correction, error) {
+	profile, err := q.GetCameraProfile(ctx, rec.Serial)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, fmt.Errorf("no camera profile for ZED serial %s, so its frames can't be corrected. "+
+			"An admin can add one under Admin > Cameras with the camera's calibration file, then retry", rec.Serial)
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("load camera profile: %w", err)
+	}
+	c, err := camera.Load(profile, rec.Width, rec.Height)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &profile, c, nil
 }
 
 func hashFile(path string) (uint64, int32, int32, error) {

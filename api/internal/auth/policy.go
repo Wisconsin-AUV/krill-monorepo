@@ -227,6 +227,9 @@ var policy = map[string]krillv1.Permission{
 	krillv1connect.DistractorServiceProcessDistractorProcedure: manageSystem,
 	krillv1connect.DistractorServiceDeleteDistractorsProcedure: manageSystem,
 
+	krillv1connect.CameraServiceListCameraProfilesProcedure: manageSystem,
+	krillv1connect.CameraServiceSaveCameraProfileProcedure:  manageSystem,
+
 	krillv1connect.PipelineWorkerServiceRegisterPrelabelersProcedure: worker,
 	krillv1connect.PipelineWorkerServiceCheckInProcedure:             worker,
 	krillv1connect.PipelineWorkerServiceReportTrainProgressProcedure: worker,

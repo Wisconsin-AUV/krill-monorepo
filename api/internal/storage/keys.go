@@ -34,6 +34,13 @@ func ZEDKey(videoID int64) string {
 	return fmt.Sprintf("videos/%d/zed.json", videoID)
 }
 
+// CameraKey holds how an SVO2 video's frames were corrected: both eyes'
+// intrinsics, the rectification, and what maps them back to raw pixels, as
+// camera.Calibration.
+func CameraKey(videoID int64) string {
+	return fmt.Sprintf("videos/%d/camera.json", videoID)
+}
+
 func EmbeddingsPrefix(videoID int64) string {
 	return fmt.Sprintf("videos/%d/embeddings/", videoID)
 }
