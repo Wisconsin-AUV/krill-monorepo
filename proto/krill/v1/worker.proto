@@ -74,6 +74,8 @@ message TaskFrame {
   // Empty otherwise. Tracking trims SAM's masks with them.
   string depth_url = 6;
   string depth_mask_url = 7;
+  // Presigned URL of the right eye's frame, for track tasks with stereo set.
+  string right_url = 8;
 }
 
 // CameraTurn is a camera's rotation between two frames, with the pinhole
@@ -123,6 +125,18 @@ message TrackTask {
   // Keypoints a labeler placed or accepted on the track's boxes before the
   // first frame, oldest first, which show where keypoints sit on the object.
   repeated KeypointSet labeled_before = 11;
+  // Set for videos whose eyes are a rectified pair with depth. The worker
+  // then tracks the object in the right eye too and reports how the eyes
+  // compare on each box.
+  Stereo stereo = 12;
+}
+
+message Stereo {
+  // The pair's focal length as a share of the frame's width, and the
+  // distance between the eyes, so a point Z metres away is
+  // focal_length·width·baseline_m/Z pixels further left in the right eye.
+  double focal_length = 1;
+  double baseline_m = 2;
 }
 
 message KeypointSet {
@@ -294,6 +308,8 @@ message ReportStereoResponse {}
 message TrackedBox {
   int64 frame_id = 1;
   Box box = 2;
+  // Unset when the task has no stereo.
+  EyeCheck eyes = 3;
 }
 
 message ReportTrackRequest {

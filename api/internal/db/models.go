@@ -28,6 +28,8 @@ type Annotation struct {
 	Confidence   pgtype.Float4      `json:"confidence"`
 	Corners      []float64          `json:"corners"`
 	Keypoints    []float64          `json:"keypoints"`
+	EyeMasks     pgtype.Float4      `json:"eye_masks"`
+	EyeKeypoints pgtype.Float4      `json:"eye_keypoints"`
 }
 
 type ApprovedEmail struct {

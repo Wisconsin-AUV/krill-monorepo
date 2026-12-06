@@ -230,7 +230,7 @@ export function AnnotationLayer({
             : metres === undefined
               ? ' · no depth'
               : ` · ${formatMetres(metres)}`
-          const caption = `${info?.type?.name ?? 'unknown'} #${info?.number ?? '?'}${drift ? ' (drift?)' : proposed ? ` (${proposalSource(a)})` : ''}${missing ? ' ⚠' : ''}${distance}`
+          const caption = `${info?.type?.name ?? 'unknown'} #${info?.number ?? '?'}${drift ? (a.eyesDisagree ? ' (eyes disagree?)' : ' (drift?)') : proposed ? ` (${proposalSource(a)})` : ''}${missing ? ' ⚠' : ''}${distance}`
           return (
             <Fragment key={idKey(a.trackId)}>
               <Rect

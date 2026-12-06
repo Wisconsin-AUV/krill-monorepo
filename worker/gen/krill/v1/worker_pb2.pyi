@@ -66,7 +66,7 @@ class NextTaskResponse(_message.Message):
     def __init__(self, track: _Optional[_Union[TrackTask, _Mapping]] = ..., exemplar: _Optional[_Union[ExemplarTask, _Mapping]] = ..., embed: _Optional[_Union[EmbedTask, _Mapping]] = ..., orient: _Optional[_Union[OrientTask, _Mapping]] = ..., depth: _Optional[_Union[DepthTask, _Mapping]] = ..., stereo: _Optional[_Union[StereoTask, _Mapping]] = ..., train: _Optional[_Union[_pipeline_pb2.TrainTask, _Mapping]] = ..., prelabel: _Optional[_Union[_pipeline_pb2.PrelabelTask, _Mapping]] = ..., preview: _Optional[_Union[_pipeline_pb2.PreviewTask, _Mapping]] = ..., inspect: _Optional[_Union[_pipeline_pb2.InspectTask, _Mapping]] = ...) -> None: ...
 
 class TaskFrame(_message.Message):
-    __slots__ = ("id", "url", "embedding_url", "keypoints", "turn", "depth_url", "depth_mask_url")
+    __slots__ = ("id", "url", "embedding_url", "keypoints", "turn", "depth_url", "depth_mask_url", "right_url")
     ID_FIELD_NUMBER: _ClassVar[int]
     URL_FIELD_NUMBER: _ClassVar[int]
     EMBEDDING_URL_FIELD_NUMBER: _ClassVar[int]
@@ -74,6 +74,7 @@ class TaskFrame(_message.Message):
     TURN_FIELD_NUMBER: _ClassVar[int]
     DEPTH_URL_FIELD_NUMBER: _ClassVar[int]
     DEPTH_MASK_URL_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_URL_FIELD_NUMBER: _ClassVar[int]
     id: int
     url: str
     embedding_url: str
@@ -81,7 +82,8 @@ class TaskFrame(_message.Message):
     turn: CameraTurn
     depth_url: str
     depth_mask_url: str
-    def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., embedding_url: _Optional[str] = ..., keypoints: _Optional[_Iterable[_Union[_annotation_pb2.Keypoint, _Mapping]]] = ..., turn: _Optional[_Union[CameraTurn, _Mapping]] = ..., depth_url: _Optional[str] = ..., depth_mask_url: _Optional[str] = ...) -> None: ...
+    right_url: str
+    def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., embedding_url: _Optional[str] = ..., keypoints: _Optional[_Iterable[_Union[_annotation_pb2.Keypoint, _Mapping]]] = ..., turn: _Optional[_Union[CameraTurn, _Mapping]] = ..., depth_url: _Optional[str] = ..., depth_mask_url: _Optional[str] = ..., right_url: _Optional[str] = ...) -> None: ...
 
 class CameraTurn(_message.Message):
     __slots__ = ("w", "x", "y", "z", "fx", "fy", "cx", "cy")
@@ -104,7 +106,7 @@ class CameraTurn(_message.Message):
     def __init__(self, w: _Optional[float] = ..., x: _Optional[float] = ..., y: _Optional[float] = ..., z: _Optional[float] = ..., fx: _Optional[float] = ..., fy: _Optional[float] = ..., cx: _Optional[float] = ..., cy: _Optional[float] = ...) -> None: ...
 
 class TrackTask(_message.Message):
-    __slots__ = ("id", "frames", "point", "box", "embedding_model", "oriented", "reference_url", "keypoint_count", "quads", "fill", "labeled_before")
+    __slots__ = ("id", "frames", "point", "box", "embedding_model", "oriented", "reference_url", "keypoint_count", "quads", "fill", "labeled_before", "stereo")
     ID_FIELD_NUMBER: _ClassVar[int]
     FRAMES_FIELD_NUMBER: _ClassVar[int]
     POINT_FIELD_NUMBER: _ClassVar[int]
@@ -116,6 +118,7 @@ class TrackTask(_message.Message):
     QUADS_FIELD_NUMBER: _ClassVar[int]
     FILL_FIELD_NUMBER: _ClassVar[int]
     LABELED_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    STEREO_FIELD_NUMBER: _ClassVar[int]
     id: int
     frames: _containers.RepeatedCompositeFieldContainer[TaskFrame]
     point: _annotation_pb2.Point
@@ -127,7 +130,16 @@ class TrackTask(_message.Message):
     quads: _containers.RepeatedCompositeFieldContainer[_label_pb2.KeypointQuad]
     fill: _annotation_pb2.QuadPrompt
     labeled_before: _containers.RepeatedCompositeFieldContainer[KeypointSet]
-    def __init__(self, id: _Optional[int] = ..., frames: _Optional[_Iterable[_Union[TaskFrame, _Mapping]]] = ..., point: _Optional[_Union[_annotation_pb2.Point, _Mapping]] = ..., box: _Optional[_Union[_annotation_pb2.Box, _Mapping]] = ..., embedding_model: _Optional[str] = ..., oriented: _Optional[bool] = ..., reference_url: _Optional[str] = ..., keypoint_count: _Optional[int] = ..., quads: _Optional[_Iterable[_Union[_label_pb2.KeypointQuad, _Mapping]]] = ..., fill: _Optional[_Union[_annotation_pb2.QuadPrompt, _Mapping]] = ..., labeled_before: _Optional[_Iterable[_Union[KeypointSet, _Mapping]]] = ...) -> None: ...
+    stereo: Stereo
+    def __init__(self, id: _Optional[int] = ..., frames: _Optional[_Iterable[_Union[TaskFrame, _Mapping]]] = ..., point: _Optional[_Union[_annotation_pb2.Point, _Mapping]] = ..., box: _Optional[_Union[_annotation_pb2.Box, _Mapping]] = ..., embedding_model: _Optional[str] = ..., oriented: _Optional[bool] = ..., reference_url: _Optional[str] = ..., keypoint_count: _Optional[int] = ..., quads: _Optional[_Iterable[_Union[_label_pb2.KeypointQuad, _Mapping]]] = ..., fill: _Optional[_Union[_annotation_pb2.QuadPrompt, _Mapping]] = ..., labeled_before: _Optional[_Iterable[_Union[KeypointSet, _Mapping]]] = ..., stereo: _Optional[_Union[Stereo, _Mapping]] = ...) -> None: ...
+
+class Stereo(_message.Message):
+    __slots__ = ("focal_length", "baseline_m")
+    FOCAL_LENGTH_FIELD_NUMBER: _ClassVar[int]
+    BASELINE_M_FIELD_NUMBER: _ClassVar[int]
+    focal_length: float
+    baseline_m: float
+    def __init__(self, focal_length: _Optional[float] = ..., baseline_m: _Optional[float] = ...) -> None: ...
 
 class KeypointSet(_message.Message):
     __slots__ = ("keypoints",)
@@ -334,12 +346,14 @@ class ReportStereoResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class TrackedBox(_message.Message):
-    __slots__ = ("frame_id", "box")
+    __slots__ = ("frame_id", "box", "eyes")
     FRAME_ID_FIELD_NUMBER: _ClassVar[int]
     BOX_FIELD_NUMBER: _ClassVar[int]
+    EYES_FIELD_NUMBER: _ClassVar[int]
     frame_id: int
     box: _annotation_pb2.Box
-    def __init__(self, frame_id: _Optional[int] = ..., box: _Optional[_Union[_annotation_pb2.Box, _Mapping]] = ...) -> None: ...
+    eyes: _annotation_pb2.EyeCheck
+    def __init__(self, frame_id: _Optional[int] = ..., box: _Optional[_Union[_annotation_pb2.Box, _Mapping]] = ..., eyes: _Optional[_Union[_annotation_pb2.EyeCheck, _Mapping]] = ...) -> None: ...
 
 class ReportTrackRequest(_message.Message):
     __slots__ = ("task_id", "model", "boxes", "done")

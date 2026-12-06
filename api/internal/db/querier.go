@@ -567,7 +567,8 @@ type Querier interface {
 	// @corners holds eight values per box, which are ignored unless the box's
 	// @has_corners is set. @keypoints holds each box's keypoints one after
 	// another, with box i's ending at @keypoint_ends[i], and a box with none
-	// gets NULL.
+	// gets NULL. @eye_masks and @eye_keypoints hold how the eyes compared on each
+	// box, negative where they weren't.
 	UpsertProposals(ctx context.Context, arg UpsertProposalsParams) (int64, error)
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error
 	UseApprovedEmail(ctx context.Context, arg UseApprovedEmailParams) error
