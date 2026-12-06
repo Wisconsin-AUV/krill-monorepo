@@ -1,6 +1,6 @@
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import cv2
 import numpy as np
@@ -8,7 +8,8 @@ import numpy.typing as npt
 import pytest
 from krill.v1 import annotation_pb2, label_pb2, worker_pb2
 
-from krill_worker import keypoints
+from krill_worker import keypoints as kp
+from krill_worker import main
 from krill_worker.api import Api
 from krill_worker.frames import decode_frame
 from krill_worker.keypoints import (
@@ -24,9 +25,12 @@ from krill_worker.keypoints import (
     fill_quad,
     find_print,
     load_design,
+    motion,
     paper_in,
     sheet_in,
     snap,
+    transform,
+    turn_of,
 )
 from krill_worker.main import run_orient, run_track
 from krill_worker.orient import Gravity, upright_turn
@@ -719,7 +723,7 @@ def test_filling_a_printed_quad_finds_the_paper_in_the_object_not_the_click() ->
 def test_fit_keypoints_finds_the_print_inside_each_box(monkeypatch: pytest.MonkeyPatch) -> None:
     # Frames from cameras without an accelerometer come without gravity, and
     # are read as they always were, without looking for which way is up.
-    monkeypatch.setattr(keypoints, "upright_turn", not_called)
+    monkeypatch.setattr(kp, "upright_turn", not_called)
     (frame, _) = task_frames()
     task = worker_pb2.OrientTask(
         id=3,
@@ -799,3 +803,110 @@ def test_fit_keypoints_reads_a_hung_print_by_its_frames_gravity(tmp_path: Path) 
     (got,) = fit(down)
     found = np.array([(k.x * 300, k.y * 280) for k in got.box.keypoints[:4]])
     assert np.abs(found - corners).max() < 3
+
+
+def yaw(degrees: float) -> worker_pb2.CameraTurn:
+    """A camera on 1920x1080 frames at f 1329 turning about its y axis, which
+    points down the frame, so what it sees slides sideways."""
+    a = np.radians(degrees) / 2
+    return worker_pb2.CameraTurn(
+        w=np.cos(a), y=np.sin(a), fx=1329 / 1920, fy=1329 / 1080, cx=0.5, cy=0.5
+    )
+
+
+def test_turn_of_moves_the_image_as_the_camera_turned() -> None:
+    h = turn_of(yaw(2), (576, 1024))
+
+    f = 1329 * 1024 / 1920
+    (center,) = transform(h, np.array([[512.0, 288.0]]))
+    assert center == pytest.approx((512 + f * np.tan(np.radians(2)), 288), abs=1e-3)
+    # Not a shift: the side turned away from comes nearer the middle and the
+    # side turned toward spreads, so the corners move down where the center
+    # doesn't.
+    corners = transform(h, np.array([[0.0, 0.0], [1023.0, 575.0]]))
+    assert corners[0, 1] > 5
+    assert corners[1, 1] > 580
+
+
+def textured(h: int, w: int) -> kp.Gray:
+    noise = np.random.default_rng(1).integers(0, 255, (h // 4, w // 4), np.uint8)
+    smooth = cv2.resize(noise, (w, h), interpolation=cv2.INTER_CUBIC)
+    return np.asarray(cv2.GaussianBlur(smooth, (0, 0), 1.5), np.uint8)
+
+
+def test_flow_follows_a_fast_turn_from_where_the_gyro_puts_it() -> None:
+    before = textured(288, 512)
+    # 6° in one frame, 90°/s at 15 fps: the image slides 56 px, further than
+    # flow searches from a feature's old spot.
+    turn = turn_of(yaw(6), before.shape)
+    after = np.asarray(cv2.warpPerspective(before, turn, (512, 288)), np.uint8)
+    mask = np.zeros(before.shape, bool)
+    mask[60:220, 180:330] = True
+    points = np.array([[200.0, 80.0], [300.0, 200.0]])
+    want = transform(turn, points)
+
+    seeded = motion(before, after, mask, None, turn)
+    plain = motion(before, after, mask, None)
+
+    assert seeded is not None
+    assert np.abs(transform(seeded, points) - want).max() < 0.5
+    assert plain is None or np.abs(transform(plain, points) - want).max() > 10
+
+
+def recording_flow(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    calls: list[dict[str, Any]] = []
+    real = cv2.calcOpticalFlowPyrLK
+
+    def lk(prev: Any, nxt: Any, points: Any, start: Any, **kw: Any) -> Any:
+        calls.append({"points": points.copy(), "start": start.copy(), **kw})
+        return real(prev, nxt, points, start, **kw)
+
+    monkeypatch.setattr(cv2, "calcOpticalFlowPyrLK", lk)
+    return calls
+
+
+def test_tracking_without_a_turn_flows_as_it_always_has(monkeypatch: pytest.MonkeyPatch) -> None:
+    def never(*_: Any) -> Any:
+        raise AssertionError("a turn was used without one in the task")
+
+    monkeypatch.setattr(main, "turn_of", never)
+    calls = recording_flow(monkeypatch)
+
+    test_track_reports_every_keypoint_and_fills_the_quad_pointed_at()
+
+    assert len(calls) == 2
+    for c in calls:
+        assert c.keys() == {"points", "start", "winSize", "maxLevel"}
+        assert (c["winSize"], c["maxLevel"]) == ((21, 21), 4)
+        assert c["start"].shape == c["points"].shape
+
+
+def test_tracking_starts_flow_from_each_frames_turn(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = recording_flow(monkeypatch)
+    frames = task_frames()
+    frames[1].turn.CopyFrom(yaw(1))
+    h, w = 280, 340
+    task = worker_pb2.TrackTask(
+        id=7,
+        frames=frames,
+        box=annotation_pb2.Box(
+            x=0.2,
+            y=0.1,
+            width=0.5,
+            height=0.7,
+            keypoints=[annotation_pb2.Keypoint()] * 5
+            + [annotation_pb2.Keypoint(x=70 / w, y=50 / h, visibility=VISIBLE)],
+        ),
+        keypoint_count=6,
+        quads=quads(),
+    )
+
+    run_track(cast(Api, FakeApi()), BinTracker(), task)
+
+    there, back = calls
+    turn = turn_of(frames[1].turn, (h, w))
+    assert there["flags"] == back["flags"] == cv2.OPTFLOW_USE_INITIAL_FLOW
+    want = transform(turn, there["points"].reshape(-1, 2))
+    assert there["start"].reshape(-1, 2) == pytest.approx(want, abs=1e-3)
+    want = transform(np.linalg.inv(turn), back["points"].reshape(-1, 2))
+    assert back["start"].reshape(-1, 2) == pytest.approx(want, abs=1e-3)

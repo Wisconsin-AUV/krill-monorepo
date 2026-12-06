@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 import numpy.typing as npt
-from krill.v1 import annotation_pb2, label_pb2
+from krill.v1 import annotation_pb2, label_pb2, worker_pb2
 
 from krill_worker.orient import OVERRULE, Gravity, largest, ncc, quad, upright_turn
 from krill_worker.prelabelers import Frame
@@ -30,6 +30,8 @@ Points = npt.NDArray[np.float32]
 Gray = npt.NDArray[np.uint8]
 # SAM's mask of whatever fills a box on the frame being looked at.
 Segment = Callable[[Box], Mask | None]
+# Takes pixels on one frame to where they show on another.
+Homography = npt.NDArray[np.float64]
 
 # The design's side, in pixels, while matching. Frames are at most 1024
 # pixels wide, so prints rarely cover more.
@@ -557,7 +559,7 @@ def print_visibility(
 
 
 def motion(
-    prev: Gray, gray: Gray, prev_mask: Mask, mask: Mask | None
+    prev: Gray, gray: Gray, prev_mask: Mask, mask: Mask | None, turn: Homography | None = None
 ) -> npt.NDArray[np.float64] | None:
     """The object's motion between frames as a homography, from features
     that flow inside its mask and back to where they started.
@@ -565,16 +567,17 @@ def motion(
     Features on the floor around the object are left out. The floor sits
     lower than a crate's rim, so it moves less as the camera moves, and
     following it drags the rim's keypoints down the crate's walls.
+
+    Given how the camera's turn alone moves the image, flow starts each
+    feature from where the turn takes it. A fast turn moves the image further
+    than flow searches from a feature's old spot.
     """
     region = cv2.erode(prev_mask.astype(np.uint8) * 255, np.ones((7, 7), np.uint8))
-    p0 = cv2.goodFeaturesToTrack(prev, MAX_FEATURES, 0.01, 5, mask=region)
-    if p0 is not None and len(p0) >= MIN_FEATURES:
-        p1, ok1, _ = cv2.calcOpticalFlowPyrLK(
-            prev, gray, p0, np.empty_like(p0), winSize=(21, 21), maxLevel=4
-        )
-        back, ok2, _ = cv2.calcOpticalFlowPyrLK(
-            gray, prev, p1, np.empty_like(p1), winSize=(21, 21), maxLevel=4
-        )
+    found = cv2.goodFeaturesToTrack(prev, MAX_FEATURES, 0.01, 5, mask=region)
+    if found is not None and len(found) >= MIN_FEATURES:
+        p0 = np.asarray(found, np.float32)
+        p1, ok1 = flow(prev, gray, p0, turn)
+        back, ok2 = flow(gray, prev, p1, None if turn is None else np.linalg.inv(turn))
         good = (
             (ok1[:, 0] == 1)
             & (ok2[:, 0] == 1)
@@ -587,6 +590,47 @@ def motion(
     if mask is None:
         return None
     return box_motion(prev_mask, mask)
+
+
+def flow(
+    a: Gray, b: Gray, points: Points, guess: Homography | None
+) -> tuple[Points, npt.NDArray[np.uint8]]:
+    """Where points on a show on b, and whether flow found them, searched
+    for from where guess takes them, if given."""
+    if guess is None:
+        p, ok, _ = cv2.calcOpticalFlowPyrLK(
+            a, b, points, np.empty_like(points), winSize=(21, 21), maxLevel=4
+        )
+    else:
+        start = cv2.perspectiveTransform(points.astype(np.float64), guess).astype(np.float32)
+        p, ok, _ = cv2.calcOpticalFlowPyrLK(
+            a,
+            b,
+            points,
+            start,
+            winSize=(21, 21),
+            maxLevel=4,
+            flags=cv2.OPTFLOW_USE_INITIAL_FLOW,
+        )
+    return np.asarray(p, np.float32), np.asarray(ok, np.uint8)
+
+
+def turn_of(turn: worker_pb2.CameraTurn, shape: tuple[int, ...]) -> Homography:
+    """How the camera's turn alone moves a frame of shape's pixels: K·R·K⁻¹."""
+    h, w = shape[:2]
+    k = np.array(
+        [[turn.fx * w, 0, turn.cx * w], [0, turn.fy * h, turn.cy * h], [0, 0, 1]], np.float64
+    )
+    q = np.array([turn.w, turn.x, turn.y, turn.z], np.float64)
+    qw, qx, qy, qz = q / np.linalg.norm(q)
+    r = np.array(
+        [
+            [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+            [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+            [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
+        ]
+    )
+    return np.asarray(k @ r @ np.linalg.inv(k), np.float64)
 
 
 def box_motion(prev_mask: Mask, mask: Mask) -> npt.NDArray[np.float64] | None:
@@ -822,14 +866,21 @@ class KeypointTracker:
         self.given[placed] = labeled[placed, 2]
         self.learn(self.points)
 
-    def step(self, rgb: Frame, mask: Mask | None, segment: Segment | None = None) -> Keypoints:
-        """The keypoints on the next frame, in pixels."""
+    def step(
+        self,
+        rgb: Frame,
+        mask: Mask | None,
+        segment: Segment | None = None,
+        turn: Homography | None = None,
+    ) -> Keypoints:
+        """The keypoints on the next frame, in pixels, given how the camera's
+        turn since the last frame moved the image, if known."""
         gray = np.asarray(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), np.uint8)
         before = self.points.copy()
         labeled = self.points[:, 2] > UNLABELED
         if self.prev is not None and labeled.any():
             prev_gray, prev_mask = self.prev
-            h = motion(prev_gray, gray, prev_mask, mask)
+            h = motion(prev_gray, gray, prev_mask, mask, turn)
             if h is None:
                 self.points[:, 2] = UNLABELED
             else:

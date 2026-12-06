@@ -186,10 +186,11 @@ func (w *PurgeWorker) Work(ctx context.Context, job *river.Job[PurgeArgs]) error
 	for _, idx := range live {
 		keep[idx] = true
 	}
-	keys := make([]string, 0, 3*a.FrameCount)
+	keys := make([]string, 0, 5*a.FrameCount)
 	for idx := a.StartFrame; idx < a.StartFrame+a.FrameCount; idx++ {
 		if !keep[idx] {
-			keys = append(keys, storage.FrameKey(a.VideoID, idx), storage.RightFrameKey(a.VideoID, idx), storage.EmbeddingKey(a.VideoID, idx))
+			keys = append(keys, storage.FrameKey(a.VideoID, idx), storage.RightFrameKey(a.VideoID, idx), storage.EmbeddingKey(a.VideoID, idx),
+				storage.DepthKey(a.VideoID, idx), storage.DepthMaskKey(a.VideoID, idx))
 		}
 	}
 	return w.store.RemoveKeys(ctx, keys)

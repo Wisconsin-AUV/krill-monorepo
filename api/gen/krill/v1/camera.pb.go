@@ -285,8 +285,12 @@ type CameraProfile struct {
 	UpdatedBy    string                 `protobuf:"bytes,6,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
 	UpdatedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// Videos, not in the trash, corrected with any version of this profile.
-	VideoCount    int32           `protobuf:"varint,8,opt,name=video_count,json=videoCount,proto3" json:"video_count,omitempty"`
-	Outputs       []*CameraOutput `protobuf:"bytes,9,rep,name=outputs,proto3" json:"outputs,omitempty"`
+	VideoCount int32           `protobuf:"varint,8,opt,name=video_count,json=videoCount,proto3" json:"video_count,omitempty"`
+	Outputs    []*CameraOutput `protobuf:"bytes,9,rep,name=outputs,proto3" json:"outputs,omitempty"`
+	// A PNG of a raw side-by-side frame as the camera records it, left eye then
+	// right, nonzero where the housing covers the view. Depth there is invalid.
+	// Empty when the housing never shows.
+	HousingMask   []byte `protobuf:"bytes,10,opt,name=housing_mask,json=housingMask,proto3" json:"housing_mask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -384,6 +388,13 @@ func (x *CameraProfile) GetOutputs() []*CameraOutput {
 	return nil
 }
 
+func (x *CameraProfile) GetHousingMask() []byte {
+	if x != nil {
+		return x.HousingMask
+	}
+	return nil
+}
+
 type ListCameraProfilesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -475,9 +486,13 @@ type SaveCameraProfileRequest struct {
 	Settings     *CameraProfileSettings `protobuf:"bytes,4,opt,name=settings,proto3" json:"settings,omitempty"`
 	// The version being edited, or 0 for a new profile. A save based on an
 	// older version fails, so two admins don't overwrite each other.
-	BaseVersion   int32 `protobuf:"varint,5,opt,name=base_version,json=baseVersion,proto3" json:"base_version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BaseVersion int32 `protobuf:"varint,5,opt,name=base_version,json=baseVersion,proto3" json:"base_version,omitempty"`
+	// A new housing mask, as in CameraProfile. Empty keeps the current
+	// version's unless remove_housing_mask is set.
+	HousingMask       []byte `protobuf:"bytes,6,opt,name=housing_mask,json=housingMask,proto3" json:"housing_mask,omitempty"`
+	RemoveHousingMask bool   `protobuf:"varint,7,opt,name=remove_housing_mask,json=removeHousingMask,proto3" json:"remove_housing_mask,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *SaveCameraProfileRequest) Reset() {
@@ -543,6 +558,20 @@ func (x *SaveCameraProfileRequest) GetBaseVersion() int32 {
 		return x.BaseVersion
 	}
 	return 0
+}
+
+func (x *SaveCameraProfileRequest) GetHousingMask() []byte {
+	if x != nil {
+		return x.HousingMask
+	}
+	return nil
+}
+
+func (x *SaveCameraProfileRequest) GetRemoveHousingMask() bool {
+	if x != nil {
+		return x.RemoveHousingMask
+	}
+	return false
 }
 
 type SaveCameraProfileResponse struct {
@@ -618,7 +647,7 @@ const file_krill_v1_camera_proto_rawDesc = "" +
 	"\x12horizontal_fov_deg\x18\b \x01(\x01R\x10horizontalFovDeg\x12(\n" +
 	"\x10vertical_fov_deg\x18\t \x01(\x01R\x0everticalFovDeg\x12\x14\n" +
 	"\x05error\x18\n" +
-	" \x01(\tR\x05error\"\xe4\x02\n" +
+	" \x01(\tR\x05error\"\x87\x03\n" +
 	"\rCameraProfile\x12\x16\n" +
 	"\x06serial\x18\x01 \x01(\tR\x06serial\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x05R\aversion\x12\x12\n" +
@@ -631,16 +660,20 @@ const file_krill_v1_camera_proto_rawDesc = "" +
 	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
 	"\vvideo_count\x18\b \x01(\x05R\n" +
 	"videoCount\x120\n" +
-	"\aoutputs\x18\t \x03(\v2\x16.krill.v1.CameraOutputR\aoutputs\"\x1b\n" +
+	"\aoutputs\x18\t \x03(\v2\x16.krill.v1.CameraOutputR\aoutputs\x12!\n" +
+	"\fhousing_mask\x18\n" +
+	" \x01(\fR\vhousingMask\"\x1b\n" +
 	"\x19ListCameraProfilesRequest\"Q\n" +
 	"\x1aListCameraProfilesResponse\x123\n" +
-	"\bprofiles\x18\x01 \x03(\v2\x17.krill.v1.CameraProfileR\bprofiles\"\xcb\x01\n" +
+	"\bprofiles\x18\x01 \x03(\v2\x17.krill.v1.CameraProfileR\bprofiles\"\x9e\x02\n" +
 	"\x18SaveCameraProfileRequest\x12\x16\n" +
 	"\x06serial\x18\x01 \x01(\tR\x06serial\x12\x12\n" +
 	"\x04conf\x18\x02 \x01(\tR\x04conf\x12#\n" +
 	"\rconf_filename\x18\x03 \x01(\tR\fconfFilename\x12;\n" +
 	"\bsettings\x18\x04 \x01(\v2\x1f.krill.v1.CameraProfileSettingsR\bsettings\x12!\n" +
-	"\fbase_version\x18\x05 \x01(\x05R\vbaseVersion\"N\n" +
+	"\fbase_version\x18\x05 \x01(\x05R\vbaseVersion\x12!\n" +
+	"\fhousing_mask\x18\x06 \x01(\fR\vhousingMask\x12.\n" +
+	"\x13remove_housing_mask\x18\a \x01(\bR\x11removeHousingMask\"N\n" +
 	"\x19SaveCameraProfileResponse\x121\n" +
 	"\aprofile\x18\x01 \x01(\v2\x17.krill.v1.CameraProfileR\aprofile2\xd2\x01\n" +
 	"\rCameraService\x12a\n" +

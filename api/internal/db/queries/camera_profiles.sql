@@ -26,11 +26,11 @@ SELECT * FROM camera_profile_versions WHERE id = $1;
 -- both winning.
 INSERT INTO camera_profile_versions (
     serial, version, conf, conf_filename, rectify, snell, refractive_index,
-    water_focal_length, center_x, center_y, created_by
+    water_focal_length, center_x, center_y, housing_mask, created_by
 ) VALUES (
     @serial,
     coalesce((SELECT max(version) FROM camera_profile_versions WHERE serial = @serial), 0) + 1,
     @conf, @conf_filename, @rectify, @snell, @refractive_index,
-    @water_focal_length, sqlc.narg(center_x), sqlc.narg(center_y), sqlc.narg(created_by)
+    @water_focal_length, sqlc.narg(center_x), sqlc.narg(center_y), sqlc.narg(housing_mask), sqlc.narg(created_by)
 )
 RETURNING *;
