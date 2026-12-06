@@ -13,16 +13,16 @@ import (
 )
 
 // Krill's own effects match the worker's augment.py, which trains with them.
-// Its constants are BGR and these are RGB: water absorbs red first, so gains
-// fall toward red and the haze is blue-green.
+// The water model's constants are the worker's water.py, which has their
+// sources, in RGB where it has BGR. A test reads water.py to keep them equal.
 var (
-	waterGainLow  = [3]float64{0.55, 0.95, 1.0}
-	waterGainHigh = [3]float64{0.85, 1.1, 1.2}
-	waterHaze     = [3]float64{35, 105, 120}
+	waterAttenuation  = [3]float64{0.70, 0.10, 0.03}
+	waterBackscatter  = [3]float64{0.17, 0.073, 0.028}
+	waterVeilingLight = [3]float64{0.0, 0.08, 0.40}
+	waterDistance     = [2]float64{0.0, 5.0}
 )
 
 const (
-	maxHaze      = 0.3
 	maxPatchGain = 0.45
 	maxPatches   = 3
 	noiseSigmaLo = 2.0
@@ -389,18 +389,38 @@ func applyLUT(img *image.RGBA, lut *[3][256]uint8) {
 }
 
 func underwater(img *image.RGBA, r *rand.Rand) {
-	var gain [3]float64
-	for c := range gain {
-		gain[c] = uniform(r, waterGainLow[c], waterGainHigh[c])
-	}
-	haze := uniform(r, 0, maxHaze)
+	throughWater(img, uniform(r, waterDistance[0], waterDistance[1]))
+}
+
+// throughWater shows img as if through d more meters of water, by the model
+// I = J·exp(-β_attn·d) + B_inf·(1 - exp(-β_bs·d)). The model is in light, so
+// it applies between decoding sRGB and encoding it again. Frames are already
+// underwater, so d only adds to what they show.
+func throughWater(img *image.RGBA, d float64) {
 	var lut [3][256]uint8
 	for c := range 3 {
+		kept := math.Exp(-waterAttenuation[c] * d)
+		haze := waterVeilingLight[c] * (1 - math.Exp(-waterBackscatter[c]*d))
 		for v := range 256 {
-			lut[c][v] = clampByte(float64(v)*gain[c]*(1-haze) + waterHaze[c]*haze)
+			lut[c][v] = clampByte(math.Floor(encodeSRGB(decodeSRGB(float64(v)/255)*kept+haze)*255 + 0.5))
 		}
 	}
 	applyLUT(img, &lut)
+}
+
+// decodeSRGB turns an sRGB value from 0 to 1 into linear light.
+func decodeSRGB(v float64) float64 {
+	if v <= 0.04045 {
+		return v / 12.92
+	}
+	return math.Pow((v+0.055)/1.055, 2.4)
+}
+
+func encodeSRGB(l float64) float64 {
+	if l <= 0.0031308 {
+		return l * 12.92
+	}
+	return 1.055*math.Pow(l, 1/2.4) - 0.055
 }
 
 // shadows adds soft blobs of light and shadow, like sun through the surface

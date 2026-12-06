@@ -198,7 +198,7 @@ export type Augmentation = Message<"krill.v1.Augmentation"> & {
   aspect: number;
 
   /**
-   * Probabilities that an image is tinted blue-green like water, gets
+   * Probabilities that an image is seen through up to 5 m more water, gets
    * patches of light and shadow, or gets sensor noise.
    *
    * @generated from field: float underwater = 13;

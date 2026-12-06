@@ -17,18 +17,13 @@ import numpy as np
 import numpy.typing as npt
 from krill.v1 import export_pb2
 
+from krill_worker import water
+
 log = logging.getLogger(__name__)
 
 Image = npt.NDArray[np.uint8]
 # An object's outline as (x, y) pixel corners in the loaded image.
 Outline = npt.NDArray[np.float32]
-
-# BGR, since Ultralytics loads images with OpenCV. Water absorbs red first,
-# so gains fall toward red and the haze is blue-green.
-WATER_GAIN_LOW = np.array([1.0, 0.95, 0.55])
-WATER_GAIN_HIGH = np.array([1.2, 1.1, 0.85])
-WATER_HAZE = np.array([120.0, 105.0, 35.0])
-MAX_HAZE = 0.3
 
 # Light and shadow patches scale brightness by at most this much either way.
 MAX_PATCH_GAIN = 0.45
@@ -66,11 +61,23 @@ def to_image(a: npt.NDArray[Any]) -> Image:
     return np.asarray(np.clip(a, 0, 255), dtype=np.uint8)
 
 
+def through_water(im: Image, d: float) -> Image:
+    """im as if seen through d more meters of water, by water.py's model.
+    The model is in light, so it applies between decoding sRGB and encoding
+    it again; Krill's frames are already underwater, so d only adds to what
+    they show. The API's augment.go builds the same table."""
+    v = np.arange(256) / 255
+    light = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)[:, None]
+    out = light * np.exp(-water.ATTENUATION * d) + water.VEILING_LIGHT * (
+        1 - np.exp(-water.BACKSCATTER * d)
+    )
+    encoded = np.where(out <= 0.0031308, out * 12.92, 1.055 * out ** (1 / 2.4) - 0.055)
+    table = to_image(np.floor(encoded * 255 + 0.5))
+    return np.asarray(cv2.LUT(im, table.reshape(1, 256, 3)), dtype=np.uint8)
+
+
 def underwater(im: Image, rng: np.random.Generator) -> Image:
-    gain = rng.uniform(WATER_GAIN_LOW, WATER_GAIN_HIGH)
-    haze = rng.uniform(0.0, MAX_HAZE)
-    out = im.astype(np.float32) * gain
-    return to_image(out * (1 - haze) + WATER_HAZE * haze)
+    return through_water(im, rng.uniform(*water.DISTANCE))
 
 
 def shadows(im: Image, rng: np.random.Generator) -> Image:

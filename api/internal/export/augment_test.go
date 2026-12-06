@@ -5,7 +5,11 @@ import (
 	"image/color"
 	"math"
 	"math/rand/v2"
+	"os"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
@@ -304,6 +308,95 @@ func TestOverlappingShadowsStayWithinThePatchGain(t *testing.T) {
 			if i%4 != 3 && (c < lo || c > hi) {
 				t.Fatalf("pixel channel %d = %d, want between %d and %d", i, c, lo, hi)
 			}
+		}
+	}
+}
+
+func TestNoWaterLeavesTheFrameUnchanged(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * 7)
+	}
+	want := slices.Clone(img.Pix)
+	throughWater(img, 0)
+	if !slices.Equal(img.Pix, want) {
+		t.Error("zero meters of water changed the frame")
+	}
+}
+
+func TestDeepWaterIsTheVeilingLight(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * 7)
+	}
+	throughWater(img, 1000)
+	for i, c := range img.Pix {
+		if ch := i % 4; ch != 3 && math.Abs(float64(c)-encodeSRGB(waterVeilingLight[ch])*255) > 0.5 {
+			t.Fatalf("pixel channel %d = %d, want B_inf %v", i, c, waterVeilingLight)
+		}
+	}
+}
+
+// TestWaterMatchesTheWorker checks the pixels test_augment.py checks, there
+// in BGR order.
+func TestWaterMatchesTheWorker(t *testing.T) {
+	pixels := []color.RGBA{{0, 0, 0, 255}, {255, 255, 255, 255}, {100, 150, 200, 255}, {160, 90, 40, 255}}
+	want := map[float64][][3]uint8{
+		1.0: {{0, 17, 27}, {187, 245, 253}, {71, 145, 199}, {116, 88, 50}},
+		2.5: {{0, 31, 46}, {116, 230, 250}, {41, 137, 198}, {70, 86, 61}},
+		5.0: {{0, 43, 65}, {49, 208, 245}, {12, 126, 196}, {26, 83, 75}},
+	}
+	for d, w := range want {
+		img := image.NewRGBA(image.Rect(0, 0, len(pixels), 1))
+		for x, c := range pixels {
+			img.SetRGBA(x, 0, c)
+		}
+		throughWater(img, d)
+		for x := range pixels {
+			if got := [3]uint8(img.Pix[4*x : 4*x+3]); got != w[x] {
+				t.Errorf("d = %v, pixel %d = %v, want %v", d, x, got, w[x])
+			}
+		}
+	}
+}
+
+func TestWaterConstantsMatchTheWorker(t *testing.T) {
+	src, err := os.ReadFile("../../../worker/src/krill_worker/water.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := func(name, open, close string) []float64 {
+		m := regexp.MustCompile(`(?m)^` + name + ` = ` + regexp.QuoteMeta(open) + `([^)\]]*)` + regexp.QuoteMeta(close)).FindSubmatch(src)
+		if m == nil {
+			t.Fatalf("no %s in water.py", name)
+		}
+		var out []float64
+		for _, f := range strings.Split(string(m[1]), ",") {
+			v, err := strconv.ParseFloat(strings.TrimSpace(f), 64)
+			if err != nil {
+				t.Fatalf("%s in water.py: %v", name, err)
+			}
+			out = append(out, v)
+		}
+		return out
+	}
+	rgb := func(bgr []float64) []float64 {
+		out := slices.Clone(bgr)
+		slices.Reverse(out)
+		return out
+	}
+	for _, c := range []struct {
+		name string
+		got  []float64
+		want []float64
+	}{
+		{"ATTENUATION", waterAttenuation[:], rgb(values("ATTENUATION", "np.array([", "])"))},
+		{"BACKSCATTER", waterBackscatter[:], rgb(values("BACKSCATTER", "np.array([", "])"))},
+		{"VEILING_LIGHT", waterVeilingLight[:], rgb(values("VEILING_LIGHT", "np.array([", "])"))},
+		{"DISTANCE", waterDistance[:], values("DISTANCE", "(", ")")},
+	} {
+		if !slices.Equal(c.got, c.want) {
+			t.Errorf("%s = %v, water.py has %v", c.name, c.got, c.want)
 		}
 	}
 }
