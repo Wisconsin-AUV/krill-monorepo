@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- A clip's SAM embeddings are computed when someone opens it or the queue hands it to them, instead of for every clip at ingest, so footage nobody labels takes no embedding space. The GPU worker embeds an opened clip in the background, ahead of clips embedded at ingest or by Regenerate, and the clip page says "Embedding…" until it is done. Tracking works meanwhile, encoding each frame on the GPU worker. A clip already embedded with a model a GPU worker runs is left as it is, and opening it counts as using its embeddings, so the daily cleanup keeps them.
+- `KRILL_EMBED_AT_INGEST` (Embed at ingest, under GPU worker in the admin settings) is off by default. Turn it on for a video you know you'll label right away. A deployment that sets it explicitly, in the environment or the admin settings, keeps its value. The video page shows how many clips are embedded whenever any are.
 - Tracking, Shift+click fill, and Fit keypoints leave a sheet's corners unlabeled where a crate's wall hides them, as labelers do, instead of placing them on the wall's top edge where the paper disappears or marking them hidden. A wall that hides only the sheet's blank margin isn't noticed, and its corners stay a few pixels from the sheet's own.
 
 ### Fixed
