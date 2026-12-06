@@ -133,7 +133,7 @@ func (q *Queries) ListFrameBoxes(ctx context.Context, frameID int64) ([]ListFram
 }
 
 const listFramesFrom = `-- name: ListFramesFrom :many
-SELECT id, video_id, clip_id, idx, phash, status, status_by, status_at FROM frames WHERE clip_id = $1 AND idx >= $2 ORDER BY idx
+SELECT id, video_id, clip_id, idx, phash, status, status_by, status_at, timestamp_ns FROM frames WHERE clip_id = $1 AND idx >= $2 ORDER BY idx
 `
 
 type ListFramesFromParams struct {
@@ -159,6 +159,7 @@ func (q *Queries) ListFramesFrom(ctx context.Context, arg ListFramesFromParams) 
 			&i.Status,
 			&i.StatusBy,
 			&i.StatusAt,
+			&i.TimestampNs,
 		); err != nil {
 			return nil, err
 		}

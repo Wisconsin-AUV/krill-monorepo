@@ -72,7 +72,8 @@ UPDATE videos SET status = 'processing', error = '', ingest_progress = 0
 WHERE id = $1;
 
 -- name: SetVideoProbe :exec
-UPDATE videos SET width = $2, height = $3, fps = $4, duration_ms = $5
+UPDATE videos SET width = $2, height = $3, fps = $4, duration_ms = $5,
+    camera_serial = sqlc.narg(camera_serial)
 WHERE id = $1;
 
 -- name: SetIngestProgress :exec
@@ -125,4 +126,4 @@ SELECT
     ), -1)::int AS thumbnail_frame;
 
 -- name: InsertFrames :copyfrom
-INSERT INTO frames (video_id, clip_id, idx, phash) VALUES ($1, $2, $3, $4);
+INSERT INTO frames (video_id, clip_id, idx, phash, timestamp_ns) VALUES ($1, $2, $3, $4, $5);
