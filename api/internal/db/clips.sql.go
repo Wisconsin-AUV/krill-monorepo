@@ -71,7 +71,7 @@ func (q *Queries) DeleteClip(ctx context.Context, id int64) (DeleteClipRow, erro
 }
 
 const getClip = `-- name: GetClip :one
-SELECT c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by, c.embeddings_cleared_at FROM clips c
+SELECT c.id, c.video_id, c.idx, c.start_frame, c.frame_count, c.embedded_at, c.embed_model, c.deleted_at, c.deleted_by, c.embeddings_cleared_at, c.embeddings_used_at FROM clips c
 JOIN videos v ON v.id = c.video_id
 WHERE c.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL
 `
@@ -90,6 +90,7 @@ func (q *Queries) GetClip(ctx context.Context, id int64) (Clip, error) {
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.EmbeddingsClearedAt,
+		&i.EmbeddingsUsedAt,
 	)
 	return i, err
 }
@@ -239,6 +240,28 @@ func (q *Queries) ListVideoClipIDs(ctx context.Context, videoID int64) ([]int64,
 	return items, nil
 }
 
+const markClipEmbeddingsUsed = `-- name: MarkClipEmbeddingsUsed :execrows
+UPDATE clips SET embeddings_used_at = now()
+WHERE id = $1
+    AND embedded_at IS NOT NULL
+    AND (
+        embeddings_used_at IS NULL
+        OR embeddings_used_at <= embedded_at
+        OR embeddings_used_at < now() - interval '1 hour'
+    )
+`
+
+// Writes at most once an hour per clip, since every tracking click sends the
+// embeddings. The first use after embedding always counts, so a fresh
+// clip's first read shows.
+func (q *Queries) MarkClipEmbeddingsUsed(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, markClipEmbeddingsUsed, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const numberClips = `-- name: NumberClips :exec
 UPDATE clips c SET idx = n.idx
 FROM (
@@ -294,7 +317,7 @@ func (q *Queries) RestoreClip(ctx context.Context, id int64) error {
 }
 
 const setClipEmbedded = `-- name: SetClipEmbedded :execrows
-UPDATE clips SET embedded_at = now(), embed_model = $1
+UPDATE clips SET embedded_at = now(), embeddings_used_at = now(), embed_model = $1
 WHERE id = $2 AND embeddings_cleared_at IS NOT DISTINCT FROM $3::timestamptz
 `
 

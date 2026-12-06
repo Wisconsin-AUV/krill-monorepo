@@ -150,8 +150,11 @@ func (w *Worker) track(ctx context.Context, id, jobID int64, args annotation.Tra
 // taskFrames presigns frames of clip for the worker, with their embeddings
 // when the clip has them, their depth when the video has depth of its
 // frames, and how the camera turned since the frame before when its video has
-// a gyro.
+// a gyro, and records that the embeddings were used.
 func taskFrames(ctx context.Context, q *db.Queries, store *storage.Store, clip db.Clip, frames []db.Frame, turns *cameraTurns) ([]*krillv1.TaskFrame, error) {
+	if clip.EmbeddedAt.Valid {
+		markEmbeddingsUsed(ctx, q, clip.ID)
+	}
 	video, err := q.GetVideoDepth(ctx, clip.VideoID)
 	if err != nil {
 		return nil, fmt.Errorf("load video depth: %w", err)
@@ -186,6 +189,14 @@ func taskFrames(ctx context.Context, q *db.Queries, store *storage.Store, clip d
 		}
 	}
 	return out, nil
+}
+
+// markEmbeddingsUsed keeps the clip's embeddings from looking unused to
+// cleanup. Tracking still works if the write fails, so it only logs.
+func markEmbeddingsUsed(ctx context.Context, q *db.Queries, clipID int64) {
+	if _, err := q.MarkClipEmbeddingsUsed(ctx, clipID); err != nil {
+		slog.Warn("record embeddings used", "clip_id", clipID, "err", err)
+	}
 }
 
 // referenceURL presigns the label type's reference design, or returns "" when

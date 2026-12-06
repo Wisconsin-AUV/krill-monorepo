@@ -1064,17 +1064,38 @@ function ClipRow({
       <TableCell>
         {!c.embedModel ? (
           <span className="text-zinc-400">—</span>
-        ) : model && c.embedModel !== model ? (
-          <Badge color="amber" title={c.embedModel}>
-            Stale
-          </Badge>
         ) : (
-          <Badge color="green" title={c.embedModel}>
-            Current
-          </Badge>
+          <div className="flex items-center gap-2">
+            {model && c.embedModel !== model ? (
+              <Badge color="amber" title={c.embedModel}>
+                Stale
+              </Badge>
+            ) : (
+              <Badge color="green" title={c.embedModel}>
+                Current
+              </Badge>
+            )}
+            <EmbeddingsUsed clip={c} />
+          </div>
         )}
       </TableCell>
     </TableRow>
+  )
+}
+
+function EmbeddingsUsed({ clip: c }: { clip: ContentClip }) {
+  if (!c.embeddedAt || !c.embeddingsUsedAt) return null
+  const embedded = timestampDate(c.embeddedAt)
+  const used = timestampDate(c.embeddingsUsedAt)
+  // Embedding sets both times, so a later use means a task read them.
+  const read = used > embedded
+  return (
+    <span
+      className="text-xs/5 text-zinc-500 dark:text-zinc-400"
+      title={`Embedded ${embedded.toLocaleString()}${read ? `\nLast used ${used.toLocaleString()}` : ''}`}
+    >
+      {read ? `Used ${formatRelative(used)}` : 'No use recorded'}
+    </span>
   )
 }
 

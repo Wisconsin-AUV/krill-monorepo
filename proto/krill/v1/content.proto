@@ -178,6 +178,12 @@ message ContentClip {
   bool claim_active = 10;
   // Empty when the clip has no embeddings.
   string embed_model = 11;
+  // Unset when the clip has no embeddings.
+  google.protobuf.Timestamp embedded_at = 12;
+  // When a tracking task last carried the embeddings, updated at most once an
+  // hour. Equal to embedded_at until one does. Unset when the clip has no
+  // embeddings.
+  google.protobuf.Timestamp embeddings_used_at = 13;
 }
 
 message ListContentClipsRequest {

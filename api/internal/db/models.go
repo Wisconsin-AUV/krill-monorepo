@@ -107,6 +107,7 @@ type Clip struct {
 	DeletedAt           pgtype.Timestamptz `json:"deleted_at"`
 	DeletedBy           pgtype.UUID        `json:"deleted_by"`
 	EmbeddingsClearedAt pgtype.Timestamptz `json:"embeddings_cleared_at"`
+	EmbeddingsUsedAt    pgtype.Timestamptz `json:"embeddings_used_at"`
 }
 
 type ClipClaim struct {
