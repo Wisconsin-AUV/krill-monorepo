@@ -41,6 +41,9 @@ message ExportOptions {
   // Unset uses the defaults. Mosaic is left to whatever trains on the
   // export.
   Augmentation augmentation = 7;
+  // Leave out frames the camera turned fast enough to blur, by its gyro.
+  // Frames of cameras without one are kept.
+  bool drop_blurry = 9;
 }
 
 // Augmentation is how training images are varied, each epoch while training
@@ -130,6 +133,8 @@ message ExportStats {
   // exported type has, because a type has keypoints. Other boxes get
   // unlabeled ones.
   int32 keypoints = 17;
+  // Frames left out because the camera turned fast enough to blur them.
+  int32 blurry_skipped = 22;
 }
 
 message Export {

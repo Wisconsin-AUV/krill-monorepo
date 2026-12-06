@@ -94,7 +94,10 @@ type ExportOptions struct {
 	AugmentedCopies int32 `protobuf:"varint,6,opt,name=augmented_copies,json=augmentedCopies,proto3" json:"augmented_copies,omitempty"`
 	// Unset uses the defaults. Mosaic is left to whatever trains on the
 	// export.
-	Augmentation  *Augmentation `protobuf:"bytes,7,opt,name=augmentation,proto3" json:"augmentation,omitempty"`
+	Augmentation *Augmentation `protobuf:"bytes,7,opt,name=augmentation,proto3" json:"augmentation,omitempty"`
+	// Leave out frames the camera turned fast enough to blur, by its gyro.
+	// Frames of cameras without one are kept.
+	DropBlurry    bool `protobuf:"varint,9,opt,name=drop_blurry,json=dropBlurry,proto3" json:"drop_blurry,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -176,6 +179,13 @@ func (x *ExportOptions) GetAugmentation() *Augmentation {
 		return x.Augmentation
 	}
 	return nil
+}
+
+func (x *ExportOptions) GetDropBlurry() bool {
+	if x != nil {
+		return x.DropBlurry
+	}
+	return false
 }
 
 // Augmentation is how training images are varied, each epoch while training
@@ -567,7 +577,9 @@ type ExportStats struct {
 	// Labels are written as YOLO-pose with this many keypoints, the most any
 	// exported type has, because a type has keypoints. Other boxes get
 	// unlabeled ones.
-	Keypoints     int32 `protobuf:"varint,17,opt,name=keypoints,proto3" json:"keypoints,omitempty"`
+	Keypoints int32 `protobuf:"varint,17,opt,name=keypoints,proto3" json:"keypoints,omitempty"`
+	// Frames left out because the camera turned fast enough to blur them.
+	BlurrySkipped int32 `protobuf:"varint,22,opt,name=blurry_skipped,json=blurrySkipped,proto3" json:"blurry_skipped,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -717,6 +729,13 @@ func (x *ExportStats) GetAugmentedImages() int32 {
 func (x *ExportStats) GetKeypoints() int32 {
 	if x != nil {
 		return x.Keypoints
+	}
+	return 0
+}
+
+func (x *ExportStats) GetBlurrySkipped() int32 {
+	if x != nil {
+		return x.BlurrySkipped
 	}
 	return 0
 }
@@ -1274,7 +1293,7 @@ var File_krill_v1_export_proto protoreflect.FileDescriptor
 
 const file_krill_v1_export_proto_rawDesc = "" +
 	"\n" +
-	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8b\x02\n" +
+	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xac\x02\n" +
 	"\rExportOptions\x12!\n" +
 	"\fval_fraction\x18\x01 \x01(\x02R\vvalFraction\x12\x16\n" +
 	"\x06stride\x18\x02 \x01(\x05R\x06stride\x12\x14\n" +
@@ -1282,7 +1301,9 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x0ededup_distance\x18\x04 \x01(\x05R\rdedupDistance\x12\x1b\n" +
 	"\tvideo_ids\x18\x05 \x03(\x03R\bvideoIds\x12)\n" +
 	"\x10augmented_copies\x18\x06 \x01(\x05R\x0faugmentedCopies\x12:\n" +
-	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\"\xa5\x03\n" +
+	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\x12\x1f\n" +
+	"\vdrop_blurry\x18\t \x01(\bR\n" +
+	"dropBlurry\"\xa5\x03\n" +
 	"\fAugmentation\x12\x18\n" +
 	"\adegrees\x18\x01 \x01(\x02R\adegrees\x12\x1c\n" +
 	"\ttranslate\x18\x02 \x01(\x02R\ttranslate\x12\x14\n" +
@@ -1319,7 +1340,7 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x05split\x18\x03 \x01(\tR\x05split\x12\x16\n" +
 	"\x06pinned\x18\x04 \x01(\bR\x06pinned\x12\x16\n" +
 	"\x06images\x18\x05 \x01(\x05R\x06images\x12\x14\n" +
-	"\x05boxes\x18\x06 \x01(\x05R\x05boxes\"\x9e\x05\n" +
+	"\x05boxes\x18\x06 \x01(\x05R\x05boxes\"\xc5\x05\n" +
 	"\vExportStats\x12!\n" +
 	"\ftrain_images\x18\x01 \x01(\x05R\vtrainImages\x12\x1d\n" +
 	"\n" +
@@ -1342,7 +1363,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"test_boxes\x18\x0e \x01(\x05R\ttestBoxes\x12\x1a\n" +
 	"\boriented\x18\x0f \x01(\bR\boriented\x12)\n" +
 	"\x10augmented_images\x18\x10 \x01(\x05R\x0faugmentedImages\x12\x1c\n" +
-	"\tkeypoints\x18\x11 \x01(\x05R\tkeypoints\"\xa8\x03\n" +
+	"\tkeypoints\x18\x11 \x01(\x05R\tkeypoints\x12%\n" +
+	"\x0eblurry_skipped\x18\x16 \x01(\x05R\rblurrySkipped\"\xa8\x03\n" +
 	"\x06Export\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +
