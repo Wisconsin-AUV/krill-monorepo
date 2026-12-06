@@ -74,6 +74,36 @@ What the numbers show:
 - `hammer-near` is the worst track, and its worst boxes are outside the turns. Its top right moves 50–85 px right and 35–60 px up from frame 8985 on, onto the rope the sign hangs from; its top left drifts 25–40 px left and down and its bottom left 30–60 px left. Its bottom right is never placed: it was out of frame on the first box, and tracking only carries keypoints the first box has, so it's missed on all 9 boxes where it shows.
 - The turns aren't worse here, but there are only 11 boxes in them, 8 of them on one track.
 
+## Checking the right eye
+
+Track tasks on ZED videos with depth also track the object in the right eye, and every proposal records how the eyes compared: the IoU of the left eye's mask with the right eye's warped into the left by the depth, and how far apart the eyes put the keypoint they disagree on most, once the right eye's keypoints are moved into the left by the object's disparity. A proposal is flagged as drift, and the first frame of each stretch of them is queued for review, when the masks overlap less than 0.7 or the keypoints are more than 2.6% of the frame's width apart (50 px in 1920).
+
+`zed.sh --stereo` measures this on the tracks here. `FRAMES` then also needs the right eye and the depth as the bucket has them: `right/`, `depth/`, `depth-mask/` and `depth.json` beside `frames/`. The scratch copies are in `~/krill-agents/SW-46/data` on the GPU box (`frames/` and `sam-cache/`, which holds both eyes' masks).
+
+Measured 2026-12-06 with the same worker image and SAM 2.1 small, on the posed boxes after each track's first (38), against the agent's keypoints. Error is each box's farthest keypoint from the posed one:
+
+| Track | Boxes | Error | Masks overlap | Keypoints apart |
+|---|---|---|---|---|
+| `hammer-near` 8970–8973 | 2 | 16–24 px | 0.80–0.82 | 22–28 px |
+| `hammer-near` 8976–8997 | 8 | 42.5–99.5 px | 0.81–0.85 | 78–153 px |
+| `sos-turn` | 24 | 14–47 px | 0.94–0.97 | 9–22 px |
+| `sos-crate` | 4 | 10–38 px | 0.92–0.95 | 21–52 px (52 at 8004, 38 px off) |
+
+How many boxes the keypoints flag, more than 50 px apart, for each meaning of a large error. The masks, under 0.7, flag none.
+
+| Large error | Large boxes flagged | Other boxes flagged |
+|---|---|---|
+| 50 px or more | 7/7 | 2/31: `hammer-near` 8982 (42.5 px off) and `sos-crate` 8004 (38 px) |
+| 40 px or more | 8/14 | 1/24: `sos-crate` 8004 |
+| 30 px or more | 9/23 | 0/15 |
+
+- The keypoint check catches drift onto something else: `hammer-near`'s top right sliding onto the rope from 8976 on. The left eye's flow follows the sign and its rope, while the right eye's, on frames with different glints and noise, doesn't slide the same way, so the eyes end up 78–153 px apart.
+- It can't see `sos-turn`'s 30–47 px offsets. The bottom corners sit off in both eyes the same way from early on, so the eyes agree to 9–22 px. Only error the eyes don't share shows.
+- The masks never flag here. Their overlap is 0.77–0.97 on every frame of the three tracks, and doesn't follow the keypoints' error. `hammer-near`'s is low throughout because the left eye's mask leaves out the hammer drawn on the sign and the right eye's doesn't. None of these tracks lost its sign, so the 0.7 cut, just under the lowest overlap seen, is untested against a box that really slid off.
+- The 50 px cut sits between the most the eyes disagreed on a box within 30 px of the posed keypoints (32 px, `sos-crate` 7980) and the least on a box 60 px or more off (78 px, `hammer-near` 8976).
+
+The same tracks tracked in the app on the scratch stack, as new tracks from each first posed box, flagged `hammer-near` on 20 of its 32 frames after the first, all from 8977 on, `sos-crate` from 8001 (4 of 32) and nothing on `sos-turn` up to 8942. SAM's masks there differ slightly from the harness's, so `hammer-near`'s keypoints were 46–76 px apart on its drifting frames rather than 78–153 px, and its box at 8976, 55 px off, wasn't flagged at 46 px apart.
+
 ## Relabeling
 
 The data to restore the tracks is outside the repository, in `~/krill-agents/SW-38/data` on the GPU box: `sw38.sql.gz` (the scratch database trimmed to video 28's clips 347 and 351, the two label types, and tracks 754–756), `frames/` (both clips' corrected left-eye frames), `sam-cache/`, `zed.json` and `camera.json` from the import, and `restore.sh`.

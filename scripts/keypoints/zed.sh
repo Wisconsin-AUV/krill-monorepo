@@ -6,7 +6,8 @@
 #   FRAMES=~/zed-frames scripts/keypoints/zed.sh --only sos-roll --turn 20
 #
 # FRAMES holds the tracks' frames laid out as the bucket is
-# (videos/<id>/frames/<idx>.jpg), and CACHE (default ~/.cache/krill-zed)
+# (videos/<id>/frames/<idx>.jpg, and right/, depth/, depth-mask/ and depth.json
+# for --stereo), and CACHE (default ~/.cache/krill-zed)
 # SAM's masks, so runs after the first don't need the GPU and match. Models
 # load from the krill-hf volume. LABELS, zed.sql's output, scores the boxes
 # posed in the database instead of zed.json's; add --write /cache/zed.json to
