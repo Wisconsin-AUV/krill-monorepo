@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Keypoint tracking on ZED recordings starts optical flow from where the camera's turn since the last frame moved each feature, from the camera's gyro, so a fast turn can't move the image further than flow searches. On the ZED gate sign tracks it doesn't make tracking more accurate, since flow already followed those turns at the size the worker tracks at; it keeps more features only on turns faster than about 70°/s. Other videos are tracked exactly as before.
 - Tracking, Shift+click fill, and Fit keypoints leave a sheet's corners unlabeled where a crate's wall hides them, as labelers do, instead of placing them on the wall's top edge where the paper disappears or marking them hidden. A wall that hides only the sheet's blank margin isn't noticed, and its corners stay a few pixels from the sheet's own.
 
 ### Fixed
