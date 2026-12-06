@@ -71,10 +71,10 @@ func (s *Service) currentModel() string {
 }
 
 var kindToProto = map[string]krillv1.ContentJobKind{
-	kindReextract: krillv1.ContentJobKind_CONTENT_JOB_KIND_REEXTRACT,
-	kindEmbed:     krillv1.ContentJobKind_CONTENT_JOB_KIND_EMBED,
-	trash.JobKind: krillv1.ContentJobKind_CONTENT_JOB_KIND_PURGE,
-
+	kindReextract:        krillv1.ContentJobKind_CONTENT_JOB_KIND_REEXTRACT,
+	kindEmbed:            krillv1.ContentJobKind_CONTENT_JOB_KIND_EMBED,
+	trash.JobKind:        krillv1.ContentJobKind_CONTENT_JOB_KIND_PURGE,
+	kindRecorrect:        krillv1.ContentJobKind_CONTENT_JOB_KIND_RECORRECT,
 	kindDeleteEmbeddings: krillv1.ContentJobKind_CONTENT_JOB_KIND_DELETE_EMBEDDINGS,
 }
 

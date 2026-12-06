@@ -24,6 +24,7 @@ class ContentJobKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CONTENT_JOB_KIND_REEXTRACT: _ClassVar[ContentJobKind]
     CONTENT_JOB_KIND_EMBED: _ClassVar[ContentJobKind]
     CONTENT_JOB_KIND_PURGE: _ClassVar[ContentJobKind]
+    CONTENT_JOB_KIND_RECORRECT: _ClassVar[ContentJobKind]
     CONTENT_JOB_KIND_DELETE_EMBEDDINGS: _ClassVar[ContentJobKind]
 TRASH_KIND_UNSPECIFIED: TrashKind
 TRASH_KIND_VIDEO: TrashKind
@@ -32,6 +33,7 @@ CONTENT_JOB_KIND_UNSPECIFIED: ContentJobKind
 CONTENT_JOB_KIND_REEXTRACT: ContentJobKind
 CONTENT_JOB_KIND_EMBED: ContentJobKind
 CONTENT_JOB_KIND_PURGE: ContentJobKind
+CONTENT_JOB_KIND_RECORRECT: ContentJobKind
 CONTENT_JOB_KIND_DELETE_EMBEDDINGS: ContentJobKind
 
 class TrashItem(_message.Message):
@@ -129,7 +131,7 @@ class EmptyTrashResponse(_message.Message):
     def __init__(self, videos: _Optional[int] = ..., clips: _Optional[int] = ..., job: _Optional[_Union[ContentJob, _Mapping]] = ...) -> None: ...
 
 class ContentVideo(_message.Message):
-    __slots__ = ("id", "name", "status", "error", "ingest_progress", "extract_fps", "fps", "frame_count", "clip_count", "embedded_clip_count", "current_clip_count", "labeled_frame_count", "box_count", "created_at")
+    __slots__ = ("id", "name", "status", "error", "ingest_progress", "extract_fps", "fps", "frame_count", "clip_count", "embedded_clip_count", "current_clip_count", "labeled_frame_count", "box_count", "created_at", "camera_serial", "camera_profile_version", "latest_camera_profile_version", "recorrect_version")
     ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
@@ -144,6 +146,10 @@ class ContentVideo(_message.Message):
     LABELED_FRAME_COUNT_FIELD_NUMBER: _ClassVar[int]
     BOX_COUNT_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    CAMERA_SERIAL_FIELD_NUMBER: _ClassVar[int]
+    CAMERA_PROFILE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    LATEST_CAMERA_PROFILE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    RECORRECT_VERSION_FIELD_NUMBER: _ClassVar[int]
     id: int
     name: str
     status: _video_pb2.VideoStatus
@@ -158,7 +164,11 @@ class ContentVideo(_message.Message):
     labeled_frame_count: int
     box_count: int
     created_at: _timestamp_pb2.Timestamp
-    def __init__(self, id: _Optional[int] = ..., name: _Optional[str] = ..., status: _Optional[_Union[_video_pb2.VideoStatus, str]] = ..., error: _Optional[str] = ..., ingest_progress: _Optional[float] = ..., extract_fps: _Optional[float] = ..., fps: _Optional[float] = ..., frame_count: _Optional[int] = ..., clip_count: _Optional[int] = ..., embedded_clip_count: _Optional[int] = ..., current_clip_count: _Optional[int] = ..., labeled_frame_count: _Optional[int] = ..., box_count: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    camera_serial: str
+    camera_profile_version: int
+    latest_camera_profile_version: int
+    recorrect_version: int
+    def __init__(self, id: _Optional[int] = ..., name: _Optional[str] = ..., status: _Optional[_Union[_video_pb2.VideoStatus, str]] = ..., error: _Optional[str] = ..., ingest_progress: _Optional[float] = ..., extract_fps: _Optional[float] = ..., fps: _Optional[float] = ..., frame_count: _Optional[int] = ..., clip_count: _Optional[int] = ..., embedded_clip_count: _Optional[int] = ..., current_clip_count: _Optional[int] = ..., labeled_frame_count: _Optional[int] = ..., box_count: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., camera_serial: _Optional[str] = ..., camera_profile_version: _Optional[int] = ..., latest_camera_profile_version: _Optional[int] = ..., recorrect_version: _Optional[int] = ...) -> None: ...
 
 class ListContentVideosRequest(_message.Message):
     __slots__ = ()
@@ -265,6 +275,54 @@ class ReextractVideosRequest(_message.Message):
     def __init__(self, video_ids: _Optional[_Iterable[int]] = ..., extract_fps: _Optional[float] = ..., discard_labels: _Optional[bool] = ...) -> None: ...
 
 class ReextractVideosResponse(_message.Message):
+    __slots__ = ("job",)
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    job: ContentJob
+    def __init__(self, job: _Optional[_Union[ContentJob, _Mapping]] = ...) -> None: ...
+
+class RecorrectImpact(_message.Message):
+    __slots__ = ("video_id", "name", "status", "camera_serial", "from_version", "to_version", "box_count", "keypoint_box_count", "gold_frame_count", "blocked")
+    VIDEO_ID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    CAMERA_SERIAL_FIELD_NUMBER: _ClassVar[int]
+    FROM_VERSION_FIELD_NUMBER: _ClassVar[int]
+    TO_VERSION_FIELD_NUMBER: _ClassVar[int]
+    BOX_COUNT_FIELD_NUMBER: _ClassVar[int]
+    KEYPOINT_BOX_COUNT_FIELD_NUMBER: _ClassVar[int]
+    GOLD_FRAME_COUNT_FIELD_NUMBER: _ClassVar[int]
+    BLOCKED_FIELD_NUMBER: _ClassVar[int]
+    video_id: int
+    name: str
+    status: _video_pb2.VideoStatus
+    camera_serial: str
+    from_version: int
+    to_version: int
+    box_count: int
+    keypoint_box_count: int
+    gold_frame_count: int
+    blocked: str
+    def __init__(self, video_id: _Optional[int] = ..., name: _Optional[str] = ..., status: _Optional[_Union[_video_pb2.VideoStatus, str]] = ..., camera_serial: _Optional[str] = ..., from_version: _Optional[int] = ..., to_version: _Optional[int] = ..., box_count: _Optional[int] = ..., keypoint_box_count: _Optional[int] = ..., gold_frame_count: _Optional[int] = ..., blocked: _Optional[str] = ...) -> None: ...
+
+class PreviewRecorrectRequest(_message.Message):
+    __slots__ = ("video_ids",)
+    VIDEO_IDS_FIELD_NUMBER: _ClassVar[int]
+    video_ids: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, video_ids: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class PreviewRecorrectResponse(_message.Message):
+    __slots__ = ("videos",)
+    VIDEOS_FIELD_NUMBER: _ClassVar[int]
+    videos: _containers.RepeatedCompositeFieldContainer[RecorrectImpact]
+    def __init__(self, videos: _Optional[_Iterable[_Union[RecorrectImpact, _Mapping]]] = ...) -> None: ...
+
+class RecorrectVideosRequest(_message.Message):
+    __slots__ = ("video_ids",)
+    VIDEO_IDS_FIELD_NUMBER: _ClassVar[int]
+    video_ids: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, video_ids: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class RecorrectVideosResponse(_message.Message):
     __slots__ = ("job",)
     JOB_FIELD_NUMBER: _ClassVar[int]
     job: ContentJob

@@ -48,6 +48,7 @@ import {
   runName,
   trainingActive,
   uploaded,
+  waterSummary,
 } from './pipeline'
 
 const POLL = 5000
@@ -232,9 +233,12 @@ function trainDetails(run: TrainingRun, now: number): [string, React.ReactNode][
           `${Math.round(o.valFraction * 100)}% val`,
           o.stride > 1 ? `every ${o.stride} frames` : 'every frame',
           o.dedup ? `dedup ≤${o.dedupDistance}` : 'no dedup',
+          ...(o.thinStill ? [`still every ${o.stillSeconds}s`] : []),
+          ...(o.rightEye ? ['right eyes'] : []),
         ].join(' · '),
     ],
     ['Augmentation', c?.augmentation && augmentationSummary(c.augmentation)],
+    ['Water', c?.augmentation && waterSummary(c.augmentation)],
     ['Verified boxes', formatNumber(run.verifiedBoxes)],
     ['GPU', run.device || '—'],
     ['Queued', run.createdAt && fullDate.format(timestampDate(run.createdAt))],

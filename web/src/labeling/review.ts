@@ -7,6 +7,15 @@ export interface TrackReview {
   drift: Map<string, Set<string>>
   // Tracked objects whose last box is still a proposal. Exports skip them.
   unconfirmed: Set<string>
+  // track id -> proposals on which tracking in a stereo video's right eye
+  // disagrees with the box, in frame order
+  eyes: Map<string, EyeFlag[]>
+}
+
+export interface EyeFlag {
+  // Position of the frame in the clip
+  position: number
+  annotation: Annotation
 }
 
 export function reviewTracks(
@@ -15,9 +24,13 @@ export function reviewTracks(
 ): TrackReview {
   const drift = new Map<string, Set<string>>()
   const last = new Map<string, Annotation>()
-  for (const f of frames) {
+  const eyes = new Map<string, EyeFlag[]>()
+  for (const [position, f] of frames.entries()) {
     const frameKey = idKey(f.id)
     for (const [trackKey, a] of Object.entries(boxes[frameKey] ?? {})) {
+      if (a.eyesDisagree && a.status === AnnotationStatus.PROPOSED) {
+        eyes.set(trackKey, [...(eyes.get(trackKey) ?? []), { position, annotation: a }])
+      }
       // Accepting or editing a box verifies it locally without clearing the server's flag.
       if (a.drift && a.status === AnnotationStatus.PROPOSED) {
         const set = drift.get(frameKey) ?? new Set()
@@ -32,5 +45,5 @@ export function reviewTracks(
     if (a.status === AnnotationStatus.PROPOSED && a.source === AnnotationSource.SAM)
       unconfirmed.add(trackKey)
   }
-  return { drift, unconfirmed }
+  return { drift, unconfirmed, eyes }
 }

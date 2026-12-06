@@ -8,11 +8,12 @@ import numpy as np
 import pytest
 from krill.v1 import annotation_pb2, worker_pb2
 
+from krill_worker import orient
 from krill_worker.api import Api
 from krill_worker.frames import decode_frame
 from krill_worker.geometry import Corners, bounds, ordered, rotated_rect
 from krill_worker.main import run_orient, run_track
-from krill_worker.orient import fit, load_reference
+from krill_worker.orient import align, fit, gravity_of, load_reference, upright_turn
 from krill_worker.prelabelers import Frame
 from krill_worker.track import Box, BoxPrompt, Embedding, Mask, Prompt
 
@@ -226,7 +227,15 @@ def test_oriented_track_fits_each_frame_its_own_mask(tmp_path: Path) -> None:
     assert all(not b.box.corners for r in api.tracks for b in r.boxes)
 
 
-def test_orient_with_a_reference_leaves_out_boxes_it_cannot_fit() -> None:
+def test_orient_with_a_reference_leaves_out_boxes_it_cannot_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Frames from cameras without an accelerometer come without gravity, and
+    # are fit as they always were, without looking for which way is up.
+    def not_called(*args: object) -> None:
+        raise AssertionError("not called")
+
+    monkeypatch.setattr(orient, "upright_turn", not_called)
     _, path = markers()
     frame = worker_pb2.OrientFrame(
         frame=worker_pb2.TaskFrame(id=1, url=path.as_uri()),
@@ -276,3 +285,33 @@ def test_orient_without_a_reference_fits_sam_masks(tmp_path: Path) -> None:
     assert got.annotation_id == 10
     corners = cast(Corners, tuple((p.x, p.y) for p in got.box.corners))
     assert angle(corners, (H, W)) == pytest.approx(30, abs=1)
+
+
+def test_gravity_of_scales_the_camera_to_the_frame() -> None:
+    g = gravity_of(
+        worker_pb2.Gravity(x=0, y=2, z=0, fx=0.5, fy=0.9, cx=0.5, cy=0.45), (200, 400, 3)
+    )
+    assert g.down.tolist() == [0, 1, 0]
+    assert g.camera.tolist() == [[200, 0, 200], [0, 180, 90], [0, 0, 1]]
+
+
+def test_align_starts_a_design_that_looks_the_same_turned_from_gravitys_turn() -> None:
+    # A life ring printed on a sheet hung square to the camera, which is
+    # rolled a quarter turn so that gravity pulls toward the frame's right.
+    # The print's top is then its left edge on screen.
+    sheet = np.array([[100, 90], [200, 90], [200, 190], [100, 190]], np.float32)
+    gray = np.full((H, W), 90, np.uint8)
+    cv2.fillPoly(gray, [sheet.astype(np.int32)], (230,))
+    cv2.circle(gray, (150, 140), 30, (60,), -1)
+    camera = np.array([[300, 0, W / 2], [0, 300, H / 2], [0, 0, 1]], np.float64)
+    gravity = orient.Gravity(np.array([1.0, 0, 0]), camera)
+    art = np.full((200, 200, 3), 255, np.uint8)
+    cv2.circle(art, (100, 100), 60, (60, 60, 60), -1)
+    ok, data = cv2.imencode(".png", art)
+    assert ok
+
+    up = upright_turn(sheet, gravity)
+
+    assert up == 3
+    corners = align(gray, sheet, load_reference(data.tobytes()), up)
+    assert np.abs(corners - np.roll(sheet, -3, axis=0)).max() < 3
