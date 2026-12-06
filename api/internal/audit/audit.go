@@ -40,6 +40,7 @@ const (
 	UserVerifyEmail = "user.verify_email"
 	VideoPurge      = "video.purge"
 	VideoReextract  = "video.reextract"
+	VideoRecorrect  = "video.recorrect"
 	VideoRestore    = "video.restore"
 	VideoTrash      = "video.trash"
 
@@ -74,6 +75,7 @@ const (
 	ModelTrialCancel    = "model_trial.cancel"
 	DistractorAdd       = "distractor.add"
 	DistractorDelete    = "distractor.delete"
+	CameraProfileSave   = "camera_profile.save"
 )
 
 const (
@@ -98,6 +100,7 @@ const (
 	TargetPlugin        = "prelabeler"
 	TargetModelTrial    = "model_trial"
 	TargetDistractor    = "distractor"
+	TargetCameraProfile = "camera_profile"
 )
 
 type Entry struct {

@@ -25,22 +25,30 @@ EXPORT_STATUS_READY: ExportStatus
 EXPORT_STATUS_FAILED: ExportStatus
 
 class ExportOptions(_message.Message):
-    __slots__ = ("val_fraction", "stride", "dedup", "dedup_distance", "video_ids", "augmented_copies", "augmentation")
+    __slots__ = ("val_fraction", "stride", "dedup", "dedup_distance", "thin_still", "still_seconds", "video_ids", "augmented_copies", "augmentation", "right_eye", "drop_blurry")
     VAL_FRACTION_FIELD_NUMBER: _ClassVar[int]
     STRIDE_FIELD_NUMBER: _ClassVar[int]
     DEDUP_FIELD_NUMBER: _ClassVar[int]
     DEDUP_DISTANCE_FIELD_NUMBER: _ClassVar[int]
+    THIN_STILL_FIELD_NUMBER: _ClassVar[int]
+    STILL_SECONDS_FIELD_NUMBER: _ClassVar[int]
     VIDEO_IDS_FIELD_NUMBER: _ClassVar[int]
     AUGMENTED_COPIES_FIELD_NUMBER: _ClassVar[int]
     AUGMENTATION_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_EYE_FIELD_NUMBER: _ClassVar[int]
+    DROP_BLURRY_FIELD_NUMBER: _ClassVar[int]
     val_fraction: float
     stride: int
     dedup: bool
     dedup_distance: int
+    thin_still: bool
+    still_seconds: float
     video_ids: _containers.RepeatedScalarFieldContainer[int]
     augmented_copies: int
     augmentation: Augmentation
-    def __init__(self, val_fraction: _Optional[float] = ..., stride: _Optional[int] = ..., dedup: _Optional[bool] = ..., dedup_distance: _Optional[int] = ..., video_ids: _Optional[_Iterable[int]] = ..., augmented_copies: _Optional[int] = ..., augmentation: _Optional[_Union[Augmentation, _Mapping]] = ...) -> None: ...
+    right_eye: bool
+    drop_blurry: bool
+    def __init__(self, val_fraction: _Optional[float] = ..., stride: _Optional[int] = ..., dedup: _Optional[bool] = ..., dedup_distance: _Optional[int] = ..., thin_still: _Optional[bool] = ..., still_seconds: _Optional[float] = ..., video_ids: _Optional[_Iterable[int]] = ..., augmented_copies: _Optional[int] = ..., augmentation: _Optional[_Union[Augmentation, _Mapping]] = ..., right_eye: _Optional[bool] = ..., drop_blurry: _Optional[bool] = ...) -> None: ...
 
 class Augmentation(_message.Message):
     __slots__ = ("degrees", "translate", "scale", "shear", "perspective", "hsv_h", "hsv_s", "hsv_v", "fliplr", "flipud", "mosaic", "aspect", "underwater", "shadows", "noise", "distractors", "water_attenuation_b", "water_attenuation_g", "water_attenuation_r", "water_backscatter_b", "water_backscatter_g", "water_backscatter_r", "water_veiling_light_b", "water_veiling_light_g", "water_veiling_light_r", "water_distance_min", "water_distance_max", "water_farther_max")
@@ -137,7 +145,7 @@ class ExportVideoStats(_message.Message):
     def __init__(self, video_id: _Optional[int] = ..., name: _Optional[str] = ..., split: _Optional[str] = ..., pinned: _Optional[bool] = ..., images: _Optional[int] = ..., boxes: _Optional[int] = ...) -> None: ...
 
 class ExportStats(_message.Message):
-    __slots__ = ("train_images", "val_images", "train_boxes", "val_boxes", "negative_images", "unlabeled_frames", "incomplete_frames", "unverified_frames", "stride_skipped", "duplicate_skipped", "classes", "videos", "test_images", "test_boxes", "oriented", "augmented_images", "keypoints")
+    __slots__ = ("train_images", "val_images", "train_boxes", "val_boxes", "negative_images", "unlabeled_frames", "incomplete_frames", "unverified_frames", "stride_skipped", "duplicate_skipped", "still_skipped", "classes", "videos", "test_images", "test_boxes", "oriented", "augmented_images", "keypoints", "right_images", "right_boxes", "right_dropped", "right_pending", "blurry_skipped")
     TRAIN_IMAGES_FIELD_NUMBER: _ClassVar[int]
     VAL_IMAGES_FIELD_NUMBER: _ClassVar[int]
     TRAIN_BOXES_FIELD_NUMBER: _ClassVar[int]
@@ -148,6 +156,7 @@ class ExportStats(_message.Message):
     UNVERIFIED_FRAMES_FIELD_NUMBER: _ClassVar[int]
     STRIDE_SKIPPED_FIELD_NUMBER: _ClassVar[int]
     DUPLICATE_SKIPPED_FIELD_NUMBER: _ClassVar[int]
+    STILL_SKIPPED_FIELD_NUMBER: _ClassVar[int]
     CLASSES_FIELD_NUMBER: _ClassVar[int]
     VIDEOS_FIELD_NUMBER: _ClassVar[int]
     TEST_IMAGES_FIELD_NUMBER: _ClassVar[int]
@@ -155,6 +164,11 @@ class ExportStats(_message.Message):
     ORIENTED_FIELD_NUMBER: _ClassVar[int]
     AUGMENTED_IMAGES_FIELD_NUMBER: _ClassVar[int]
     KEYPOINTS_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_IMAGES_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_BOXES_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_DROPPED_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_PENDING_FIELD_NUMBER: _ClassVar[int]
+    BLURRY_SKIPPED_FIELD_NUMBER: _ClassVar[int]
     train_images: int
     val_images: int
     train_boxes: int
@@ -165,6 +179,7 @@ class ExportStats(_message.Message):
     unverified_frames: int
     stride_skipped: int
     duplicate_skipped: int
+    still_skipped: int
     classes: _containers.RepeatedCompositeFieldContainer[ExportClassStats]
     videos: _containers.RepeatedCompositeFieldContainer[ExportVideoStats]
     test_images: int
@@ -172,7 +187,12 @@ class ExportStats(_message.Message):
     oriented: bool
     augmented_images: int
     keypoints: int
-    def __init__(self, train_images: _Optional[int] = ..., val_images: _Optional[int] = ..., train_boxes: _Optional[int] = ..., val_boxes: _Optional[int] = ..., negative_images: _Optional[int] = ..., unlabeled_frames: _Optional[int] = ..., incomplete_frames: _Optional[int] = ..., unverified_frames: _Optional[int] = ..., stride_skipped: _Optional[int] = ..., duplicate_skipped: _Optional[int] = ..., classes: _Optional[_Iterable[_Union[ExportClassStats, _Mapping]]] = ..., videos: _Optional[_Iterable[_Union[ExportVideoStats, _Mapping]]] = ..., test_images: _Optional[int] = ..., test_boxes: _Optional[int] = ..., oriented: _Optional[bool] = ..., augmented_images: _Optional[int] = ..., keypoints: _Optional[int] = ...) -> None: ...
+    right_images: int
+    right_boxes: int
+    right_dropped: int
+    right_pending: int
+    blurry_skipped: int
+    def __init__(self, train_images: _Optional[int] = ..., val_images: _Optional[int] = ..., train_boxes: _Optional[int] = ..., val_boxes: _Optional[int] = ..., negative_images: _Optional[int] = ..., unlabeled_frames: _Optional[int] = ..., incomplete_frames: _Optional[int] = ..., unverified_frames: _Optional[int] = ..., stride_skipped: _Optional[int] = ..., duplicate_skipped: _Optional[int] = ..., still_skipped: _Optional[int] = ..., classes: _Optional[_Iterable[_Union[ExportClassStats, _Mapping]]] = ..., videos: _Optional[_Iterable[_Union[ExportVideoStats, _Mapping]]] = ..., test_images: _Optional[int] = ..., test_boxes: _Optional[int] = ..., oriented: _Optional[bool] = ..., augmented_images: _Optional[int] = ..., keypoints: _Optional[int] = ..., right_images: _Optional[int] = ..., right_boxes: _Optional[int] = ..., right_dropped: _Optional[int] = ..., right_pending: _Optional[int] = ..., blurry_skipped: _Optional[int] = ...) -> None: ...
 
 class Export(_message.Message):
     __slots__ = ("id", "name", "status", "error", "progress", "options", "stats", "size_bytes", "download_url", "created_at", "finished_at")

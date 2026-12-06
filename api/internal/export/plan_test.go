@@ -86,6 +86,29 @@ func TestBuildStrideAndDedup(t *testing.T) {
 	}
 }
 
+func TestBuildDropsBlurryFrames(t *testing.T) {
+	videos := []Video{{ID: 1, Split: "train"}}
+	fs := frames(1, 1, 10, "empty", distinct)
+	for _, i := range []int{1, 2, 7} {
+		fs[i].Blurry = true
+	}
+
+	p := Build(Options{Stride: 1}, nil, videos, fs, nil)
+	if p.Stats.TrainImages != 10 || p.Stats.BlurrySkipped != 0 {
+		t.Errorf("kept: images %d skipped %d, want 10 and 0", p.Stats.TrainImages, p.Stats.BlurrySkipped)
+	}
+
+	p = Build(Options{Stride: 2, DropBlurry: true}, nil, videos, fs, nil)
+	var kept []int32
+	for _, it := range p.Items {
+		kept = append(kept, it.Frame.Idx)
+	}
+	// The stride counts only the frames left after the blurry ones.
+	if want := []int32{0, 4, 6, 9}; !slices.Equal(kept, want) || p.Stats.BlurrySkipped != 3 || p.Stats.StrideSkipped != 3 {
+		t.Errorf("dropped: kept %v, blurry %d, stride %d; want %v, 3, 3", kept, p.Stats.BlurrySkipped, p.Stats.StrideSkipped, want)
+	}
+}
+
 func TestBuildTestSplit(t *testing.T) {
 	types := []LabelType{{ID: 1, Name: "gate"}}
 	videos := []Video{{ID: 1, Split: "auto"}, {ID: 2, Split: "auto"}, {ID: 3, Split: "test"}}
@@ -209,5 +232,95 @@ func TestBuildPose(t *testing.T) {
 	}
 	if want := []int{1, 0, 2}; !slices.Equal(p.FlipIdx, want) {
 		t.Errorf("flip_idx = %v, want %v", p.FlipIdx, want)
+	}
+}
+
+func TestBuildRightEye(t *testing.T) {
+	mirror := func(i int32) *int32 { return &i }
+	types := []LabelType{{ID: 1, Name: "bin", Pose: taxonomy.Pose{Keypoints: []taxonomy.Keypoint{{Name: "l", Mirror: mirror(1)}, {Name: "r", Mirror: mirror(0)}}}}}
+	// Two stereo videos, so one goes to val, and a mono one held out.
+	videos := []Video{
+		{ID: 1, Split: "auto", Stereo: true, ProfileID: 5},
+		{ID: 2, Split: "auto", Stereo: true, ProfileID: 5},
+		{ID: 3, Split: "test"},
+	}
+	fs := frames(1, 1, 6, "labeled", distinct)
+	fs = append(fs, frames(2, 2, 2, "labeled", distinct)...)
+	fs = append(fs, frames(3, 3, 2, "labeled", distinct)...)
+	found := &RightBox{X: 0.05, Y: 0.1, W: 0.2, H: 0.2, Keypoints: []float64{0.1, 0.2, 2, 0.15, 0.2, 1}}
+	box := func(id int64, f Frame, right *RightBox) Box {
+		return Box{
+			ID: id, FrameID: f.ID, TypeID: 1, X: 0.1, Y: 0.1, W: 0.2, H: 0.2, Status: "verified",
+			Keypoints: []float64{0.15, 0.2, 2, 0.2, 0.2, 1}, Right: right,
+		}
+	}
+	boxes := []Box{
+		box(1, fs[0], found),
+		// One box found and one dropped leaves the right eye out.
+		box(2, fs[1], found),
+		box(3, fs[1], &RightBox{Dropped: "rows differ"}),
+		// Not looked for yet.
+		box(4, fs[2], nil),
+		box(5, fs[3], found),
+		box(6, fs[3], nil),
+		// fs[4] and fs[5] are negatives, whose right eyes need no boxes.
+		box(7, fs[6], found),
+		box(8, fs[8], found),
+	}
+
+	p := Build(Options{Stride: 1, ValFraction: 0.2, RightEye: true}, types, videos, fs, boxes)
+
+	s := p.Stats
+	if s.RightImages != 5 || s.RightBoxes != 2 || s.RightDropped != 1 || s.RightPending != 2 {
+		t.Errorf("right images %d boxes %d dropped %d pending %d, want 5, 2, 1, 2", s.RightImages, s.RightBoxes, s.RightDropped, s.RightPending)
+	}
+	if s.TrainImages != 6+3 || s.ValImages != 2+2 || s.TestImages != 2 || s.NegativeImages != 4+3 {
+		t.Errorf("train %d val %d test %d negatives %d, want 9, 4, 2, 7", s.TrainImages, s.ValImages, s.TestImages, s.NegativeImages)
+	}
+	if len(p.RightPending) != 2 || p.RightPending[0].Frame.ID != fs[2].ID || p.RightPending[1].Boxes[0].ID != 6 || p.RightPending[1].ProfileID != 5 {
+		t.Errorf("pending = %+v, want frames 2 and 3 with only their boxes not looked for", p.RightPending)
+	}
+
+	left := map[int64]string{}
+	for _, it := range p.Items {
+		if !it.Right {
+			left[it.Frame.ID] = it.Split
+		}
+	}
+	rights := 0
+	for i, it := range p.Items {
+		if !it.Right {
+			continue
+		}
+		rights++
+		if it.Frame.VideoID == 3 {
+			t.Errorf("mono video %d got a right eye", it.Frame.VideoID)
+		}
+		if split, ok := left[it.Frame.ID]; !ok || split != it.Split {
+			t.Errorf("right eye of frame %d is in %q, its left eye in %q", it.Frame.ID, it.Split, split)
+		}
+		if prev := p.Items[i-1]; prev.Right || prev.Frame.ID != it.Frame.ID {
+			t.Errorf("right eye of frame %d doesn't follow its left eye", it.Frame.ID)
+		}
+	}
+	if rights != 5 {
+		t.Errorf("%d right items, want 5", rights)
+	}
+	first := p.Items[1]
+	if !first.Right || len(first.Boxes) != 1 {
+		t.Fatalf("second item = %+v, want the first frame's right eye", first)
+	}
+	if b := first.Boxes[0]; b.X != 0.05 || !slices.Equal(b.Keypoints, found.Keypoints) {
+		t.Errorf("right box = %+v, want the one found there", b)
+	}
+
+	p = Build(Options{Stride: 1, ValFraction: 0.2}, types, videos, fs, boxes)
+	for _, it := range p.Items {
+		if it.Right {
+			t.Fatalf("right eye of frame %d exported without the option", it.Frame.ID)
+		}
+	}
+	if p.Stats.RightPending != 0 || p.RightPending != nil {
+		t.Errorf("pending without the option: %d", p.Stats.RightPending)
 	}
 }

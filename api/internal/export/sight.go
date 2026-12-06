@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/wauv/krill/api/internal/camera"
 	"github.com/wauv/krill/api/internal/storage"
 )
 
@@ -70,16 +71,6 @@ func focalOfView(degrees float64) float64 {
 	return 0.5 / math.Tan(degrees*math.Pi/360)
 }
 
-// calibration is what the distance to objects needs of a ZED video's
-// storage.CameraKey: its corrected frames' width and left eye's focal
-// length, both in pixels.
-type calibration struct {
-	Width int `json:"width"`
-	Left  struct {
-		Fx float64 `json:"fx"`
-	} `json:"left"`
-}
-
 // focalLengths are the focal lengths of videos' frames as a share of their
 // width, from each one's field of view, or else its ZED calibration. Videos
 // with neither are left out.
@@ -101,8 +92,8 @@ func focalLengths(ctx context.Context, videos []Video, open Opener) (map[int64]f
 	return out, nil
 }
 
-func readCalibration(ctx context.Context, open Opener, videoID int64) (calibration, bool, error) {
-	var c calibration
+func readCalibration(ctx context.Context, open Opener, videoID int64) (camera.Calibration, bool, error) {
+	var c camera.Calibration
 	src, err := open(ctx, storage.CameraKey(videoID))
 	if storage.NotFound(err) {
 		return c, false, nil
