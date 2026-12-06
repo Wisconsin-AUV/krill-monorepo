@@ -116,7 +116,7 @@ func (w *Worker) track(ctx context.Context, id, jobID int64, args annotation.Tra
 			}
 		}
 	}
-	if msg.Frames, err = taskFrames(ctx, w.store, clip, frames); err != nil {
+	if msg.Frames, err = taskFrames(ctx, q, w.store, clip, frames); err != nil {
 		return err
 	}
 	// The prompt frame's keypoints come with the prompt.
@@ -145,8 +145,15 @@ func (w *Worker) track(ctx context.Context, id, jobID int64, args annotation.Tra
 }
 
 // taskFrames presigns frames of clip for the worker, with their embeddings
-// when the clip has them.
-func taskFrames(ctx context.Context, store *storage.Store, clip db.Clip, frames []db.Frame) ([]*krillv1.TaskFrame, error) {
+// when the clip has them and their depth when the video has it.
+func taskFrames(ctx context.Context, q *db.Queries, store *storage.Store, clip db.Clip, frames []db.Frame) ([]*krillv1.TaskFrame, error) {
+	video, err := q.GetVideoDepth(ctx, clip.VideoID)
+	if err != nil {
+		return nil, fmt.Errorf("load video depth: %w", err)
+	}
+	// Depth that's stale for a newer camera profile still matches the
+	// frames, which only a re-import changes, and that clears it.
+	withDepth := video.DepthProfileVersionID.Valid
 	out := make([]*krillv1.TaskFrame, len(frames))
 	for i, f := range frames {
 		url, err := store.PresignGetInternal(ctx, storage.FrameKey(clip.VideoID, f.Idx), frameURLExpiry)
@@ -156,6 +163,14 @@ func taskFrames(ctx context.Context, store *storage.Store, clip db.Clip, frames 
 		out[i] = &krillv1.TaskFrame{Id: f.ID, Url: url}
 		if clip.EmbeddedAt.Valid {
 			if out[i].EmbeddingUrl, err = store.PresignGetInternal(ctx, storage.EmbeddingKey(clip.VideoID, f.Idx), frameURLExpiry); err != nil {
+				return nil, err
+			}
+		}
+		if withDepth {
+			if out[i].DepthUrl, err = store.PresignGetInternal(ctx, storage.DepthKey(clip.VideoID, f.Idx), frameURLExpiry); err != nil {
+				return nil, err
+			}
+			if out[i].DepthMaskUrl, err = store.PresignGetInternal(ctx, storage.DepthMaskKey(clip.VideoID, f.Idx), frameURLExpiry); err != nil {
 				return nil, err
 			}
 		}
