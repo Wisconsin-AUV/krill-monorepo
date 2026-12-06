@@ -63,6 +63,7 @@ var userRefs = []userRef{
 	{table: "model_trials", column: "created_by", label: "Model trials started"},
 	{table: "distractors", column: "created_by", label: "Distractors added"},
 	{table: "keypoint_checks", column: "created_by", label: "Keypoint checks started"},
+	{table: "camera_profile_versions", column: "created_by", label: "Camera profiles saved"},
 	// Whoever is signed in as the source signs in again as the target, so a
 	// mistaken merge doesn't hand them the target's account.
 	{table: "sessions", column: "user_id", drop: true},
