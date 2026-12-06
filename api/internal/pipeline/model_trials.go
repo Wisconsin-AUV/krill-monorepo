@@ -384,12 +384,20 @@ func (m tallies) get(id int64) *tally {
 // score adds one frame's model boxes, scored against its verified ones, to
 // the counts of each box's label type.
 func (m tallies) score(ref, ans []gold.Box, frame gold.Frame) {
+	in := func(int) tallies { return m }
+	scoreFrame(ref, ans, frame, in, in)
+}
+
+// scoreFrame scores one frame's model boxes against its verified ones. A
+// match or a miss counts in the tallies refIn picks for the verified box, and
+// an extra box in those ansIn picks for it.
+func scoreFrame(ref, ans []gold.Box, frame gold.Frame, refIn, ansIn func(i int) tallies) {
 	res := gold.ScoreSetAttributes(ref, ans, frame)
 	matchedRef := make([]bool, len(ref))
 	matchedAns := make([]bool, len(ans))
 	for _, mt := range res.Matches {
 		matchedRef[mt.Reference], matchedAns[mt.Answer] = true, true
-		tl := m.get(ref[mt.Reference].LabelTypeID)
+		tl := refIn(mt.Reference).get(ref[mt.Reference].LabelTypeID)
 		tl.matched++
 		if mt.Correct {
 			tl.correct++
@@ -401,12 +409,12 @@ func (m tallies) score(ref, ans []gold.Box, frame gold.Frame) {
 	}
 	for i, b := range ref {
 		if !matchedRef[i] {
-			m.get(b.LabelTypeID).missed++
+			refIn(i).get(b.LabelTypeID).missed++
 		}
 	}
 	for i, b := range ans {
 		if !matchedAns[i] {
-			m.get(b.LabelTypeID).extra++
+			ansIn(i).get(b.LabelTypeID).extra++
 		}
 	}
 }
@@ -724,18 +732,20 @@ func (s *Service) CancelModelTrial(ctx context.Context, req *krillv1.CancelModel
 	return &krillv1.CancelModelTrialResponse{}, nil
 }
 
-func (s *Service) ListModelTrialErrors(ctx context.Context, req *krillv1.ListModelTrialErrorsRequest) (*krillv1.ListModelTrialErrorsResponse, error) {
-	return s.listTrialErrors(ctx, req, video.NewPresenter(s.p.Store).FrameURL)
+// runTrials is what a run's finished trials found on the labeled frames they
+// cover, grouped by frame as frameBoxes does.
+type runTrials struct {
+	frames        []db.ListRunTrialFramesRow
+	refs, answers map[int64][]gold.Box
+	sizes         map[int64]gold.Frame
+	minConfidence float32
 }
 
-func (s *Service) listTrialErrors(ctx context.Context, req *krillv1.ListModelTrialErrorsRequest, sign func(context.Context, int64, int32) (string, error)) (*krillv1.ListModelTrialErrorsResponse, error) {
-	limit := int(req.GetLimit())
-	if limit <= 0 {
-		limit = 50
-	}
-	limit = min(limit, 200)
+// runTrialBoxes loads runID's finished trials on videoID, or on every video
+// when it's 0, keeping only labelType's boxes when it's set.
+func (s *Service) runTrialBoxes(ctx context.Context, runID, videoID, labelType int64) (*runTrials, error) {
 	q := s.p.q
-	run, err := q.GetTrainingRun(ctx, req.GetTrainingRunId())
+	run, err := q.GetTrainingRun(ctx, runID)
 	if err != nil {
 		return nil, rpc.DBError(err, "run")
 	}
@@ -743,18 +753,17 @@ func (s *Service) listTrialErrors(ctx context.Context, req *krillv1.ListModelTri
 	if err != nil {
 		return nil, rpc.Internal(err, "load run")
 	}
-	runID := run.TrainingRun.ID
-	videoID := pgtype.Int8{Int64: req.GetVideoId(), Valid: req.GetVideoId() != 0}
-	minConf := float32(s.p.Config().PrelabelConfidence)
-	frames, err := q.ListRunTrialFrames(ctx, db.ListRunTrialFramesParams{TrainingRunID: runID, VideoID: videoID})
+	video := pgtype.Int8{Int64: videoID, Valid: videoID != 0}
+	out := &runTrials{minConfidence: float32(s.p.Config().PrelabelConfidence)}
+	out.frames, err = q.ListRunTrialFrames(ctx, db.ListRunTrialFramesParams{TrainingRunID: runID, VideoID: video})
 	if err != nil {
 		return nil, rpc.Internal(err, "list frames")
 	}
-	refRows, err := q.ListRunTrialVerifiedBoxes(ctx, db.ListRunTrialVerifiedBoxesParams{TrainingRunID: runID, VideoID: videoID})
+	refRows, err := q.ListRunTrialVerifiedBoxes(ctx, db.ListRunTrialVerifiedBoxesParams{TrainingRunID: runID, VideoID: video})
 	if err != nil {
 		return nil, rpc.Internal(err, "list verified boxes")
 	}
-	ansRows, err := q.ListRunTrialBoxes(ctx, db.ListRunTrialBoxesParams{TrainingRunID: runID, VideoID: videoID, MinConfidence: minConf})
+	ansRows, err := q.ListRunTrialBoxes(ctx, db.ListRunTrialBoxesParams{TrainingRunID: runID, VideoID: video, MinConfidence: out.minConfidence})
 	if err != nil {
 		return nil, rpc.Internal(err, "list trial boxes")
 	}
@@ -766,9 +775,25 @@ func (s *Service) listTrialErrors(ctx context.Context, req *krillv1.ListModelTri
 	for i, b := range ansRows {
 		answers[i] = db.ListDoneTrialBoxesRow(b)
 	}
-	refBoxes, ansBoxes, sizes, err := frameBoxes(refs, answers, classes, req.GetLabelTypeId())
+	if out.refs, out.answers, out.sizes, err = frameBoxes(refs, answers, classes, labelType); err != nil {
+		return nil, rpc.Internal(err, "group boxes by frame")
+	}
+	return out, nil
+}
+
+func (s *Service) ListModelTrialErrors(ctx context.Context, req *krillv1.ListModelTrialErrorsRequest) (*krillv1.ListModelTrialErrorsResponse, error) {
+	return s.listTrialErrors(ctx, req, video.NewPresenter(s.p.Store).FrameURL)
+}
+
+func (s *Service) listTrialErrors(ctx context.Context, req *krillv1.ListModelTrialErrorsRequest, sign func(context.Context, int64, int32) (string, error)) (*krillv1.ListModelTrialErrorsResponse, error) {
+	limit := int(req.GetLimit())
+	if limit <= 0 {
+		limit = 50
+	}
+	limit = min(limit, 200)
+	run, err := s.runTrialBoxes(ctx, req.GetTrainingRunId(), req.GetVideoId(), req.GetLabelTypeId())
 	if err != nil {
-		return nil, rpc.Internal(err, "list trial errors")
+		return nil, err
 	}
 
 	type scored struct {
@@ -777,9 +802,9 @@ func (s *Service) listTrialErrors(ctx context.Context, req *krillv1.ListModelTri
 		errors int
 	}
 	var bad []scored
-	for _, f := range frames {
+	for _, f := range run.frames {
 		byType := tallies{}
-		byType.score(refBoxes[f.FrameID], ansBoxes[f.FrameID], sizes[f.FrameID])
+		byType.score(run.refs[f.FrameID], run.answers[f.FrameID], run.sizes[f.FrameID])
 		var all tally
 		for _, tl := range byType {
 			all.add(*tl)
@@ -792,10 +817,10 @@ func (s *Service) listTrialErrors(ctx context.Context, req *krillv1.ListModelTri
 	slices.SortStableFunc(bad, func(a, b scored) int { return cmp.Compare(b.errors, a.errors) })
 
 	out := &krillv1.ListModelTrialErrorsResponse{
-		TotalFrames: int32(len(frames)), //nolint:gosec // frame counts fit in int32
-		ErrorFrames: int32(len(bad)),    //nolint:gosec // frame counts fit in int32
+		TotalFrames: int32(len(run.frames)), //nolint:gosec // frame counts fit in int32
+		ErrorFrames: int32(len(bad)),        //nolint:gosec // frame counts fit in int32
 	}
-	r := s.p.trialReader(q)
+	r := s.p.trialReader(s.p.q)
 	hasError := func(t tally) bool { return t.errors() > 0 }
 	for _, f := range bad[:min(limit, len(bad))] {
 		types, all, err := r.classList(ctx, f.byType, hasError)

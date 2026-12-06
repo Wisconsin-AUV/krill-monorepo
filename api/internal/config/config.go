@@ -56,8 +56,15 @@ type Config struct {
 	// database.
 	WorkerToken string
 	// EmbedAtIngest has the GPU worker compute SAM image embeddings for every
-	// clip after ingest, as long as some worker token exists.
+	// clip after ingest, as long as some worker token exists. Clips are
+	// embedded when someone opens them either way.
 	EmbedAtIngest bool
+	// EmbedRetentionDays is how long a clip's embeddings are kept after they
+	// were last used. 0 keeps them however long they go unused.
+	EmbedRetentionDays int
+	// EmbedCapGB caps what all clips' embeddings take, in GiB, which the admin
+	// panel shows as GB. 0 means no cap.
+	EmbedCapGB float64
 	// ClientIPHeader is trusted for the client's address when set. Only set it
 	// when every request comes through the proxy that writes it.
 	ClientIPHeader string
@@ -164,6 +171,8 @@ func Parse(lookup Lookup) (Config, error) {
 		SlackTeamID:           p.str("KRILL_SLACK_TEAM_ID"),
 		WorkerToken:           p.str("KRILL_WORKER_TOKEN"),
 		EmbedAtIngest:         p.bool("KRILL_EMBED_AT_INGEST"),
+		EmbedRetentionDays:    p.int("KRILL_EMBED_RETENTION_DAYS"),
+		EmbedCapGB:            p.float("KRILL_EMBED_CAP_GB"),
 		ClientIPHeader:        p.str("KRILL_CLIENT_IP_HEADER"),
 		GoldReviewThreshold:   p.float("KRILL_GOLD_REVIEW_THRESHOLD"),
 		GoldReviewMinAttempts: p.int("KRILL_GOLD_REVIEW_MIN_ATTEMPTS"),
@@ -217,6 +226,12 @@ func (c Config) validate() error {
 	}
 	if c.TrashRetentionDays < 0 {
 		return invalid("KRILL_TRASH_RETENTION_DAYS", "must not be negative")
+	}
+	if c.EmbedRetentionDays < 0 {
+		return invalid("KRILL_EMBED_RETENTION_DAYS", "must not be negative")
+	}
+	if c.EmbedCapGB < 0 {
+		return invalid("KRILL_EMBED_CAP_GB", "must not be negative")
 	}
 	if err := c.validatePipeline(); err != nil {
 		return err
@@ -282,6 +297,11 @@ func CheckTraining(epochs, imageSize, batch int) error {
 }
 
 // CanEmail reports whether the API can send email, for real or to its log.
+// EmbedCapBytes is EmbedCapGB in bytes.
+func (c Config) EmbedCapBytes() int64 {
+	return int64(c.EmbedCapGB * (1 << 30))
+}
+
 func (c Config) CanEmail() bool {
 	return c.ResendAPIKey != "" || c.LogEmails
 }

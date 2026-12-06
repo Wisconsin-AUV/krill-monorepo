@@ -14,9 +14,9 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 import numpy.typing as npt
-from krill.v1 import annotation_pb2, label_pb2
+from krill.v1 import annotation_pb2, label_pb2, worker_pb2
 
-from krill_worker.orient import largest, ncc, quad
+from krill_worker.orient import OVERRULE, Gravity, largest, ncc, quad, upright_turn
 from krill_worker.prelabelers import Frame
 from krill_worker.track import Box, Mask
 
@@ -30,6 +30,8 @@ Points = npt.NDArray[np.float32]
 Gray = npt.NDArray[np.uint8]
 # SAM's mask of whatever fills a box on the frame being looked at.
 Segment = Callable[[Box], Mask | None]
+# Takes pixels on one frame to where they show on another.
+Homography = npt.NDArray[np.float64]
 
 # The design's side, in pixels, while matching. Frames are at most 1024
 # pixels wide, so prints rarely cover more.
@@ -108,6 +110,32 @@ SHEET_MAX = 0.8
 # along a wall, doesn't stretch its hull, which would then reach over paper
 # in shadow, and shadow reads as ink.
 AREA_OPEN = 0.08
+# How far an edge of the paper that shows is pushed out behind a crate's
+# wall, as shares of the paper's side, looking for the paper the wall hides.
+# Seen at a slant, a small crate's near wall can hide more of the sheet than
+# shows.
+CUT_STEPS = (0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.25, 1.5)
+# For a print that matches in full view, which has at most a little of it
+# hidden.
+SHORT_CUT_STEPS = CUT_STEPS[:6]
+# How much better the design must match with an edge pushed out for that edge
+# to be the wall's rather than the sheet's. Pushing out a sheet's own edge
+# gains up to 0.11, where the ink runs to the paper's edge, and an edge a
+# wall cuts 0.11 to 0.32.
+CUT_GAIN = 0.12
+# Under this score a print's fit is too loose, as on a blurred frame, to tell
+# a wall's edge from noise.
+CUT_SCORE = 0.55
+# Under this share of the design showing, a sheet a wall mostly hides matches
+# its design turned half around about as well, and better than its right turn
+# about as often.
+CUT_COVER = 0.4
+# A print found unprompted with a wall cutting it off must score higher than
+# one in full view: half a design, pushed out to fit, matches a crate's other
+# prints at up to 0.83.
+MIN_CUT_FOUND_SCORE = 0.85
+# Which way each edge of the unit square, from corner k to the next, faces.
+OUTWARD = np.array([[0, -1], [1, 0], [0, 1], [-1, 0]], np.float64)
 
 
 @dataclass(frozen=True)
@@ -151,6 +179,9 @@ class Design:
     # Where scores compare, leaving out the border, where a fit that is a
     # little off samples the crate around the print.
     window: npt.NDArray[np.bool_]
+    # The design's width over its height, which ink and corners squeeze
+    # into a square.
+    aspect: float = 1.0
 
 
 def load_design(data: bytes) -> Design:
@@ -175,6 +206,7 @@ def load_design(data: bytes) -> Design:
         ink=small,
         corners=np.array([[0, 0], [s, 0], [s, s], [0, s]], np.float32),
         window=window,
+        aspect=rgb.shape[1] / rgb.shape[0],
     )
 
 
@@ -294,7 +326,9 @@ def on_paper(design: Design, h: npt.NDArray[np.float64], area: Gray) -> npt.NDAr
     return np.asarray(warped > 0)
 
 
-def score(img: Gray, corners: Points, design: Design, area: Gray) -> float:
+def score(
+    img: Gray, corners: Points, design: Design, area: Gray, cover: float = MIN_COVER
+) -> float:
     """How well the design under the corners matches the frame where it shows.
 
     The corners come from the sheet's outline as they are. Aligning the design
@@ -306,7 +340,7 @@ def score(img: Gray, corners: Points, design: Design, area: Gray) -> float:
     if h is None:
         return -1.0
     seen = on_paper(design, h, area) & design.window
-    if seen.mean() < MIN_COVER:
+    if seen.mean() < cover:
         return -1.0
     s = DESIGN_SIDE
     rect = cv2.warpPerspective(img, np.linalg.inv(h), (s, s), flags=cv2.INTER_LINEAR)
@@ -319,13 +353,39 @@ def shift(a: Points, b: Points) -> float:
     return float(np.linalg.norm(a - b, axis=1).max() / size)
 
 
-def turned(img: Gray, q: Points, design: Design, area: Gray) -> tuple[Points, float, float]:
+@dataclass(frozen=True)
+class Fit:
+    corners: Points
+    score: float
+    # The edge, from corner k to the next, a crate's wall cuts the sheet off
+    # at, so the corners at its ends are behind the wall.
+    cut: int | None = None
+
+    def visibility(self, paper: Gray) -> list[int]:
+        cut = [self.cut == e for e in range(4)]
+        return print_visibility(self.corners, paper, cut)
+
+
+def turned(
+    img: Gray, q: Points, design: Design, area: Gray, cuts: bool = True, up: int | None = None
+) -> tuple[Fit, float]:
     """q starting from whichever corner best matches the design's top left,
-    its score, and how far ahead of the next best turn that is."""
-    scores = [score(img, np.roll(q, -k, axis=0), design, area) for k in range(4)]
-    k = int(np.argmax(scores))
-    runner_up = max(s for i, s in enumerate(scores) if i != k)
-    return np.roll(q, -k, axis=0), scores[k], scores[k] - runner_up
+    or from corner up when gravity says which that is, with cuts one edge
+    pushed out behind a crate's wall if that matches better, and how far
+    ahead of the next best turn that is.
+
+    Looking for the wall before the turn: a sheet whose lower half a wall
+    hides squeezes the whole design into the half that shows, which matches
+    no turn well, while pushed back out it matches its right turn as well as
+    a sheet in full view.
+    """
+    fits = [
+        behind_wall(img, t, design, area) if cuts else Fit(t, score(img, t, design, area))
+        for t in (np.roll(q, -k, axis=0) for k in range(4))
+    ]
+    best = max(fits, key=lambda f: f.score) if up is None else fits[up]
+    runner_up = max(f.score for f in fits if f is not best)
+    return best, best.score - runner_up
 
 
 def paper_of(gray: Gray, mask: Mask, segment: Segment | None) -> tuple[Gray, Gray] | None:
@@ -350,8 +410,9 @@ def find_print(
     design: Design,
     guess: Points | None,
     segment: Segment | None = None,
-) -> tuple[Points, Gray] | None:
-    """The print's corners in design order and the paper that shows, or None.
+    gravity: Gravity | None = None,
+) -> tuple[Points, list[int]] | None:
+    """The print's corners in design order and whether each shows, or None.
 
     guess, where the print was tracked to, is pulled toward a fresh find from
     the sheet's outline, or replaced by it when that matches clearly better,
@@ -367,10 +428,11 @@ def find_print(
     if guess is None:
         if outline is None:
             return None
-        corners, s, margin = turned(img, quad(outline), design, area)
-        if s < MIN_FOUND_SCORE or margin < MIN_TURN_MARGIN or clipped(corners, sheet.shape):
+        q = quad(outline)
+        found, sure = read(img, q, design, area, gravity)
+        if not sure or clipped(q, sheet.shape):
             return None
-        return corners, sheet
+        return found.corners, found.visibility(sheet)
     best, best_score = guess, score(img, guess, design, area)
     # A print can't turn a quarter between frames, so the fresh find starts
     # from the corner nearest the tracked print's first.
@@ -387,7 +449,43 @@ def find_print(
             best_score = score(img, best, design, area)
     if best_score < MIN_SCORE:
         return None
-    return best, sheet
+    return best, cut_off(img, Fit(best, best_score), design, area).visibility(sheet)
+
+
+def read(
+    img: Gray, q: Points, design: Design, area: Gray, gravity: Gravity | None = None
+) -> tuple[Fit, bool]:
+    """q in the design's order, and whether it reads clearly enough to be
+    found unprompted: in full view, or else with a crate's wall cutting it
+    off.
+
+    Only a sheet that doesn't match in full view has its edges pushed far
+    out. One that does has at most a little of it hidden, and pushing its
+    edges far out finds walls that aren't there.
+
+    A print gravity shows hanging upright is read from the turn that puts its
+    top up, so a design that matches itself turned needn't pick its own turn,
+    and one that clearly reads turned the other way isn't found.
+    """
+    up = None if gravity is None else upright_turn(q, gravity, design.aspect)
+    least = MIN_TURN_MARGIN if up is None else -OVERRULE
+    found, margin = turned(img, q, design, area, cuts=False, up=up)
+    if found.score >= MIN_FOUND_SCORE and margin >= least:
+        return cut_off(img, found, design, area), True
+    found, margin = turned(img, q, design, area, up=up)
+    sure = found.cut is not None and found.score >= MIN_CUT_FOUND_SCORE
+    return found, sure and margin >= least
+
+
+def cut_off(img: Gray, found: Fit, design: Design, area: Gray) -> Fit:
+    """found, which matches in full view, with the edge a crate's wall cuts
+    the sheet off at, if any."""
+    # A loose fit, as on a blurred frame, gains about as much from pushing an
+    # edge out as from noise.
+    if found.score < CUT_SCORE:
+        return found
+    cut = behind_wall(img, found.corners, design, area, SHORT_CUT_STEPS, MIN_COVER).cut
+    return Fit(found.corners, found.score, cut)
 
 
 def nearest_turn(q: Points, to: Points) -> Points:
@@ -410,20 +508,58 @@ def clipped(corners: Points, shape: tuple[int, ...]) -> bool:
     return bool(on_edge.any()) or np.sqrt(abs(cv2.contourArea(corners))) < MIN_SIDE
 
 
-def print_visibility(corners: Points, paper: Gray) -> list[int]:
-    """Visible for corners with paper just inside them, hidden for the rest."""
+def behind_wall(
+    img: Gray,
+    corners: Points,
+    design: Design,
+    area: Gray,
+    steps: Sequence[float] = CUT_STEPS,
+    cover: float = CUT_COVER,
+) -> Fit:
+    """The quad with the edge a crate's wall cuts the sheet off at, if any,
+    scored as if that edge were pushed out behind the wall.
+
+    The paper that shows ends at the top of the wall, so a quad around it is
+    short on that side and squeezes the design. Pushing the edge out behind
+    the wall, in the sheet's own plane, lines the design up with the ink
+    again, and the paper it takes in doesn't count since it doesn't show.
+    Blank margin has nothing to line up though, so a wall that hides only
+    margin isn't found, and the corners stay where the paper disappears, a
+    few pixels from the sheet's own.
+    """
+    base = score(img, corners, design, area)
+    to_frame = np.asarray(cv2.getPerspectiveTransform(UNIT_SQUARE, corners), np.float64)
+    best = Fit(corners, base)
+    # Only one edge: with one pushed far out, pushing out another to square
+    # the quad up again also gains, though that edge is the sheet's.
+    for e in range(4):
+        for t in steps:
+            moved = UNIT_SQUARE.astype(np.float64)
+            moved[[e, (e + 1) % 4]] += t * OUTWARD[e]
+            s = score(img, transform(to_frame, moved), design, area, cover)
+            if s > best.score:
+                best = Fit(corners, s, e)
+    return best if best.score >= base + CUT_GAIN else Fit(corners, base)
+
+
+def print_visibility(
+    corners: Points, paper: Gray, cut: Sequence[bool] = (False, False, False, False)
+) -> list[int]:
+    """Visible for corners with paper just inside them, hidden for the rest
+    and for both ends of an edge a crate's wall cuts off."""
     h, w = paper.shape
     center = corners.mean(axis=0)
     out: list[int] = []
-    for p in corners:
+    for i, p in enumerate(corners):
         x, y = (p + (center - p) * INSET).round().astype(int)
         inside = 0 <= p[0] < w and 0 <= p[1] < h and 0 <= x < w and 0 <= y < h
-        out.append(VISIBLE if inside and paper[y, x] > 0 else HIDDEN)
+        seen = inside and paper[y, x] > 0 and not (cut[i] or cut[i - 1])
+        out.append(VISIBLE if seen else HIDDEN)
     return out
 
 
 def motion(
-    prev: Gray, gray: Gray, prev_mask: Mask, mask: Mask | None
+    prev: Gray, gray: Gray, prev_mask: Mask, mask: Mask | None, turn: Homography | None = None
 ) -> npt.NDArray[np.float64] | None:
     """The object's motion between frames as a homography, from features
     that flow inside its mask and back to where they started.
@@ -431,16 +567,17 @@ def motion(
     Features on the floor around the object are left out. The floor sits
     lower than a crate's rim, so it moves less as the camera moves, and
     following it drags the rim's keypoints down the crate's walls.
+
+    Given how the camera's turn alone moves the image, flow starts each
+    feature from where the turn takes it. A fast turn moves the image further
+    than flow searches from a feature's old spot.
     """
     region = cv2.erode(prev_mask.astype(np.uint8) * 255, np.ones((7, 7), np.uint8))
-    p0 = cv2.goodFeaturesToTrack(prev, MAX_FEATURES, 0.01, 5, mask=region)
-    if p0 is not None and len(p0) >= MIN_FEATURES:
-        p1, ok1, _ = cv2.calcOpticalFlowPyrLK(
-            prev, gray, p0, np.empty_like(p0), winSize=(21, 21), maxLevel=4
-        )
-        back, ok2, _ = cv2.calcOpticalFlowPyrLK(
-            gray, prev, p1, np.empty_like(p1), winSize=(21, 21), maxLevel=4
-        )
+    found = cv2.goodFeaturesToTrack(prev, MAX_FEATURES, 0.01, 5, mask=region)
+    if found is not None and len(found) >= MIN_FEATURES:
+        p0 = np.asarray(found, np.float32)
+        p1, ok1 = flow(prev, gray, p0, turn)
+        back, ok2 = flow(gray, prev, p1, None if turn is None else np.linalg.inv(turn))
         good = (
             (ok1[:, 0] == 1)
             & (ok2[:, 0] == 1)
@@ -453,6 +590,47 @@ def motion(
     if mask is None:
         return None
     return box_motion(prev_mask, mask)
+
+
+def flow(
+    a: Gray, b: Gray, points: Points, guess: Homography | None
+) -> tuple[Points, npt.NDArray[np.uint8]]:
+    """Where points on a show on b, and whether flow found them, searched
+    for from where guess takes them, if given."""
+    if guess is None:
+        p, ok, _ = cv2.calcOpticalFlowPyrLK(
+            a, b, points, np.empty_like(points), winSize=(21, 21), maxLevel=4
+        )
+    else:
+        start = cv2.perspectiveTransform(points.astype(np.float64), guess).astype(np.float32)
+        p, ok, _ = cv2.calcOpticalFlowPyrLK(
+            a,
+            b,
+            points,
+            start,
+            winSize=(21, 21),
+            maxLevel=4,
+            flags=cv2.OPTFLOW_USE_INITIAL_FLOW,
+        )
+    return np.asarray(p, np.float32), np.asarray(ok, np.uint8)
+
+
+def turn_of(turn: worker_pb2.CameraTurn, shape: tuple[int, ...]) -> Homography:
+    """How the camera's turn alone moves a frame of shape's pixels: K·R·K⁻¹."""
+    h, w = shape[:2]
+    k = np.array(
+        [[turn.fx * w, 0, turn.cx * w], [0, turn.fy * h, turn.cy * h], [0, 0, 1]], np.float64
+    )
+    q = np.array([turn.w, turn.x, turn.y, turn.z], np.float64)
+    qw, qx, qy, qz = q / np.linalg.norm(q)
+    r = np.array(
+        [
+            [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+            [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+            [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
+        ]
+    )
+    return np.asarray(k @ r @ np.linalg.inv(k), np.float64)
 
 
 def box_motion(prev_mask: Mask, mask: Mask) -> npt.NDArray[np.float64] | None:
@@ -478,16 +656,23 @@ def transform(h: npt.NDArray[np.float64], points: npt.NDArray[np.float64]) -> Po
     return np.asarray(out.reshape(-1, 2), np.float32)
 
 
-def snap(corners: Points, mask: Mask) -> Points:
+def snap(corners: Points, mask: Mask, floor: Points | None = None) -> Points:
     """Corners moved onto the mask outline's corners: all four when they line
-    up with it, else only the ones outside it.
+    up with it, else the ones outside it and, given the print on the crate's
+    floor, the ones the move takes away from the print's side.
 
     Looking straight down, a crate's outline is its rim, and snapping to it
     stops the rim's keypoints drifting. Seen at an angle the outline takes in
-    the near wall down to the floor, so the near corners belong inside it,
-    and snapping them would pull the rim down the wall a little more each
-    frame. The rim is never outside the crate's outline though, so a corner
-    that drifted out goes back to the outline's nearest corner.
+    the near walls down to the floor, so the corner between them belongs
+    inside it, and snapping it would pull the rim down the wall a little more
+    each frame. The rim is never outside the crate's outline though, so a
+    corner that drifted out goes back to the outline's nearest corner.
+
+    The other corners stay on the outline at any angle, but flow, following
+    the floor and walls below the rim, sinks them inside it as the camera
+    closes in. The floor shows shifted toward the near walls, so a corner
+    whose snap points away from where the print shifted is climbing back up
+    a far wall rather than sliding down a near one.
     """
     contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     outline = largest(contours)
@@ -504,10 +689,15 @@ def snap(corners: Points, mask: Mask) -> Points:
         return np.asarray(vertices[nearest], np.float32)
     out = corners.copy()
     hull = outline.reshape(-1, 1, 2)
+    shift = None if floor is None else floor.mean(axis=0) - corners.mean(axis=0)
     for i, c in enumerate(corners):
+        if not near[i]:
+            continue
+        target = vertices[nearest[i]]
         outside = cv2.pointPolygonTest(hull, (float(c[0]), float(c[1])), True) < -OUTSIDE_PIXELS
-        if outside and near[i]:
-            out[i] = vertices[nearest[i]]
+        rising = shift is not None and float((target - c) @ shift) <= 0
+        if outside or rising:
+            out[i] = target
     return out
 
 
@@ -548,6 +738,18 @@ def place_centers(points: Keypoints, schema: Schema) -> None:
             points[q.center] = (c[0], c[1], HIDDEN if (v == HIDDEN).all() else VISIBLE)
 
 
+def shown(points: Keypoints, schema: Schema) -> Keypoints:
+    """points as labelers place them, who leave a printed sheet's corners
+    unlabeled where they don't show rather than guess where they are."""
+    out = points.copy()
+    ref = schema.reference
+    if ref is not None:
+        idx = list(ref.corners)
+        out[idx, 2] = np.where(out[idx, 2] == HIDDEN, UNLABELED, out[idx, 2])
+        place_centers(out, schema)
+    return out
+
+
 def fill_quad(
     rgb: Frame, mask: Mask, design: Design | None, segment: Segment | None = None
 ) -> tuple[Points, list[int]] | None:
@@ -567,8 +769,9 @@ def fill_quad(
             outline = largest(contours)
             if outline is not None:
                 area = print_area(bright)
-                corners, _, _ = turned(ink_on(rgb, bright, area), quad(outline), design, area)
-                return corners, print_visibility(corners, sheet)
+                img = ink_on(rgb, bright, area)
+                found, _ = read(img, quad(outline), design, area)
+                return found.corners, found.visibility(sheet)
     contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     outline = largest(contours)
     if outline is None:
@@ -601,6 +804,9 @@ class KeypointTracker:
     far enough above its print to shift against it as the camera moves, but
     ones flow loses, or that were only labeled on earlier frames, are put back
     from where they sat on the print.
+
+    A print's corners behind a crate's wall are kept, hidden, to carry the
+    print on, but reported unlabeled.
     """
 
     def __init__(
@@ -660,14 +866,21 @@ class KeypointTracker:
         self.given[placed] = labeled[placed, 2]
         self.learn(self.points)
 
-    def step(self, rgb: Frame, mask: Mask | None, segment: Segment | None = None) -> Keypoints:
-        """The keypoints on the next frame, in pixels."""
+    def step(
+        self,
+        rgb: Frame,
+        mask: Mask | None,
+        segment: Segment | None = None,
+        turn: Homography | None = None,
+    ) -> Keypoints:
+        """The keypoints on the next frame, in pixels, given how the camera's
+        turn since the last frame moved the image, if known."""
         gray = np.asarray(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), np.uint8)
         before = self.points.copy()
         labeled = self.points[:, 2] > UNLABELED
         if self.prev is not None and labeled.any():
             prev_gray, prev_mask = self.prev
-            h = motion(prev_gray, gray, prev_mask, mask)
+            h = motion(prev_gray, gray, prev_mask, mask, turn)
             if h is None:
                 self.points[:, 2] = UNLABELED
             else:
@@ -675,22 +888,28 @@ class KeypointTracker:
         if mask is None or not mask.any():
             self.prev = None
             self.points[:, 2] = UNLABELED
-            return self.points.copy()
+            return self.shown()
         self._lose_strays(mask)
         self._lose_folded(before)
         ref = self.schema.reference
         if ref is not None and self.design is not None:
             self._find_print(rgb, gray, mask, ref, segment)
         self._ride()
+        floor = None
+        if ref is not None and (self.points[list(ref.corners), 2] > UNLABELED).all():
+            floor = self.points[list(ref.corners), :2].astype(np.float32)
         for q in self.schema.quads:
             if q is ref or not (self.points[list(q.corners), 2] > UNLABELED).all():
                 continue
             idx = list(q.corners)
-            self.points[idx, :2] = snap(self.points[idx, :2].astype(np.float32), mask)
+            self.points[idx, :2] = snap(self.points[idx, :2].astype(np.float32), mask, floor)
         self._out_of_frame(gray.shape)
         place_centers(self.points, self.schema)
         self.prev = (gray, mask)
-        return self.points.copy()
+        return self.shown()
+
+    def shown(self) -> Keypoints:
+        return shown(self.points, self.schema)
 
     def _find_print(
         self, rgb: Frame, gray: Gray, mask: Mask, q: Quad, segment: Segment | None
@@ -704,8 +923,8 @@ class KeypointTracker:
             # A tracked print stays where the motion took it, which is how
             # prints mostly hidden by the crate stay labeled.
             return
-        corners, paper = found
-        for i, c, v in zip(idx, corners, print_visibility(corners, paper), strict=True):
+        corners, visibility = found
+        for i, c, v in zip(idx, corners, visibility, strict=True):
             self.points[i] = (c[0], c[1], v)
             self.given[i] = VISIBLE
 

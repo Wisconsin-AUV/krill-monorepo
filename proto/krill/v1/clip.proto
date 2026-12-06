@@ -12,6 +12,10 @@ service ClipService {
   // DeleteClip moves a clip to the trash and renumbers the clips after it so
   // the video has no gap. Restoring it puts it back in its place.
   rpc DeleteClip(DeleteClipRequest) returns (DeleteClipResponse) {}
+  // EmbedClip queues SAM image embeddings for a clip someone opened, unless it
+  // is embedded with a model a GPU worker runs or already being embedded. The
+  // labeling view calls it again while embedding is true to follow along.
+  rpc EmbedClip(EmbedClipRequest) returns (EmbedClipResponse) {}
 }
 
 message Frame {
@@ -26,6 +30,12 @@ message Frame {
   bool gold = 6;
   // The frame's open review, if it has one.
   Review review = 7;
+  // How fast the camera turned while it captured the frame, in degrees per
+  // second, from its gyro. Unset for cameras without one.
+  optional float angular_rate = 8;
+  // The camera turned fast enough to blur the frame. Tracking doesn't anchor
+  // to keypoints labeled on it, and exports can leave it out.
+  bool blurry = 9;
 }
 
 message GetClipRequest {
@@ -50,3 +60,13 @@ message DeleteClipRequest {
 }
 
 message DeleteClipResponse {}
+
+message EmbedClipRequest {
+  int64 id = 1;
+}
+
+message EmbedClipResponse {
+  // An embed job for the clip is queued or running. Tracking works meanwhile,
+  // encoding each frame on the GPU worker.
+  bool embedding = 1;
+}

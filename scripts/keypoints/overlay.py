@@ -302,7 +302,8 @@ def analyze(
             a.found_score = kp.score(img, a.found, design, area)
         if (forced := kp.fill_quad(rgb, mask, design, segment)) is not None:
             a.forced = forced[0]
-            _, a.forced_score, a.forced_margin = kp.turned(img, a.forced, design, area)
+            forced_fit, a.forced_margin = kp.turned(img, a.forced, design, area)
+            a.forced_score = forced_fit.score
     for q in schema.quads:
         idx = list(q.corners)
         if q.reference or not (stored[idx, 2] > kp.UNLABELED).all():
@@ -565,7 +566,7 @@ def track(
                 for b in labels.boxes.get((vid, idx), []):
                     if b.track_id == start.track_id and b.source == "human" and b.keypoints:
                         tracker.anchor(points(b.keypoints, labels.schema.count, image.shape))
-                        pts = tracker.points.copy()
+                        pts = tracker.shown()
             out[(start.track_id, vid, idx)] = (mask, pts)
     return out
 

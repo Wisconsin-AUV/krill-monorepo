@@ -9,6 +9,10 @@ import (
 // GPU worker never holds up a click.
 const EmbedQueue = "embed"
 
+// EmbedPriorityOpened puts a clip someone has open ahead of those embedded at
+// ingest or by Regenerate. River runs lower numbers first.
+const EmbedPriorityOpened = 1
+
 // EmbedArgs computes SAM image embeddings for every frame of a clip.
 type EmbedArgs struct {
 	ClipID int64 `json:"clip_id"`
@@ -21,6 +25,7 @@ func (EmbedArgs) Kind() string { return "embed" }
 func (EmbedArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{
 		Queue:       EmbedQueue,
+		Priority:    EmbedPriorityOpened + 1,
 		MaxAttempts: 5,
 		UniqueOpts: river.UniqueOpts{
 			ByArgs: true,

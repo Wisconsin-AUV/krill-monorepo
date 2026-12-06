@@ -62,7 +62,11 @@ func (w *OrientWorker) Work(ctx context.Context, job *river.Job[taxonomy.OrientA
 		return fmt.Errorf("load label type: %w", err)
 	}
 	if job.Args.Check {
-		return w.check(ctx, job.ID, lt)
+		run := w.runCheck
+		if job.Args.Tracking {
+			run = w.runTrackingCheck
+		}
+		return w.check(ctx, job.ID, lt, run)
 	}
 	var pose *taxonomy.Pose
 	var rows []db.ListUnrotatedBoxesRow
@@ -103,9 +107,9 @@ func (w *OrientWorker) Work(ctx context.Context, job *river.Job[taxonomy.OrientA
 	return nil
 }
 
-// check fits keypoints to boxes labelers posed and records how far they land
-// in the check the job belongs to. The check fails with the job.
-func (w *OrientWorker) check(ctx context.Context, jobID int64, lt db.LabelType) error {
+// check runs the keypoint check the job belongs to, which fails with the
+// job.
+func (w *OrientWorker) check(ctx context.Context, jobID int64, lt db.LabelType, run func(context.Context, *db.Queries, int64, db.LabelType, int64) error) error {
 	q := db.New(w.pool)
 	c, err := q.GetRunningKeypointCheckByJob(ctx, jobID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -114,7 +118,7 @@ func (w *OrientWorker) check(ctx context.Context, jobID int64, lt db.LabelType) 
 	if err != nil {
 		return fmt.Errorf("load check: %w", err)
 	}
-	err = w.runCheck(ctx, q, jobID, lt, c.ID)
+	err = run(ctx, q, jobID, lt, c.ID)
 	if err != nil {
 		if ferr := q.FailKeypointCheck(context.WithoutCancel(ctx), db.FailKeypointCheckParams{ID: c.ID, Error: err.Error()}); ferr != nil {
 			slog.ErrorContext(ctx, "fail keypoint check", "id", c.ID, "err", ferr)
@@ -123,6 +127,8 @@ func (w *OrientWorker) check(ctx context.Context, jobID int64, lt db.LabelType) 
 	return err
 }
 
+// runCheck fits keypoints to boxes labelers posed and records how far they
+// land.
 func (w *OrientWorker) runCheck(ctx context.Context, q *db.Queries, jobID int64, lt db.LabelType, checkID int64) error {
 	pose, err := taxonomy.ParsePose(lt)
 	if err != nil {
@@ -140,7 +146,7 @@ func (w *OrientWorker) runCheck(ctx context.Context, q *db.Queries, jobID int64,
 	rows := make([]db.ListUnrotatedBoxesRow, len(posed))
 	for i, r := range posed {
 		rows[i] = db.ListUnrotatedBoxesRow{
-			ID: r.ID, FrameID: r.FrameID, FrameIdx: r.FrameIdx, VideoID: r.VideoID,
+			ID: r.ID, FrameID: r.FrameID, FrameIdx: r.FrameIdx, VideoID: r.VideoID, TimestampNs: r.TimestampNs,
 			X: r.X, Y: r.Y, Width: r.Width, Height: r.Height, UpdatedAt: r.UpdatedAt,
 		}
 	}
@@ -174,9 +180,10 @@ func (w *OrientWorker) fit(ctx context.Context, jobID int64, lt db.LabelType, po
 		return 0, err
 	}
 	frames := groupByFrame(rows)
+	down := newGravities(w.store)
 	for start := 0; start < len(frames); start += orientChunk {
 		chunk := frames[start:min(start+orientChunk, len(frames))]
-		if err := w.orient(ctx, jobID, lt.ID, ref, pose, chunk, check); err != nil {
+		if err := w.orient(ctx, jobID, lt.ID, ref, pose, chunk, check, down); err != nil {
 			return 0, err
 		}
 	}
@@ -196,7 +203,7 @@ func groupByFrame(rows []db.ListUnrotatedBoxesRow) [][]db.ListUnrotatedBoxesRow 
 	return out
 }
 
-func (w *OrientWorker) orient(ctx context.Context, jobID, labelTypeID int64, ref string, pose *taxonomy.Pose, frames [][]db.ListUnrotatedBoxesRow, check *keypointCheck) error {
+func (w *OrientWorker) orient(ctx context.Context, jobID, labelTypeID int64, ref string, pose *taxonomy.Pose, frames [][]db.ListUnrotatedBoxesRow, check *keypointCheck, down *gravities) error {
 	id := w.dispatcher.nextID()
 	msg := &krillv1.OrientTask{Id: id, ReferenceUrl: ref, Frames: make([]*krillv1.OrientFrame, len(frames))}
 	if pose != nil {
@@ -210,7 +217,11 @@ func (w *OrientWorker) orient(ctx context.Context, jobID, labelTypeID int64, ref
 		if err != nil {
 			return err
 		}
-		of := &krillv1.OrientFrame{Frame: &krillv1.TaskFrame{Id: f.FrameID, Url: url}, Boxes: make([]*krillv1.OrientBox, len(rows))}
+		gravity, err := down.at(ctx, f.VideoID, f.TimestampNs)
+		if err != nil {
+			return err
+		}
+		of := &krillv1.OrientFrame{Frame: &krillv1.TaskFrame{Id: f.FrameID, Url: url}, Boxes: make([]*krillv1.OrientBox, len(rows)), Gravity: gravity}
 		for j, r := range rows {
 			of.Boxes[j] = &krillv1.OrientBox{AnnotationId: r.ID, Box: &krillv1.Box{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height}}
 			boxes.updatedAt[r.ID] = r.UpdatedAt

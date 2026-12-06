@@ -29,12 +29,14 @@ const (
 	ReasonFlagged     Reason = "flagged"
 	ReasonLowAccuracy Reason = "low_accuracy"
 	ReasonDrift       Reason = "drift"
+	ReasonSize        Reason = "size"
 )
 
 var reasons = map[Reason]krillv1.ReviewReason{
 	ReasonFlagged:     krillv1.ReviewReason_REVIEW_REASON_FLAGGED,
 	ReasonLowAccuracy: krillv1.ReviewReason_REVIEW_REASON_LOW_ACCURACY,
 	ReasonDrift:       krillv1.ReviewReason_REVIEW_REASON_DRIFT,
+	ReasonSize:        krillv1.ReviewReason_REVIEW_REASON_SIZE,
 }
 
 var resolutions = map[krillv1.ReviewResolution]string{
@@ -47,6 +49,17 @@ var resolutions = map[krillv1.ReviewResolution]string{
 // returns the frame's open review. userID is who queued it, or uuid.Nil when
 // it was queued automatically.
 func Enqueue(ctx context.Context, q *db.Queries, frameID int64, reason Reason, userID uuid.UUID) (*krillv1.Review, error) {
+	return enqueue(ctx, q, frameID, reason, userID, "")
+}
+
+// EnqueueDetail puts the frame in review automatically, saying what a
+// reviewer should look at, unless it already has an open review, and
+// returns the frame's open review.
+func EnqueueDetail(ctx context.Context, q *db.Queries, frameID int64, reason Reason, detail string) (*krillv1.Review, error) {
+	return enqueue(ctx, q, frameID, reason, uuid.Nil, detail)
+}
+
+func enqueue(ctx context.Context, q *db.Queries, frameID int64, reason Reason, userID uuid.UUID, detail string) (*krillv1.Review, error) {
 	if _, ok := reasons[reason]; !ok {
 		return nil, fmt.Errorf("unknown review reason %q", reason)
 	}
@@ -54,6 +67,7 @@ func Enqueue(ctx context.Context, q *db.Queries, frameID int64, reason Reason, u
 		FrameID:   frameID,
 		Reason:    string(reason),
 		CreatedBy: pgtype.UUID{Bytes: userID, Valid: userID != uuid.Nil},
+		Detail:    detail,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("enqueue review of frame %d: %w", frameID, err)
@@ -128,7 +142,7 @@ func (s *Service) ListReviews(ctx context.Context, req *krillv1.ListReviewsReque
 		}
 		out[i] = &krillv1.ReviewItem{
 			Review: toProto(db.ListClipOpenReviewsRow{
-				ID: r.ID, FrameID: r.FrameID, Reason: r.Reason, CreatedAt: r.CreatedAt,
+				ID: r.ID, FrameID: r.FrameID, Reason: r.Reason, CreatedAt: r.CreatedAt, Detail: r.Detail,
 				CreatorID: r.CreatorID, CreatorName: r.CreatorName, CreatorUsername: r.CreatorUsername,
 				CreatorRole: r.CreatorRole, CreatorCreatedAt: r.CreatorCreatedAt,
 			}),
@@ -216,6 +230,7 @@ func toProto(r db.ListClipOpenReviewsRow) *krillv1.Review {
 		Reason:    reasons[Reason(r.Reason)],
 		CreatedBy: profile(r.CreatorID, r.CreatorName, r.CreatorUsername, r.CreatorRole, r.CreatorCreatedAt),
 		CreatedAt: timestamppb.New(r.CreatedAt.Time),
+		Detail:    r.Detail,
 	}
 }
 

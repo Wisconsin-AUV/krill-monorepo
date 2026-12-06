@@ -101,6 +101,10 @@ func (q *Queries) ListContentJobs(ctx context.Context, since pgtype.Timestamptz)
 const listContentVideos = `-- name: ListContentVideos :many
 SELECT
     v.id, v.name, v.status, v.error, v.ingest_progress, v.extract_fps, v.fps, v.frame_count, v.created_at,
+    v.camera_serial,
+    coalesce((SELECT pv.version FROM camera_profile_versions pv WHERE pv.id = v.camera_profile_version_id), 0)::int AS camera_profile_version,
+    coalesce((SELECT max(pv.version) FROM camera_profile_versions pv WHERE pv.serial = v.camera_serial), 0)::int AS latest_camera_profile_version,
+    coalesce((SELECT pv.version FROM camera_profile_versions pv WHERE pv.id = v.recorrect_version_id), 0)::int AS recorrect_version,
     count(c.id)::int AS clip_count,
     count(c.id) FILTER (WHERE c.embedded_at IS NOT NULL)::int AS embedded_clip_count,
     count(c.id) FILTER (WHERE c.embedded_at IS NOT NULL AND c.embed_model = $1::text)::int AS current_clip_count,
@@ -120,20 +124,24 @@ ORDER BY v.created_at DESC, v.id DESC
 `
 
 type ListContentVideosRow struct {
-	ID                int64              `json:"id"`
-	Name              string             `json:"name"`
-	Status            string             `json:"status"`
-	Error             string             `json:"error"`
-	IngestProgress    float32            `json:"ingest_progress"`
-	ExtractFps        float64            `json:"extract_fps"`
-	Fps               float64            `json:"fps"`
-	FrameCount        int32              `json:"frame_count"`
-	CreatedAt         pgtype.Timestamptz `json:"created_at"`
-	ClipCount         int32              `json:"clip_count"`
-	EmbeddedClipCount int32              `json:"embedded_clip_count"`
-	CurrentClipCount  int32              `json:"current_clip_count"`
-	LabeledFrameCount int32              `json:"labeled_frame_count"`
-	BoxCount          int32              `json:"box_count"`
+	ID                         int64              `json:"id"`
+	Name                       string             `json:"name"`
+	Status                     string             `json:"status"`
+	Error                      string             `json:"error"`
+	IngestProgress             float32            `json:"ingest_progress"`
+	ExtractFps                 float64            `json:"extract_fps"`
+	Fps                        float64            `json:"fps"`
+	FrameCount                 int32              `json:"frame_count"`
+	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
+	CameraSerial               pgtype.Text        `json:"camera_serial"`
+	CameraProfileVersion       int32              `json:"camera_profile_version"`
+	LatestCameraProfileVersion int32              `json:"latest_camera_profile_version"`
+	RecorrectVersion           int32              `json:"recorrect_version"`
+	ClipCount                  int32              `json:"clip_count"`
+	EmbeddedClipCount          int32              `json:"embedded_clip_count"`
+	CurrentClipCount           int32              `json:"current_clip_count"`
+	LabeledFrameCount          int32              `json:"labeled_frame_count"`
+	BoxCount                   int32              `json:"box_count"`
 }
 
 func (q *Queries) ListContentVideos(ctx context.Context, model string) ([]ListContentVideosRow, error) {
@@ -155,6 +163,10 @@ func (q *Queries) ListContentVideos(ctx context.Context, model string) ([]ListCo
 			&i.Fps,
 			&i.FrameCount,
 			&i.CreatedAt,
+			&i.CameraSerial,
+			&i.CameraProfileVersion,
+			&i.LatestCameraProfileVersion,
+			&i.RecorrectVersion,
 			&i.ClipCount,
 			&i.EmbeddedClipCount,
 			&i.CurrentClipCount,
@@ -217,9 +229,63 @@ func (q *Queries) ListEmbedClips(ctx context.Context, arg ListEmbedClipsParams) 
 	return items, nil
 }
 
+const listEmbeddingDeleteClips = `-- name: ListEmbeddingDeleteClips :many
+SELECT c.id, c.video_id, v.name AS video_name, c.start_frame, c.frame_count,
+    (c.embedded_at IS NOT NULL)::bool AS embedded
+FROM clips c
+JOIN videos v ON v.id = c.video_id
+WHERE v.deleted_at IS NULL
+    AND (c.video_id = ANY($1::bigint[]) OR (c.id = ANY($2::bigint[]) AND c.deleted_at IS NULL))
+ORDER BY v.id, c.start_frame
+`
+
+type ListEmbeddingDeleteClipsParams struct {
+	VideoIds []int64 `json:"video_ids"`
+	ClipIds  []int64 `json:"clip_ids"`
+}
+
+type ListEmbeddingDeleteClipsRow struct {
+	ID         int64  `json:"id"`
+	VideoID    int64  `json:"video_id"`
+	VideoName  string `json:"video_name"`
+	StartFrame int32  `json:"start_frame"`
+	FrameCount int32  `json:"frame_count"`
+	Embedded   bool   `json:"embedded"`
+}
+
+// Clips whose embeddings deleting them from the given videos and clips
+// removes. A video's include those in the trash, whose embeddings stay in
+// storage too.
+func (q *Queries) ListEmbeddingDeleteClips(ctx context.Context, arg ListEmbeddingDeleteClipsParams) ([]ListEmbeddingDeleteClipsRow, error) {
+	rows, err := q.db.Query(ctx, listEmbeddingDeleteClips, arg.VideoIds, arg.ClipIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEmbeddingDeleteClipsRow
+	for rows.Next() {
+		var i ListEmbeddingDeleteClipsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VideoID,
+			&i.VideoName,
+			&i.StartFrame,
+			&i.FrameCount,
+			&i.Embedded,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReextractStats = `-- name: ListReextractStats :many
 SELECT
-    v.id, v.name, v.status, v.extract_fps,
+    v.id, v.name, v.status, v.extract_fps, v.recorrect_version_id IS NOT NULL AS recorrecting,
     (SELECT count(*) FROM frames f WHERE f.video_id = v.id AND f.status <> 'unlabeled')::int AS labeled_frame_count,
     (SELECT count(*) FROM tracks t JOIN clips c ON c.id = t.clip_id WHERE c.video_id = v.id)::int AS track_count,
     (SELECT count(*) FROM annotations a JOIN frames f ON f.id = a.frame_id WHERE f.video_id = v.id)::int AS box_count,
@@ -235,16 +301,17 @@ ORDER BY v.id
 `
 
 type ListReextractStatsRow struct {
-	ID                int64   `json:"id"`
-	Name              string  `json:"name"`
-	Status            string  `json:"status"`
-	ExtractFps        float64 `json:"extract_fps"`
-	LabeledFrameCount int32   `json:"labeled_frame_count"`
-	TrackCount        int32   `json:"track_count"`
-	BoxCount          int32   `json:"box_count"`
-	GoldFrameCount    int32   `json:"gold_frame_count"`
-	OpenReviewCount   int32   `json:"open_review_count"`
-	ClaimCount        int32   `json:"claim_count"`
+	ID                int64       `json:"id"`
+	Name              string      `json:"name"`
+	Status            string      `json:"status"`
+	ExtractFps        float64     `json:"extract_fps"`
+	Recorrecting      interface{} `json:"recorrecting"`
+	LabeledFrameCount int32       `json:"labeled_frame_count"`
+	TrackCount        int32       `json:"track_count"`
+	BoxCount          int32       `json:"box_count"`
+	GoldFrameCount    int32       `json:"gold_frame_count"`
+	OpenReviewCount   int32       `json:"open_review_count"`
+	ClaimCount        int32       `json:"claim_count"`
 }
 
 // What re-extracting each video throws away. Ingest replaces every clip,
@@ -263,6 +330,7 @@ func (q *Queries) ListReextractStats(ctx context.Context, ids []int64) ([]ListRe
 			&i.Name,
 			&i.Status,
 			&i.ExtractFps,
+			&i.Recorrecting,
 			&i.LabeledFrameCount,
 			&i.TrackCount,
 			&i.BoxCount,

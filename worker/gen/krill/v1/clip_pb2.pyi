@@ -10,7 +10,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class Frame(_message.Message):
-    __slots__ = ("id", "index", "timestamp_ms", "url", "status", "gold", "review")
+    __slots__ = ("id", "index", "timestamp_ms", "url", "status", "gold", "review", "angular_rate", "blurry")
     ID_FIELD_NUMBER: _ClassVar[int]
     INDEX_FIELD_NUMBER: _ClassVar[int]
     TIMESTAMP_MS_FIELD_NUMBER: _ClassVar[int]
@@ -18,6 +18,8 @@ class Frame(_message.Message):
     STATUS_FIELD_NUMBER: _ClassVar[int]
     GOLD_FIELD_NUMBER: _ClassVar[int]
     REVIEW_FIELD_NUMBER: _ClassVar[int]
+    ANGULAR_RATE_FIELD_NUMBER: _ClassVar[int]
+    BLURRY_FIELD_NUMBER: _ClassVar[int]
     id: int
     index: int
     timestamp_ms: int
@@ -25,7 +27,9 @@ class Frame(_message.Message):
     status: _annotation_pb2.FrameStatus
     gold: bool
     review: _review_pb2.Review
-    def __init__(self, id: _Optional[int] = ..., index: _Optional[int] = ..., timestamp_ms: _Optional[int] = ..., url: _Optional[str] = ..., status: _Optional[_Union[_annotation_pb2.FrameStatus, str]] = ..., gold: _Optional[bool] = ..., review: _Optional[_Union[_review_pb2.Review, _Mapping]] = ...) -> None: ...
+    angular_rate: float
+    blurry: bool
+    def __init__(self, id: _Optional[int] = ..., index: _Optional[int] = ..., timestamp_ms: _Optional[int] = ..., url: _Optional[str] = ..., status: _Optional[_Union[_annotation_pb2.FrameStatus, str]] = ..., gold: _Optional[bool] = ..., review: _Optional[_Union[_review_pb2.Review, _Mapping]] = ..., angular_rate: _Optional[float] = ..., blurry: _Optional[bool] = ...) -> None: ...
 
 class GetClipRequest(_message.Message):
     __slots__ = ("id",)
@@ -62,3 +66,15 @@ class DeleteClipRequest(_message.Message):
 class DeleteClipResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
+
+class EmbedClipRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: int
+    def __init__(self, id: _Optional[int] = ...) -> None: ...
+
+class EmbedClipResponse(_message.Message):
+    __slots__ = ("embedding",)
+    EMBEDDING_FIELD_NUMBER: _ClassVar[int]
+    embedding: bool
+    def __init__(self, embedding: _Optional[bool] = ...) -> None: ...

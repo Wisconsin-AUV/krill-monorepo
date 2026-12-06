@@ -49,6 +49,8 @@ const jobKinds: Record<string, string> = {
   ingest: 'Ingest',
   distractor: 'Distractor',
   embed: 'Embedding',
+  depth: 'Depth',
+  box_size: 'Box sizes',
   track: 'Tracking',
   exemplar: 'Similar objects',
   export: 'Export',
@@ -61,6 +63,8 @@ const jobKinds: Record<string, string> = {
   storage_cleanup: 'Storage cleanup',
   purge_objects: 'Delete files',
   auto_purge_trash: 'Empty old trash',
+  cap_embeddings: 'Embedding cap',
+  flag_blurry_frames: 'Flag blurry frames',
 }
 
 const states: { state: JobState; param: string; label: string; color: BadgeColor }[] = [

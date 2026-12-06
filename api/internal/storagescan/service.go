@@ -20,6 +20,7 @@ import (
 	"github.com/wauv/krill/api/internal/audit"
 	"github.com/wauv/krill/api/internal/auth"
 	"github.com/wauv/krill/api/internal/db"
+	"github.com/wauv/krill/api/internal/embedding"
 	"github.com/wauv/krill/api/internal/rpc"
 )
 
@@ -33,10 +34,32 @@ type Service struct {
 	pool *pgxpool.Pool
 	q    *db.Queries
 	jobs *river.Client[pgx.Tx]
+	// store and embedCap report embedding usage against the cap when set.
+	store    embedding.Objects
+	embedCap func() int64
 }
 
 func NewService(pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) *Service {
 	return &Service{pool: pool, q: db.New(pool), jobs: jobs}
+}
+
+// WithEmbeddings has the report include what embeddings take against
+// embedCap, the live cap in bytes.
+func (s *Service) WithEmbeddings(store embedding.Objects, embedCap func() int64) *Service {
+	s.store = store
+	s.embedCap = embedCap
+	return s
+}
+
+func (s *Service) embeddings(ctx context.Context) (*krillv1.EmbeddingUsage, error) {
+	if s.store == nil {
+		return nil, nil
+	}
+	u, err := embedding.MeasureUsage(ctx, s.pool, s.store)
+	if err != nil {
+		return nil, rpc.Internal(err, "measure embeddings")
+	}
+	return &krillv1.EmbeddingUsage{Bytes: bytes(u.Bytes), Clips: u.Clips, CapBytes: bytes(s.embedCap())}, nil
 }
 
 var jobStatuses = map[string]krillv1.JobStatus{
@@ -70,14 +93,18 @@ func bytes(n int64) uint64 {
 }
 
 func (s *Service) GetStorageReport(ctx context.Context, _ *krillv1.GetStorageReportRequest) (*krillv1.GetStorageReportResponse, error) {
+	embeddings, err := s.embeddings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &krillv1.GetStorageReportResponse{Embeddings: embeddings}
 	latest, err := s.q.GetLatestStorageScanID(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return &krillv1.GetStorageReportResponse{}, nil
+		return out, nil
 	}
 	if err != nil {
 		return nil, rpc.Internal(err, "find latest scan")
 	}
-	out := &krillv1.GetStorageReportResponse{}
 	if out.Scan, err = s.scan(ctx, latest); err != nil {
 		return nil, err
 	}

@@ -1,12 +1,13 @@
 [project]
 name = "krill-worker"
-version = "0.10.0"
+version = "0.11.0"
 description = "GPU worker for the Krill labeling tool: SAM, YOLO, and classic CV pre-labelers."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "numpy>=1.26",
-    "opencv-python-headless>=4.10",
+    # contrib for the WLS disparity filter that depth uses.
+    "opencv-contrib-python-headless>=4.10",
     "protobuf>=5.28",
     "psutil>=6.0",
 ]
@@ -40,7 +41,7 @@ packages = ["src/krill_worker", "gen/krill"]
 
 [tool.uv]
 # Ultralytics asks for the GUI build of OpenCV, which would fight the headless
-# build over the cv2 module.
+# contrib build over the cv2 module.
 override-dependencies = ["opencv-python; sys_platform == 'never'"]
 
 [tool.ruff]

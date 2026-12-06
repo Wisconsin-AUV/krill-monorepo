@@ -14,6 +14,7 @@ import {
   SparklesIcon,
   StarIcon,
   TrashIcon,
+  ViewfinderCircleIcon,
 } from '@heroicons/react/20/solid'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -82,6 +83,7 @@ import {
   verifiedBoxes,
   type Verdict,
 } from '@/labeling/trialMatch'
+import { useEmbedClip } from '@/labeling/useEmbedClip'
 import { idKey, useLabelStore } from '@/labeling/useLabelStore'
 import { useTrackingPoll } from '@/labeling/useTrackingPoll'
 import { useTrialPoll } from '@/labeling/useTrialPoll'
@@ -90,6 +92,7 @@ import { ShortcutsDialog } from '@/workspace/ShortcutsDialog'
 import { Timeline } from '@/workspace/Timeline'
 import { navigationShortcuts, viewShortcuts } from '@/workspace/shortcuts'
 import { useHotkeys } from '@/workspace/useHotkeys'
+import { useDepth } from '@/workspace/useDepth'
 import { usePlayback } from '@/workspace/usePlayback'
 import { usePrefetchNeighbours } from '@/workspace/usePrefetchNeighbours'
 import { fitView, useWorkspaceStore } from '@/workspace/useWorkspaceStore'
@@ -215,6 +218,7 @@ export function ClipPage() {
   const { data: typeData } = useQuery(LabelService.method.listLabelTypes, {})
   useClipState(data, switching)
   useTrackingPoll(switching ? undefined : data?.clip?.id)
+  const embedding = useEmbedClip(switching ? undefined : data?.clip?.id)
   useTrialPoll(trialId, switching ? undefined : data?.clip?.id)
   usePlayback(data?.video?.fps ?? 0)
 
@@ -255,6 +259,9 @@ export function ClipPage() {
   }, [compareParam, trialLoaded, setParams])
   const corrected = useUIStore((s) => s.displayCorrection)
   const toggleCorrected = useUIStore((s) => s.toggleDisplayCorrection)
+  const showDistance = useUIStore((s) => s.showDistance)
+  const toggleDistance = useUIStore((s) => s.toggleShowDistance)
+  const depth = useDepth(data?.video?.id, showDistance)
 
   const canReview = useCan(Permission.REVIEW_LABELS)
   const [takenClipId, setTakenClipId] = useState<bigint>()
@@ -522,6 +529,7 @@ export function ClipPage() {
           p: () => setPlaying(!playing),
           f: fit,
           v: toggleCorrected,
+          z: () => depth.available && toggleDistance(),
           '[': () => goClip(data?.previousClipId),
           ']': () => goClip(data?.nextClipId),
           n: nextFromQueue,
@@ -637,9 +645,17 @@ export function ClipPage() {
       <NavbarSpacer />
       <NavbarSection>
         {otherLabeler && <Badge color="amber">{otherLabeler} is labeling this</Badge>}
+        {embedding && (
+          <span
+            className="text-xs text-zinc-500 max-md:hidden dark:text-zinc-400"
+            title="The GPU worker is embedding this clip's frames. Tracking works meanwhile, a little slower."
+          >
+            Embedding…
+          </span>
+        )}
         <SaveIndicator />
         {openReview && (
-          <Badge color={reasons[openReview.reason].color}>
+          <Badge color={reasons[openReview.reason].color} title={openReview.detail || undefined}>
             <FlagIcon className="size-3" />
             {reasons[openReview.reason].label}
           </Badge>
@@ -734,6 +750,19 @@ export function ClipPage() {
         >
           <SparklesIcon data-slot="icon" className={corrected ? 'fill-sky-400!' : undefined} />
         </NavbarItem>
+        {depth.available && (
+          <NavbarItem
+            aria-label="Distance"
+            aria-pressed={showDistance}
+            title="Distance (Z)"
+            onClick={toggleDistance}
+          >
+            <ViewfinderCircleIcon
+              data-slot="icon"
+              className={showDistance ? 'fill-sky-400!' : undefined}
+            />
+          </NavbarItem>
+        )}
         <NavbarItem aria-label="Fit to screen" title="Fit to screen (F)" onClick={fit}>
           <span className="min-w-10 text-center tabular-nums">{zoomPct}%</span>
         </NavbarItem>
@@ -793,6 +822,7 @@ export function ClipPage() {
               types={types}
               drift={review.drift}
               overlay={<TrialLayer types={types} />}
+              depth={showDistance && depth.available ? depth : undefined}
             />
             {switching && (
               <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/40">
@@ -804,6 +834,7 @@ export function ClipPage() {
             tracks={tracks}
             types={types}
             unconfirmed={review.unconfirmed}
+            eyes={review.eyes}
             top={
               showTrials && (
                 <TrialPanel

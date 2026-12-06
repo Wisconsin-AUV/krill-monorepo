@@ -51,6 +51,11 @@ func (s *Service) ListContentVideos(ctx context.Context, _ *krillv1.ListContentV
 			LabeledFrameCount: r.LabeledFrameCount,
 			BoxCount:          r.BoxCount,
 			CreatedAt:         ts(r.CreatedAt),
+
+			CameraSerial:               r.CameraSerial.String,
+			CameraProfileVersion:       r.CameraProfileVersion,
+			LatestCameraProfileVersion: r.LatestCameraProfileVersion,
+			RecorrectVersion:           r.RecorrectVersion,
 		}
 	}
 	return out, nil
@@ -91,6 +96,8 @@ func (s *Service) ListContentClips(ctx context.Context, req *krillv1.ListContent
 		}
 		if r.EmbeddedAt.Valid {
 			c.EmbedModel = r.EmbedModel
+			c.EmbeddedAt = ts(r.EmbeddedAt)
+			c.EmbeddingsUsedAt = ts(r.EmbeddingsUsedAt)
 		}
 		if r.ClaimantID.Valid {
 			c.Claimant = auth.PublicProfile(r.ClaimantID.Bytes, r.ClaimantName.String, r.ClaimantUsername.String, r.ClaimantRole.String, r.ClaimantCreatedAt)
@@ -115,10 +122,12 @@ func impact(r db.ListReextractStatsRow) *krillv1.ReextractImpact {
 		OpenReviewCount:   r.OpenReviewCount,
 		ClaimCount:        r.ClaimCount,
 	}
-	switch r.Status {
-	case "uploading":
+	switch {
+	case r.Status == "uploading":
 		out.Blocked = "Not uploaded"
-	case "queued", "processing":
+	case r.Recorrecting:
+		out.Blocked = "Re-correcting"
+	case r.Status == "queued", r.Status == "processing":
 		out.Blocked = "Already extracting"
 	}
 	return out

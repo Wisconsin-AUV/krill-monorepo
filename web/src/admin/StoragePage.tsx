@@ -1,7 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { ArrowPathIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/16/solid'
-import { ArchiveBoxIcon } from '@heroicons/react/20/solid'
+import { ArchiveBoxIcon, CubeTransparentIcon } from '@heroicons/react/20/solid'
 import { clsx } from 'clsx'
 import { useState } from 'react'
 import { ConfirmAlert } from '@/components/ConfirmAlert'
@@ -12,6 +12,7 @@ import { Callout, QueryError } from '@/components/ui/Callout'
 import { Heading, Subheading } from '@/components/ui/Heading'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
+import { TextLink } from '@/components/ui/Text'
 import {
   Table,
   TableBody,
@@ -21,6 +22,7 @@ import {
   TableRow,
 } from '@/components/ui/Table'
 import {
+  type EmbeddingUsage,
   JobStatus,
   ObjectKind,
   type ObjectCategory,
@@ -50,6 +52,44 @@ const kindNames: Record<ObjectKind, string> = {
 
 const muted = 'text-zinc-500 dark:text-zinc-400'
 const bytes = (n: bigint) => formatBytes(Number(n))
+
+function Embeddings({ usage }: { usage: EmbeddingUsage }) {
+  const used = Number(usage.bytes)
+  const cap = Number(usage.capBytes)
+  const over = cap > 0 && used > cap
+  return (
+    <section className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl p-6 ring-1 ring-zinc-950/10 dark:ring-white/10">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-zinc-950/5 dark:bg-white/5">
+        <CubeTransparentIcon className="size-5 fill-zinc-500 dark:fill-zinc-400" />
+      </div>
+      <div className="min-w-48 flex-1">
+        <h2 className="text-base/7 font-semibold text-zinc-950 sm:text-sm/6 dark:text-white">
+          Embeddings
+        </h2>
+        <p className={clsx('text-sm/6', muted)}>
+          {cap > 0
+            ? 'When an embed job finishes over the cap, the least recently used clips lose theirs. Clips used in the last 24 hours keep them.'
+            : 'No cap.'}{' '}
+          <TextLink to="/admin/settings">Settings</TextLink>
+        </p>
+      </div>
+      <div className="w-full sm:w-80">
+        <p className="flex items-baseline justify-between gap-2 text-sm/6 tabular-nums">
+          <span>
+            <span className="font-semibold text-zinc-950 dark:text-white">{formatBytes(used)}</span>
+            {cap > 0 && <span className={muted}> of {formatBytes(cap)}</span>}
+          </span>
+          <span className={over ? 'text-amber-700 dark:text-amber-400' : muted}>
+            {over ? 'Over the cap' : plural(usage.clips, 'clip')}
+          </span>
+        </p>
+        {cap > 0 && (
+          <Meter label="Embeddings against the cap" value={used / cap} className="mt-2" />
+        )}
+      </div>
+    </section>
+  )
+}
 
 function Categories({ categories }: { categories: ObjectCategory[] }) {
   const total = categories.reduce((sum, c) => sum + Number(c.bytes), 0)
@@ -363,6 +403,7 @@ export function StoragePage() {
         <QueryError title="Could not load storage" error={error} className="mt-8" />
       ) : (
         <>
+          {data.embeddings && <Embeddings usage={data.embeddings} />}
           {latest?.status === JobStatus.FAILED && (
             <Callout title="Scan failed" className="mt-8">
               {latest.error}

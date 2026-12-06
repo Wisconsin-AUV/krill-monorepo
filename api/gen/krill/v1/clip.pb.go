@@ -33,7 +33,13 @@ type Frame struct {
 	// Only set for callers who can review labels.
 	Gold bool `protobuf:"varint,6,opt,name=gold,proto3" json:"gold,omitempty"`
 	// The frame's open review, if it has one.
-	Review        *Review `protobuf:"bytes,7,opt,name=review,proto3" json:"review,omitempty"`
+	Review *Review `protobuf:"bytes,7,opt,name=review,proto3" json:"review,omitempty"`
+	// How fast the camera turned while it captured the frame, in degrees per
+	// second, from its gyro. Unset for cameras without one.
+	AngularRate *float32 `protobuf:"fixed32,8,opt,name=angular_rate,json=angularRate,proto3,oneof" json:"angular_rate,omitempty"`
+	// The camera turned fast enough to blur the frame. Tracking doesn't anchor
+	// to keypoints labeled on it, and exports can leave it out.
+	Blurry        bool `protobuf:"varint,9,opt,name=blurry,proto3" json:"blurry,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -115,6 +121,20 @@ func (x *Frame) GetReview() *Review {
 		return x.Review
 	}
 	return nil
+}
+
+func (x *Frame) GetAngularRate() float32 {
+	if x != nil && x.AngularRate != nil {
+		return *x.AngularRate
+	}
+	return 0
+}
+
+func (x *Frame) GetBlurry() bool {
+	if x != nil {
+		return x.Blurry
+	}
+	return false
 }
 
 type GetClipRequest struct {
@@ -343,11 +363,101 @@ func (*DeleteClipResponse) Descriptor() ([]byte, []int) {
 	return file_krill_v1_clip_proto_rawDescGZIP(), []int{4}
 }
 
+type EmbedClipRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbedClipRequest) Reset() {
+	*x = EmbedClipRequest{}
+	mi := &file_krill_v1_clip_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbedClipRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbedClipRequest) ProtoMessage() {}
+
+func (x *EmbedClipRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_clip_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbedClipRequest.ProtoReflect.Descriptor instead.
+func (*EmbedClipRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_clip_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *EmbedClipRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type EmbedClipResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An embed job for the clip is queued or running. Tracking works meanwhile,
+	// encoding each frame on the GPU worker.
+	Embedding     bool `protobuf:"varint,1,opt,name=embedding,proto3" json:"embedding,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbedClipResponse) Reset() {
+	*x = EmbedClipResponse{}
+	mi := &file_krill_v1_clip_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbedClipResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbedClipResponse) ProtoMessage() {}
+
+func (x *EmbedClipResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_clip_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbedClipResponse.ProtoReflect.Descriptor instead.
+func (*EmbedClipResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_clip_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *EmbedClipResponse) GetEmbedding() bool {
+	if x != nil {
+		return x.Embedding
+	}
+	return false
+}
+
 var File_krill_v1_clip_proto protoreflect.FileDescriptor
 
 const file_krill_v1_clip_proto_rawDesc = "" +
 	"\n" +
-	"\x13krill/v1/clip.proto\x12\bkrill.v1\x1a\x19krill/v1/annotation.proto\x1a\x15krill/v1/review.proto\x1a\x14krill/v1/video.proto\"\xcf\x01\n" +
+	"\x13krill/v1/clip.proto\x12\bkrill.v1\x1a\x19krill/v1/annotation.proto\x1a\x15krill/v1/review.proto\x1a\x14krill/v1/video.proto\"\xa0\x02\n" +
 	"\x05Frame\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05index\x18\x02 \x01(\x05R\x05index\x12!\n" +
@@ -355,7 +465,10 @@ const file_krill_v1_clip_proto_rawDesc = "" +
 	"\x03url\x18\x04 \x01(\tR\x03url\x12-\n" +
 	"\x06status\x18\x05 \x01(\x0e2\x15.krill.v1.FrameStatusR\x06status\x12\x12\n" +
 	"\x04gold\x18\x06 \x01(\bR\x04gold\x12(\n" +
-	"\x06review\x18\a \x01(\v2\x10.krill.v1.ReviewR\x06review\" \n" +
+	"\x06review\x18\a \x01(\v2\x10.krill.v1.ReviewR\x06review\x12&\n" +
+	"\fangular_rate\x18\b \x01(\x02H\x00R\vangularRate\x88\x01\x01\x12\x16\n" +
+	"\x06blurry\x18\t \x01(\bR\x06blurryB\x0f\n" +
+	"\r_angular_rate\" \n" +
 	"\x0eGetClipRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"\xe0\x02\n" +
 	"\x0fGetClipResponse\x12%\n" +
@@ -370,11 +483,16 @@ const file_krill_v1_clip_proto_rawDesc = "" +
 	"\x12tracking_track_ids\x18\b \x03(\x03R\x10trackingTrackIds\"#\n" +
 	"\x11DeleteClipRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"\x14\n" +
-	"\x12DeleteClipResponse2\x9a\x01\n" +
+	"\x12DeleteClipResponse\"\"\n" +
+	"\x10EmbedClipRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"1\n" +
+	"\x11EmbedClipResponse\x12\x1c\n" +
+	"\tembedding\x18\x01 \x01(\bR\tembedding2\xe2\x01\n" +
 	"\vClipService\x12@\n" +
 	"\aGetClip\x12\x18.krill.v1.GetClipRequest\x1a\x19.krill.v1.GetClipResponse\"\x00\x12I\n" +
 	"\n" +
-	"DeleteClip\x12\x1b.krill.v1.DeleteClipRequest\x1a\x1c.krill.v1.DeleteClipResponse\"\x00B\x8a\x01\n" +
+	"DeleteClip\x12\x1b.krill.v1.DeleteClipRequest\x1a\x1c.krill.v1.DeleteClipResponse\"\x00\x12F\n" +
+	"\tEmbedClip\x12\x1a.krill.v1.EmbedClipRequest\x1a\x1b.krill.v1.EmbedClipResponse\"\x00B\x8a\x01\n" +
 	"\fcom.krill.v1B\tClipProtoP\x01Z.github.com/wauv/krill/api/gen/krill/v1;krillv1\xa2\x02\x03KXX\xaa\x02\bKrill.V1\xca\x02\bKrill\\V1\xe2\x02\x14Krill\\V1\\GPBMetadata\xea\x02\tKrill::V1b\x06proto3"
 
 var (
@@ -389,34 +507,38 @@ func file_krill_v1_clip_proto_rawDescGZIP() []byte {
 	return file_krill_v1_clip_proto_rawDescData
 }
 
-var file_krill_v1_clip_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_krill_v1_clip_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_krill_v1_clip_proto_goTypes = []any{
 	(*Frame)(nil),              // 0: krill.v1.Frame
 	(*GetClipRequest)(nil),     // 1: krill.v1.GetClipRequest
 	(*GetClipResponse)(nil),    // 2: krill.v1.GetClipResponse
 	(*DeleteClipRequest)(nil),  // 3: krill.v1.DeleteClipRequest
 	(*DeleteClipResponse)(nil), // 4: krill.v1.DeleteClipResponse
-	(FrameStatus)(0),           // 5: krill.v1.FrameStatus
-	(*Review)(nil),             // 6: krill.v1.Review
-	(*Video)(nil),              // 7: krill.v1.Video
-	(*Clip)(nil),               // 8: krill.v1.Clip
-	(*Track)(nil),              // 9: krill.v1.Track
-	(*Annotation)(nil),         // 10: krill.v1.Annotation
+	(*EmbedClipRequest)(nil),   // 5: krill.v1.EmbedClipRequest
+	(*EmbedClipResponse)(nil),  // 6: krill.v1.EmbedClipResponse
+	(FrameStatus)(0),           // 7: krill.v1.FrameStatus
+	(*Review)(nil),             // 8: krill.v1.Review
+	(*Video)(nil),              // 9: krill.v1.Video
+	(*Clip)(nil),               // 10: krill.v1.Clip
+	(*Track)(nil),              // 11: krill.v1.Track
+	(*Annotation)(nil),         // 12: krill.v1.Annotation
 }
 var file_krill_v1_clip_proto_depIdxs = []int32{
-	5,  // 0: krill.v1.Frame.status:type_name -> krill.v1.FrameStatus
-	6,  // 1: krill.v1.Frame.review:type_name -> krill.v1.Review
-	7,  // 2: krill.v1.GetClipResponse.video:type_name -> krill.v1.Video
-	8,  // 3: krill.v1.GetClipResponse.clip:type_name -> krill.v1.Clip
+	7,  // 0: krill.v1.Frame.status:type_name -> krill.v1.FrameStatus
+	8,  // 1: krill.v1.Frame.review:type_name -> krill.v1.Review
+	9,  // 2: krill.v1.GetClipResponse.video:type_name -> krill.v1.Video
+	10, // 3: krill.v1.GetClipResponse.clip:type_name -> krill.v1.Clip
 	0,  // 4: krill.v1.GetClipResponse.frames:type_name -> krill.v1.Frame
-	9,  // 5: krill.v1.GetClipResponse.tracks:type_name -> krill.v1.Track
-	10, // 6: krill.v1.GetClipResponse.annotations:type_name -> krill.v1.Annotation
+	11, // 5: krill.v1.GetClipResponse.tracks:type_name -> krill.v1.Track
+	12, // 6: krill.v1.GetClipResponse.annotations:type_name -> krill.v1.Annotation
 	1,  // 7: krill.v1.ClipService.GetClip:input_type -> krill.v1.GetClipRequest
 	3,  // 8: krill.v1.ClipService.DeleteClip:input_type -> krill.v1.DeleteClipRequest
-	2,  // 9: krill.v1.ClipService.GetClip:output_type -> krill.v1.GetClipResponse
-	4,  // 10: krill.v1.ClipService.DeleteClip:output_type -> krill.v1.DeleteClipResponse
-	9,  // [9:11] is the sub-list for method output_type
-	7,  // [7:9] is the sub-list for method input_type
+	5,  // 9: krill.v1.ClipService.EmbedClip:input_type -> krill.v1.EmbedClipRequest
+	2,  // 10: krill.v1.ClipService.GetClip:output_type -> krill.v1.GetClipResponse
+	4,  // 11: krill.v1.ClipService.DeleteClip:output_type -> krill.v1.DeleteClipResponse
+	6,  // 12: krill.v1.ClipService.EmbedClip:output_type -> krill.v1.EmbedClipResponse
+	10, // [10:13] is the sub-list for method output_type
+	7,  // [7:10] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
 	7,  // [7:7] is the sub-list for extension extendee
 	0,  // [0:7] is the sub-list for field type_name
@@ -430,13 +552,14 @@ func file_krill_v1_clip_proto_init() {
 	file_krill_v1_annotation_proto_init()
 	file_krill_v1_review_proto_init()
 	file_krill_v1_video_proto_init()
+	file_krill_v1_clip_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_krill_v1_clip_proto_rawDesc), len(file_krill_v1_clip_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

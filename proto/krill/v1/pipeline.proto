@@ -45,6 +45,9 @@ service PipelineService {
   // ListModelTrialErrors lists the labeled frames a run's finished trials got
   // most wrong, scored the way trial summaries are.
   rpc ListModelTrialErrors(ListModelTrialErrorsRequest) returns (ListModelTrialErrorsResponse) {}
+  // ListModelTrialDistances scores a run's finished trials the way
+  // summaries are, split by how far each box is from the camera.
+  rpc ListModelTrialDistances(ListModelTrialDistancesRequest) returns (ListModelTrialDistancesResponse) {}
   // CreateModelUpload returns a presigned URL the browser uploads YOLO
   // weights trained outside Krill to. Call AddModel with the key once it
   // finishes.
@@ -564,6 +567,37 @@ message ListModelTrialErrorsResponse {
   int32 total_frames = 2;
   // Of those, how many have at least one missed, extra, or wrong box.
   int32 error_frames = 3;
+}
+
+// ModelTrialBand scores the boxes at one range of distances. A box's
+// distance is the median valid depth inside it. Matched and missed boxes
+// take the verified box's distance, and extra boxes their own.
+message ModelTrialBand {
+  // In metres, from min_m up to but not including max_m. Neither is set on
+  // the band of boxes with no valid depth, and max_m isn't set on the
+  // farthest band.
+  optional double min_m = 1;
+  optional double max_m = 2;
+  ModelTrialClass all = 3;
+  repeated ModelTrialClass classes = 4;
+}
+
+message ListModelTrialDistancesRequest {
+  int64 training_run_id = 1;
+  // Limits to one video when set.
+  int64 video_id = 2;
+}
+
+message ListModelTrialDistancesResponse {
+  // Nearest first, then boxes with no valid depth. Bands with no box are
+  // left out.
+  repeated ModelTrialBand bands = 1;
+  float min_confidence = 2;
+  // Labeled frames the run's finished trials cover.
+  int32 labeled_frames = 3;
+  // Of those, frames whose video's depth isn't ready, so all their boxes
+  // have no distance.
+  int32 frames_without_depth = 4;
 }
 
 message CreateModelUploadRequest {}

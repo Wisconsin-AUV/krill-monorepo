@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
 	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
 	"github.com/wauv/krill/api/internal/db"
+	"github.com/wauv/krill/api/internal/embedding"
 	"github.com/wauv/krill/api/internal/ingest"
 	"github.com/wauv/krill/api/internal/storage"
 )
@@ -66,10 +68,37 @@ func (w *EmbedWorker) Work(ctx context.Context, job *river.Job[ingest.EmbedArgs]
 	if err != nil {
 		return err
 	}
-	if err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{ID: clipID, EmbedModel: model}); err != nil {
+	// An unknown size is measured later, which beats embedding again.
+	size, sizeErr := embedding.Size(ctx, w.store, clip.VideoID, clip.StartFrame, clip.FrameCount)
+	if sizeErr != nil {
+		slog.Warn("measure clip embeddings", "clip_id", clipID, "err", sizeErr)
+	}
+	n, err := q.SetClipEmbedded(ctx, db.SetClipEmbeddedParams{
+		ID:             clipID,
+		EmbedModel:     model,
+		EmbeddingBytes: pgtype.Int8{Int64: size, Valid: sizeErr == nil},
+		ClearedAt:      clip.EmbeddingsClearedAt,
+	})
+	if err != nil {
 		return fmt.Errorf("mark clip embedded: %w", err)
 	}
-	slog.Info("clip embedded", "clip_id", clipID, "frames", len(frames), "model", model)
+	if n == 0 {
+		// Their deletion may have run before some of these were written.
+		freed, err := embedding.Remove(ctx, w.store, clip.VideoID, clip.StartFrame, clip.FrameCount)
+		if err != nil {
+			return fmt.Errorf("remove embeddings deleted while embedding: %w", err)
+		}
+		slog.Info("clip embeddings deleted while embedding it, removed the new ones too", "clip_id", clipID, "bytes", freed)
+		return nil
+	}
+	slog.Info("clip embedded", "clip_id", clipID, "frames", len(frames), "model", model, "bytes", size)
+	jobs, err := river.ClientFromContextSafely[pgx.Tx](ctx)
+	if err == nil {
+		_, err = jobs.Insert(ctx, embedding.CapArgs{ClipID: clipID}, nil)
+	}
+	if err != nil {
+		slog.Warn("queue the embedding cap", "clip_id", clipID, "err", err)
+	}
 	return nil
 }
 

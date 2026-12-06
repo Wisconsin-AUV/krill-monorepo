@@ -43,6 +43,13 @@ def attention_implementation(device: str) -> str:
     return "sdpa"
 
 
+Layout = list[tuple[tuple[int, ...], torch.dtype]]
+
+
+def layout(feats: Embedding) -> Layout:
+    return [(tuple(f.shape), f.dtype) for f in feats]
+
+
 class SamTracker:
     """Tracks one object through streamed frames with SAM 3 or SAM 2.1."""
 
@@ -64,6 +71,7 @@ class SamTracker:
         config = self.model.config
         self.memory_frames = max(config.num_maskmem, config.max_object_pointers_in_encoder)
         self._position_embeddings: list[Any] | None = None
+        self._layout: Layout | None = None
 
     def warm_up(self) -> None:
         """Embed and track a blank clip so ROCm compiles its kernels before the first click."""
@@ -90,15 +98,32 @@ class SamTracker:
         # file where they would be five times the size of the features.
         if self._position_embeddings is None:
             self._position_embeddings = list(out.fpn_position_encoding)
-        return [
+        feats = [
             f.to("cpu").clone(memory_format=torch.contiguous_format) for f in out.fpn_hidden_states
         ]
+        if self._layout is None:
+            self._layout = layout(feats)
+        return feats
 
     def load_embedding(self, data: bytes) -> Embedding:
+        """The image features embed stored.
+
+        Raises when data isn't features of the shapes this model's encoder
+        makes, which tracking would otherwise only find out inside the model.
+        """
         payload = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
-        if payload["model"] != self.model_id:
-            raise ValueError(f"embedding is from {payload['model']}, not {self.model_id}")
-        feats: Embedding = payload["vision_feats"]
+        model = payload.get("model") if isinstance(payload, dict) else None
+        if model != self.model_id:
+            raise ValueError(f"embedding is from {model}, not {self.model_id}")
+        feats = payload.get("vision_feats")
+        if self._layout is None:
+            raise ValueError("no frame encoded yet to check the embedding against")
+        if not (
+            isinstance(feats, list)
+            and all(isinstance(f, torch.Tensor) for f in feats)
+            and layout(feats) == self._layout
+        ):
+            raise ValueError("embedding's features aren't shaped like the encoder's")
         return feats
 
     def track(
