@@ -59,20 +59,22 @@ DELETE FROM videos WHERE id = $1;
 
 -- name: QueueIngest :one
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0
-WHERE id = $1 AND status IN ('uploading', 'failed') AND deleted_at IS NULL
+WHERE id = $1 AND status IN ('uploading', 'failed') AND recorrect_version_id IS NULL AND deleted_at IS NULL
 RETURNING *;
 
 -- name: QueueReextract :one
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0, extract_fps = @extract_fps
-WHERE id = @id AND status IN ('ready', 'failed') AND deleted_at IS NULL
+WHERE id = @id AND status IN ('ready', 'failed') AND recorrect_version_id IS NULL AND deleted_at IS NULL
 RETURNING *;
 
 -- name: StartProcessing :execrows
-UPDATE videos SET status = 'processing', error = '', ingest_progress = 0
+UPDATE videos SET status = 'processing', error = '', ingest_progress = 0, depth_profile_version_id = NULL
 WHERE id = $1;
 
 -- name: SetVideoProbe :exec
-UPDATE videos SET width = $2, height = $3, fps = $4, duration_ms = $5
+UPDATE videos SET width = $2, height = $3, fps = $4, duration_ms = $5,
+    camera_serial = sqlc.narg(camera_serial),
+    camera_profile_version_id = sqlc.narg(camera_profile_version_id)
 WHERE id = $1;
 
 -- name: SetIngestProgress :exec
@@ -84,7 +86,7 @@ WHERE id = $1;
 
 -- name: FailInterruptedIngests :execrows
 UPDATE videos SET status = 'failed', error = 'Ingest was interrupted by an API restart.'
-WHERE status = 'processing';
+WHERE status = 'processing' AND recorrect_version_id IS NULL;
 
 -- name: FailIngest :exec
 UPDATE videos SET status = 'failed', error = $2 WHERE id = $1;
@@ -125,4 +127,28 @@ SELECT
     ), -1)::int AS thumbnail_frame;
 
 -- name: InsertFrames :copyfrom
-INSERT INTO frames (video_id, clip_id, idx, phash) VALUES ($1, $2, $3, $4);
+INSERT INTO frames (video_id, clip_id, idx, phash, timestamp_ns, angular_rate, blurry) VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: ListVideosWithoutAngularRates :many
+-- Videos whose frames have capture times but no gyro rates, because they were
+-- imported before rates were measured.
+SELECT v.id FROM videos v
+WHERE v.status = 'ready' AND v.camera_serial IS NOT NULL
+    AND EXISTS (SELECT 1 FROM frames f WHERE f.video_id = v.id AND f.timestamp_ns IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM frames f WHERE f.video_id = v.id AND f.angular_rate IS NOT NULL)
+ORDER BY v.id;
+
+-- name: ListFrameTimestamps :many
+SELECT id, timestamp_ns::bigint AS timestamp_ns FROM frames
+WHERE video_id = $1 AND timestamp_ns IS NOT NULL
+ORDER BY idx;
+
+-- name: SetAngularRates :exec
+UPDATE frames f SET angular_rate = u.rate, blurry = u.rate > sqlc.arg('blurry_rate')::real
+FROM (SELECT unnest(sqlc.arg('ids')::bigint[]) AS id, unnest(sqlc.arg('rates')::real[]) AS rate) u
+WHERE f.id = u.id;
+
+-- name: FlagBlurryFrames :execrows
+-- Brings every frame's flag in line with the current threshold.
+UPDATE frames SET blurry = angular_rate > sqlc.arg('blurry_rate')::real
+WHERE angular_rate IS NOT NULL AND blurry <> (angular_rate > sqlc.arg('blurry_rate')::real);

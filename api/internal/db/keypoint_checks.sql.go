@@ -141,7 +141,7 @@ func (q *Queries) GetRunningKeypointCheckByJob(ctx context.Context, jobID int64)
 
 const listHandPosedBoxes = `-- name: ListHandPosedBoxes :many
 SELECT
-    a.id, a.frame_id, f.idx AS frame_idx, f.video_id, c.id AS clip_id, a.x, a.y, a.width, a.height, a.updated_at,
+    a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, c.id AS clip_id, a.x, a.y, a.width, a.height, a.updated_at,
     a.keypoints, v.width AS video_width, v.height AS video_height
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
@@ -158,6 +158,7 @@ type ListHandPosedBoxesRow struct {
 	FrameID     int64              `json:"frame_id"`
 	FrameIdx    int32              `json:"frame_idx"`
 	VideoID     int64              `json:"video_id"`
+	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
 	ClipID      int64              `json:"clip_id"`
 	X           float64            `json:"x"`
 	Y           float64            `json:"y"`
@@ -184,6 +185,7 @@ func (q *Queries) ListHandPosedBoxes(ctx context.Context, labelTypeID int64) ([]
 			&i.FrameID,
 			&i.FrameIdx,
 			&i.VideoID,
+			&i.TimestampNs,
 			&i.ClipID,
 			&i.X,
 			&i.Y,

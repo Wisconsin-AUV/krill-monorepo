@@ -41,8 +41,20 @@ function TrainForm({
   const [stride, setStride] = useState(dataset?.stride ?? 1)
   const [dedup, setDedup] = useState(dataset?.dedup ?? true)
   const [dedupDistance, setDedupDistance] = useState(dataset?.dedupDistance || 4)
+  const [thinStill, setThinStill] = useState(dataset?.thinStill ?? false)
+  const [stillSeconds, setStillSeconds] = useState(dataset?.stillSeconds || 5)
+  const [rightEye, setRightEye] = useState(dataset?.rightEye ?? false)
   const [augmentation, setAugmentation] = useState(() => augmentationValues(defaults.augmentation))
   const finished = runs.filter((r) => r.status === TrainingStatus.SUCCEEDED)
+  const datasetOptions = create(ExportOptionsSchema, {
+    valFraction: Math.round(valFraction * 100) / 100,
+    stride,
+    dedup,
+    dedupDistance: dedup ? dedupDistance : 0,
+    thinStill,
+    stillSeconds: thinStill ? stillSeconds : 0,
+    rightEye,
+  })
 
   const start = useMutation(PipelineService.method.startTraining, {
     onSuccess: async (res) => {
@@ -63,12 +75,7 @@ function TrainForm({
             epochs,
             imageSize,
             batch,
-            dataset: create(ExportOptionsSchema, {
-              valFraction: Math.round(valFraction * 100) / 100,
-              stride,
-              dedup,
-              dedupDistance: dedup ? dedupDistance : 0,
-            }),
+            dataset: datasetOptions,
             augmentation: create(AugmentationSchema, augmentation),
           }),
         })
@@ -151,8 +158,32 @@ function TrainForm({
                 />
               )}
             </div>
+            <div className="mt-6 grid items-end gap-6 sm:grid-cols-2">
+              <CheckboxField>
+                <Checkbox checked={thinStill} onChange={setThinStill} color="sky" />
+                <Label>Thin frames while the camera is still</Label>
+              </CheckboxField>
+              {thinStill && (
+                <NumberField
+                  label="Seconds between still frames"
+                  value={stillSeconds}
+                  onChange={setStillSeconds}
+                  min={0.5}
+                  max={60}
+                  step={0.5}
+                />
+              )}
+            </div>
+            <CheckboxField className="mt-6">
+              <Checkbox checked={rightEye} onChange={setRightEye} color="sky" />
+              <Label>Add right-eye frames of stereo videos</Label>
+            </CheckboxField>
           </Fieldset>
-          <AugmentationFields value={augmentation} onChange={setAugmentation} />
+          <AugmentationFields
+            value={augmentation}
+            onChange={setAugmentation}
+            dataset={datasetOptions}
+          />
           <FormError error={start.error} />
         </FieldGroup>
       </DialogBody>

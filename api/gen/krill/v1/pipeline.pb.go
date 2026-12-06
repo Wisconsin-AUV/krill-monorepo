@@ -4075,6 +4075,206 @@ func (x *ListModelTrialErrorsResponse) GetErrorFrames() int32 {
 	return 0
 }
 
+// ModelTrialBand scores the boxes at one range of distances. A box's
+// distance is the median valid depth inside it. Matched and missed boxes
+// take the verified box's distance, and extra boxes their own.
+type ModelTrialBand struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In metres, from min_m up to but not including max_m. Neither is set on
+	// the band of boxes with no valid depth, and max_m isn't set on the
+	// farthest band.
+	MinM          *float64           `protobuf:"fixed64,1,opt,name=min_m,json=minM,proto3,oneof" json:"min_m,omitempty"`
+	MaxM          *float64           `protobuf:"fixed64,2,opt,name=max_m,json=maxM,proto3,oneof" json:"max_m,omitempty"`
+	All           *ModelTrialClass   `protobuf:"bytes,3,opt,name=all,proto3" json:"all,omitempty"`
+	Classes       []*ModelTrialClass `protobuf:"bytes,4,rep,name=classes,proto3" json:"classes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelTrialBand) Reset() {
+	*x = ModelTrialBand{}
+	mi := &file_krill_v1_pipeline_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelTrialBand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelTrialBand) ProtoMessage() {}
+
+func (x *ModelTrialBand) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_pipeline_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelTrialBand.ProtoReflect.Descriptor instead.
+func (*ModelTrialBand) Descriptor() ([]byte, []int) {
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ModelTrialBand) GetMinM() float64 {
+	if x != nil && x.MinM != nil {
+		return *x.MinM
+	}
+	return 0
+}
+
+func (x *ModelTrialBand) GetMaxM() float64 {
+	if x != nil && x.MaxM != nil {
+		return *x.MaxM
+	}
+	return 0
+}
+
+func (x *ModelTrialBand) GetAll() *ModelTrialClass {
+	if x != nil {
+		return x.All
+	}
+	return nil
+}
+
+func (x *ModelTrialBand) GetClasses() []*ModelTrialClass {
+	if x != nil {
+		return x.Classes
+	}
+	return nil
+}
+
+type ListModelTrialDistancesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TrainingRunId int64                  `protobuf:"varint,1,opt,name=training_run_id,json=trainingRunId,proto3" json:"training_run_id,omitempty"`
+	// Limits to one video when set.
+	VideoId       int64 `protobuf:"varint,2,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListModelTrialDistancesRequest) Reset() {
+	*x = ListModelTrialDistancesRequest{}
+	mi := &file_krill_v1_pipeline_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListModelTrialDistancesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListModelTrialDistancesRequest) ProtoMessage() {}
+
+func (x *ListModelTrialDistancesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_pipeline_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListModelTrialDistancesRequest.ProtoReflect.Descriptor instead.
+func (*ListModelTrialDistancesRequest) Descriptor() ([]byte, []int) {
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *ListModelTrialDistancesRequest) GetTrainingRunId() int64 {
+	if x != nil {
+		return x.TrainingRunId
+	}
+	return 0
+}
+
+func (x *ListModelTrialDistancesRequest) GetVideoId() int64 {
+	if x != nil {
+		return x.VideoId
+	}
+	return 0
+}
+
+type ListModelTrialDistancesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Nearest first, then boxes with no valid depth. Bands with no box are
+	// left out.
+	Bands         []*ModelTrialBand `protobuf:"bytes,1,rep,name=bands,proto3" json:"bands,omitempty"`
+	MinConfidence float32           `protobuf:"fixed32,2,opt,name=min_confidence,json=minConfidence,proto3" json:"min_confidence,omitempty"`
+	// Labeled frames the run's finished trials cover.
+	LabeledFrames int32 `protobuf:"varint,3,opt,name=labeled_frames,json=labeledFrames,proto3" json:"labeled_frames,omitempty"`
+	// Of those, frames whose video's depth isn't ready, so all their boxes
+	// have no distance.
+	FramesWithoutDepth int32 `protobuf:"varint,4,opt,name=frames_without_depth,json=framesWithoutDepth,proto3" json:"frames_without_depth,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ListModelTrialDistancesResponse) Reset() {
+	*x = ListModelTrialDistancesResponse{}
+	mi := &file_krill_v1_pipeline_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListModelTrialDistancesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListModelTrialDistancesResponse) ProtoMessage() {}
+
+func (x *ListModelTrialDistancesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_krill_v1_pipeline_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListModelTrialDistancesResponse.ProtoReflect.Descriptor instead.
+func (*ListModelTrialDistancesResponse) Descriptor() ([]byte, []int) {
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *ListModelTrialDistancesResponse) GetBands() []*ModelTrialBand {
+	if x != nil {
+		return x.Bands
+	}
+	return nil
+}
+
+func (x *ListModelTrialDistancesResponse) GetMinConfidence() float32 {
+	if x != nil {
+		return x.MinConfidence
+	}
+	return 0
+}
+
+func (x *ListModelTrialDistancesResponse) GetLabeledFrames() int32 {
+	if x != nil {
+		return x.LabeledFrames
+	}
+	return 0
+}
+
+func (x *ListModelTrialDistancesResponse) GetFramesWithoutDepth() int32 {
+	if x != nil {
+		return x.FramesWithoutDepth
+	}
+	return 0
+}
+
 type CreateModelUploadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -4083,7 +4283,7 @@ type CreateModelUploadRequest struct {
 
 func (x *CreateModelUploadRequest) Reset() {
 	*x = CreateModelUploadRequest{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[52]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4095,7 +4295,7 @@ func (x *CreateModelUploadRequest) String() string {
 func (*CreateModelUploadRequest) ProtoMessage() {}
 
 func (x *CreateModelUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[52]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4108,7 +4308,7 @@ func (x *CreateModelUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateModelUploadRequest.ProtoReflect.Descriptor instead.
 func (*CreateModelUploadRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{52}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{55}
 }
 
 type CreateModelUploadResponse struct {
@@ -4121,7 +4321,7 @@ type CreateModelUploadResponse struct {
 
 func (x *CreateModelUploadResponse) Reset() {
 	*x = CreateModelUploadResponse{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[53]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4133,7 +4333,7 @@ func (x *CreateModelUploadResponse) String() string {
 func (*CreateModelUploadResponse) ProtoMessage() {}
 
 func (x *CreateModelUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[53]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4146,7 +4346,7 @@ func (x *CreateModelUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateModelUploadResponse.ProtoReflect.Descriptor instead.
 func (*CreateModelUploadResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{53}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *CreateModelUploadResponse) GetKey() string {
@@ -4174,7 +4374,7 @@ type AddModelRequest struct {
 
 func (x *AddModelRequest) Reset() {
 	*x = AddModelRequest{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[54]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4186,7 +4386,7 @@ func (x *AddModelRequest) String() string {
 func (*AddModelRequest) ProtoMessage() {}
 
 func (x *AddModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[54]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4199,7 +4399,7 @@ func (x *AddModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddModelRequest.ProtoReflect.Descriptor instead.
 func (*AddModelRequest) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{54}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *AddModelRequest) GetKey() string {
@@ -4225,7 +4425,7 @@ type AddModelResponse struct {
 
 func (x *AddModelResponse) Reset() {
 	*x = AddModelResponse{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[55]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4237,7 +4437,7 @@ func (x *AddModelResponse) String() string {
 func (*AddModelResponse) ProtoMessage() {}
 
 func (x *AddModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[55]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4250,7 +4450,7 @@ func (x *AddModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddModelResponse.ProtoReflect.Descriptor instead.
 func (*AddModelResponse) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{55}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *AddModelResponse) GetRun() *TrainingRun {
@@ -4272,7 +4472,7 @@ type PrelabelFrame struct {
 
 func (x *PrelabelFrame) Reset() {
 	*x = PrelabelFrame{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[56]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4284,7 +4484,7 @@ func (x *PrelabelFrame) String() string {
 func (*PrelabelFrame) ProtoMessage() {}
 
 func (x *PrelabelFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[56]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4297,7 +4497,7 @@ func (x *PrelabelFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrelabelFrame.ProtoReflect.Descriptor instead.
 func (*PrelabelFrame) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{56}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *PrelabelFrame) GetId() int64 {
@@ -4349,7 +4549,7 @@ type TrainTask struct {
 
 func (x *TrainTask) Reset() {
 	*x = TrainTask{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[57]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4361,7 +4561,7 @@ func (x *TrainTask) String() string {
 func (*TrainTask) ProtoMessage() {}
 
 func (x *TrainTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[57]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4374,7 +4574,7 @@ func (x *TrainTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrainTask.ProtoReflect.Descriptor instead.
 func (*TrainTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{57}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *TrainTask) GetId() int64 {
@@ -4500,7 +4700,7 @@ type InspectTask struct {
 
 func (x *InspectTask) Reset() {
 	*x = InspectTask{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[58]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4512,7 +4712,7 @@ func (x *InspectTask) String() string {
 func (*InspectTask) ProtoMessage() {}
 
 func (x *InspectTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[58]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4525,7 +4725,7 @@ func (x *InspectTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectTask.ProtoReflect.Descriptor instead.
 func (*InspectTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{58}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *InspectTask) GetId() int64 {
@@ -4553,7 +4753,7 @@ type PluginConfig struct {
 
 func (x *PluginConfig) Reset() {
 	*x = PluginConfig{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[59]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4565,7 +4765,7 @@ func (x *PluginConfig) String() string {
 func (*PluginConfig) ProtoMessage() {}
 
 func (x *PluginConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[59]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4578,7 +4778,7 @@ func (x *PluginConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginConfig.ProtoReflect.Descriptor instead.
 func (*PluginConfig) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{59}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *PluginConfig) GetName() string {
@@ -4608,7 +4808,7 @@ type YoloModel struct {
 
 func (x *YoloModel) Reset() {
 	*x = YoloModel{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[60]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4620,7 +4820,7 @@ func (x *YoloModel) String() string {
 func (*YoloModel) ProtoMessage() {}
 
 func (x *YoloModel) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[60]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4633,7 +4833,7 @@ func (x *YoloModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use YoloModel.ProtoReflect.Descriptor instead.
 func (*YoloModel) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{60}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *YoloModel) GetVersion() string {
@@ -4673,7 +4873,7 @@ type CvPlugins struct {
 
 func (x *CvPlugins) Reset() {
 	*x = CvPlugins{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[61]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4685,7 +4885,7 @@ func (x *CvPlugins) String() string {
 func (*CvPlugins) ProtoMessage() {}
 
 func (x *CvPlugins) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[61]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4698,7 +4898,7 @@ func (x *CvPlugins) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CvPlugins.ProtoReflect.Descriptor instead.
 func (*CvPlugins) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{61}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *CvPlugins) GetPlugins() []*PluginConfig {
@@ -4724,7 +4924,7 @@ type PrelabelTask struct {
 
 func (x *PrelabelTask) Reset() {
 	*x = PrelabelTask{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[62]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4736,7 +4936,7 @@ func (x *PrelabelTask) String() string {
 func (*PrelabelTask) ProtoMessage() {}
 
 func (x *PrelabelTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[62]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4749,7 +4949,7 @@ func (x *PrelabelTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrelabelTask.ProtoReflect.Descriptor instead.
 func (*PrelabelTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{62}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *PrelabelTask) GetId() int64 {
@@ -4821,7 +5021,7 @@ type PreviewTask struct {
 
 func (x *PreviewTask) Reset() {
 	*x = PreviewTask{}
-	mi := &file_krill_v1_pipeline_proto_msgTypes[63]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4833,7 +5033,7 @@ func (x *PreviewTask) String() string {
 func (*PreviewTask) ProtoMessage() {}
 
 func (x *PreviewTask) ProtoReflect() protoreflect.Message {
-	mi := &file_krill_v1_pipeline_proto_msgTypes[63]
+	mi := &file_krill_v1_pipeline_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4846,7 +5046,7 @@ func (x *PreviewTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewTask.ProtoReflect.Descriptor instead.
 func (*PreviewTask) Descriptor() ([]byte, []int) {
-	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{63}
+	return file_krill_v1_pipeline_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *PreviewTask) GetId() int64 {
@@ -5195,7 +5395,22 @@ const file_krill_v1_pipeline_proto_rawDesc = "" +
 	"\x1cListModelTrialErrorsResponse\x121\n" +
 	"\x06frames\x18\x01 \x03(\v2\x19.krill.v1.ModelTrialFrameR\x06frames\x12!\n" +
 	"\ftotal_frames\x18\x02 \x01(\x05R\vtotalFrames\x12!\n" +
-	"\ferror_frames\x18\x03 \x01(\x05R\verrorFrames\"\x1a\n" +
+	"\ferror_frames\x18\x03 \x01(\x05R\verrorFrames\"\xba\x01\n" +
+	"\x0eModelTrialBand\x12\x18\n" +
+	"\x05min_m\x18\x01 \x01(\x01H\x00R\x04minM\x88\x01\x01\x12\x18\n" +
+	"\x05max_m\x18\x02 \x01(\x01H\x01R\x04maxM\x88\x01\x01\x12+\n" +
+	"\x03all\x18\x03 \x01(\v2\x19.krill.v1.ModelTrialClassR\x03all\x123\n" +
+	"\aclasses\x18\x04 \x03(\v2\x19.krill.v1.ModelTrialClassR\aclassesB\b\n" +
+	"\x06_min_mB\b\n" +
+	"\x06_max_m\"c\n" +
+	"\x1eListModelTrialDistancesRequest\x12&\n" +
+	"\x0ftraining_run_id\x18\x01 \x01(\x03R\rtrainingRunId\x12\x19\n" +
+	"\bvideo_id\x18\x02 \x01(\x03R\avideoId\"\xd1\x01\n" +
+	"\x1fListModelTrialDistancesResponse\x12.\n" +
+	"\x05bands\x18\x01 \x03(\v2\x18.krill.v1.ModelTrialBandR\x05bands\x12%\n" +
+	"\x0emin_confidence\x18\x02 \x01(\x02R\rminConfidence\x12%\n" +
+	"\x0elabeled_frames\x18\x03 \x01(\x05R\rlabeledFrames\x120\n" +
+	"\x14frames_without_depth\x18\x04 \x01(\x05R\x12framesWithoutDepth\"\x1a\n" +
 	"\x18CreateModelUploadRequest\"L\n" +
 	"\x19CreateModelUploadResponse\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1d\n" +
@@ -5297,7 +5512,7 @@ const file_krill_v1_pipeline_proto_rawDesc = "" +
 	"\x1aMODEL_TRIAL_STATUS_RUNNING\x10\x02\x12 \n" +
 	"\x1cMODEL_TRIAL_STATUS_SUCCEEDED\x10\x03\x12\x1d\n" +
 	"\x19MODEL_TRIAL_STATUS_FAILED\x10\x04\x12 \n" +
-	"\x1cMODEL_TRIAL_STATUS_CANCELLED\x10\x052\xc7\f\n" +
+	"\x1cMODEL_TRIAL_STATUS_CANCELLED\x10\x052\xb9\r\n" +
 	"\x0fPipelineService\x12[\n" +
 	"\x10ListTrainingRuns\x12!.krill.v1.ListTrainingRunsRequest\x1a\".krill.v1.ListTrainingRunsResponse\"\x00\x12U\n" +
 	"\x0eGetTrainingRun\x12\x1f.krill.v1.GetTrainingRunRequest\x1a .krill.v1.GetTrainingRunResponse\"\x00\x12R\n" +
@@ -5314,7 +5529,8 @@ const file_krill_v1_pipeline_proto_rawDesc = "" +
 	"\rGetModelTrial\x12\x1e.krill.v1.GetModelTrialRequest\x1a\x1f.krill.v1.GetModelTrialResponse\"\x00\x12X\n" +
 	"\x0fListModelTrials\x12 .krill.v1.ListModelTrialsRequest\x1a!.krill.v1.ListModelTrialsResponse\"\x00\x12[\n" +
 	"\x10CancelModelTrial\x12!.krill.v1.CancelModelTrialRequest\x1a\".krill.v1.CancelModelTrialResponse\"\x00\x12g\n" +
-	"\x14ListModelTrialErrors\x12%.krill.v1.ListModelTrialErrorsRequest\x1a&.krill.v1.ListModelTrialErrorsResponse\"\x00\x12^\n" +
+	"\x14ListModelTrialErrors\x12%.krill.v1.ListModelTrialErrorsRequest\x1a&.krill.v1.ListModelTrialErrorsResponse\"\x00\x12p\n" +
+	"\x17ListModelTrialDistances\x12(.krill.v1.ListModelTrialDistancesRequest\x1a).krill.v1.ListModelTrialDistancesResponse\"\x00\x12^\n" +
 	"\x11CreateModelUpload\x12\".krill.v1.CreateModelUploadRequest\x1a#.krill.v1.CreateModelUploadResponse\"\x00\x12C\n" +
 	"\bAddModel\x12\x19.krill.v1.AddModelRequest\x1a\x1a.krill.v1.AddModelResponse\"\x00B\x8e\x01\n" +
 	"\fcom.krill.v1B\rPipelineProtoP\x01Z.github.com/wauv/krill/api/gen/krill/v1;krillv1\xa2\x02\x03KXX\xaa\x02\bKrill.V1\xca\x02\bKrill\\V1\xe2\x02\x14Krill\\V1\\GPBMetadata\xea\x02\tKrill::V1b\x06proto3"
@@ -5332,108 +5548,111 @@ func file_krill_v1_pipeline_proto_rawDescGZIP() []byte {
 }
 
 var file_krill_v1_pipeline_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_krill_v1_pipeline_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
+var file_krill_v1_pipeline_proto_msgTypes = make([]protoimpl.MessageInfo, 69)
 var file_krill_v1_pipeline_proto_goTypes = []any{
-	(ModelSize)(0),                       // 0: krill.v1.ModelSize
-	(TrainingStatus)(0),                  // 1: krill.v1.TrainingStatus
-	(TrainingTrigger)(0),                 // 2: krill.v1.TrainingTrigger
-	(PrelabelSource)(0),                  // 3: krill.v1.PrelabelSource
-	(PrelabelStatus)(0),                  // 4: krill.v1.PrelabelStatus
-	(ParamKind)(0),                       // 5: krill.v1.ParamKind
-	(ModelTrialStatus)(0),                // 6: krill.v1.ModelTrialStatus
-	(*TrainConfig)(nil),                  // 7: krill.v1.TrainConfig
-	(*EpochMetrics)(nil),                 // 8: krill.v1.EpochMetrics
-	(*ClassMetrics)(nil),                 // 9: krill.v1.ClassMetrics
-	(*EvalMetrics)(nil),                  // 10: krill.v1.EvalMetrics
-	(*TrainingRun)(nil),                  // 11: krill.v1.TrainingRun
-	(*ModelClass)(nil),                   // 12: krill.v1.ModelClass
-	(*RetrainSchedule)(nil),              // 13: krill.v1.RetrainSchedule
-	(*ListTrainingRunsRequest)(nil),      // 14: krill.v1.ListTrainingRunsRequest
-	(*ListTrainingRunsResponse)(nil),     // 15: krill.v1.ListTrainingRunsResponse
-	(*GetTrainingRunRequest)(nil),        // 16: krill.v1.GetTrainingRunRequest
-	(*GetTrainingRunResponse)(nil),       // 17: krill.v1.GetTrainingRunResponse
-	(*StartTrainingRequest)(nil),         // 18: krill.v1.StartTrainingRequest
-	(*StartTrainingResponse)(nil),        // 19: krill.v1.StartTrainingResponse
-	(*CancelTrainingRequest)(nil),        // 20: krill.v1.CancelTrainingRequest
-	(*CancelTrainingResponse)(nil),       // 21: krill.v1.CancelTrainingResponse
-	(*PinModelRequest)(nil),              // 22: krill.v1.PinModelRequest
-	(*PinModelResponse)(nil),             // 23: krill.v1.PinModelResponse
-	(*PrelabelRun)(nil),                  // 24: krill.v1.PrelabelRun
-	(*ListPrelabelRunsRequest)(nil),      // 25: krill.v1.ListPrelabelRunsRequest
-	(*ListPrelabelRunsResponse)(nil),     // 26: krill.v1.ListPrelabelRunsResponse
-	(*StartPrelabelRequest)(nil),         // 27: krill.v1.StartPrelabelRequest
-	(*StartPrelabelResponse)(nil),        // 28: krill.v1.StartPrelabelResponse
-	(*CancelPrelabelRequest)(nil),        // 29: krill.v1.CancelPrelabelRequest
-	(*CancelPrelabelResponse)(nil),       // 30: krill.v1.CancelPrelabelResponse
-	(*HsvRange)(nil),                     // 31: krill.v1.HsvRange
-	(*ParamValue)(nil),                   // 32: krill.v1.ParamValue
-	(*ParamSpec)(nil),                    // 33: krill.v1.ParamSpec
-	(*PrelabelerSpec)(nil),               // 34: krill.v1.PrelabelerSpec
-	(*PrelabelerOutput)(nil),             // 35: krill.v1.PrelabelerOutput
-	(*Prelabeler)(nil),                   // 36: krill.v1.Prelabeler
-	(*ListPrelabelersRequest)(nil),       // 37: krill.v1.ListPrelabelersRequest
-	(*ListPrelabelersResponse)(nil),      // 38: krill.v1.ListPrelabelersResponse
-	(*UpdatePrelabelerRequest)(nil),      // 39: krill.v1.UpdatePrelabelerRequest
-	(*UpdatePrelabelerResponse)(nil),     // 40: krill.v1.UpdatePrelabelerResponse
-	(*PreviewPrelabelerRequest)(nil),     // 41: krill.v1.PreviewPrelabelerRequest
-	(*PreviewBox)(nil),                   // 42: krill.v1.PreviewBox
-	(*PreviewPrelabelerResponse)(nil),    // 43: krill.v1.PreviewPrelabelerResponse
-	(*ModelTrialBox)(nil),                // 44: krill.v1.ModelTrialBox
-	(*ModelTrialClass)(nil),              // 45: krill.v1.ModelTrialClass
-	(*ModelTrialSummary)(nil),            // 46: krill.v1.ModelTrialSummary
-	(*ModelTrial)(nil),                   // 47: krill.v1.ModelTrial
-	(*StartModelTrialRequest)(nil),       // 48: krill.v1.StartModelTrialRequest
-	(*StartModelTrialResponse)(nil),      // 49: krill.v1.StartModelTrialResponse
-	(*GetModelTrialRequest)(nil),         // 50: krill.v1.GetModelTrialRequest
-	(*GetModelTrialResponse)(nil),        // 51: krill.v1.GetModelTrialResponse
-	(*ListModelTrialsRequest)(nil),       // 52: krill.v1.ListModelTrialsRequest
-	(*ListModelTrialsResponse)(nil),      // 53: krill.v1.ListModelTrialsResponse
-	(*CancelModelTrialRequest)(nil),      // 54: krill.v1.CancelModelTrialRequest
-	(*CancelModelTrialResponse)(nil),     // 55: krill.v1.CancelModelTrialResponse
-	(*ModelTrialFrame)(nil),              // 56: krill.v1.ModelTrialFrame
-	(*ListModelTrialErrorsRequest)(nil),  // 57: krill.v1.ListModelTrialErrorsRequest
-	(*ListModelTrialErrorsResponse)(nil), // 58: krill.v1.ListModelTrialErrorsResponse
-	(*CreateModelUploadRequest)(nil),     // 59: krill.v1.CreateModelUploadRequest
-	(*CreateModelUploadResponse)(nil),    // 60: krill.v1.CreateModelUploadResponse
-	(*AddModelRequest)(nil),              // 61: krill.v1.AddModelRequest
-	(*AddModelResponse)(nil),             // 62: krill.v1.AddModelResponse
-	(*PrelabelFrame)(nil),                // 63: krill.v1.PrelabelFrame
-	(*TrainTask)(nil),                    // 64: krill.v1.TrainTask
-	(*InspectTask)(nil),                  // 65: krill.v1.InspectTask
-	(*PluginConfig)(nil),                 // 66: krill.v1.PluginConfig
-	(*YoloModel)(nil),                    // 67: krill.v1.YoloModel
-	(*CvPlugins)(nil),                    // 68: krill.v1.CvPlugins
-	(*PrelabelTask)(nil),                 // 69: krill.v1.PrelabelTask
-	(*PreviewTask)(nil),                  // 70: krill.v1.PreviewTask
-	nil,                                  // 71: krill.v1.PrelabelerOutput.AttributesEntry
-	nil,                                  // 72: krill.v1.ModelTrialBox.AttributesEntry
-	(*ExportOptions)(nil),                // 73: krill.v1.ExportOptions
-	(*Augmentation)(nil),                 // 74: krill.v1.Augmentation
-	(*ExportStats)(nil),                  // 75: krill.v1.ExportStats
-	(*timestamppb.Timestamp)(nil),        // 76: google.protobuf.Timestamp
-	(*Box)(nil),                          // 77: krill.v1.Box
-	(*Point)(nil),                        // 78: krill.v1.Point
+	(ModelSize)(0),                          // 0: krill.v1.ModelSize
+	(TrainingStatus)(0),                     // 1: krill.v1.TrainingStatus
+	(TrainingTrigger)(0),                    // 2: krill.v1.TrainingTrigger
+	(PrelabelSource)(0),                     // 3: krill.v1.PrelabelSource
+	(PrelabelStatus)(0),                     // 4: krill.v1.PrelabelStatus
+	(ParamKind)(0),                          // 5: krill.v1.ParamKind
+	(ModelTrialStatus)(0),                   // 6: krill.v1.ModelTrialStatus
+	(*TrainConfig)(nil),                     // 7: krill.v1.TrainConfig
+	(*EpochMetrics)(nil),                    // 8: krill.v1.EpochMetrics
+	(*ClassMetrics)(nil),                    // 9: krill.v1.ClassMetrics
+	(*EvalMetrics)(nil),                     // 10: krill.v1.EvalMetrics
+	(*TrainingRun)(nil),                     // 11: krill.v1.TrainingRun
+	(*ModelClass)(nil),                      // 12: krill.v1.ModelClass
+	(*RetrainSchedule)(nil),                 // 13: krill.v1.RetrainSchedule
+	(*ListTrainingRunsRequest)(nil),         // 14: krill.v1.ListTrainingRunsRequest
+	(*ListTrainingRunsResponse)(nil),        // 15: krill.v1.ListTrainingRunsResponse
+	(*GetTrainingRunRequest)(nil),           // 16: krill.v1.GetTrainingRunRequest
+	(*GetTrainingRunResponse)(nil),          // 17: krill.v1.GetTrainingRunResponse
+	(*StartTrainingRequest)(nil),            // 18: krill.v1.StartTrainingRequest
+	(*StartTrainingResponse)(nil),           // 19: krill.v1.StartTrainingResponse
+	(*CancelTrainingRequest)(nil),           // 20: krill.v1.CancelTrainingRequest
+	(*CancelTrainingResponse)(nil),          // 21: krill.v1.CancelTrainingResponse
+	(*PinModelRequest)(nil),                 // 22: krill.v1.PinModelRequest
+	(*PinModelResponse)(nil),                // 23: krill.v1.PinModelResponse
+	(*PrelabelRun)(nil),                     // 24: krill.v1.PrelabelRun
+	(*ListPrelabelRunsRequest)(nil),         // 25: krill.v1.ListPrelabelRunsRequest
+	(*ListPrelabelRunsResponse)(nil),        // 26: krill.v1.ListPrelabelRunsResponse
+	(*StartPrelabelRequest)(nil),            // 27: krill.v1.StartPrelabelRequest
+	(*StartPrelabelResponse)(nil),           // 28: krill.v1.StartPrelabelResponse
+	(*CancelPrelabelRequest)(nil),           // 29: krill.v1.CancelPrelabelRequest
+	(*CancelPrelabelResponse)(nil),          // 30: krill.v1.CancelPrelabelResponse
+	(*HsvRange)(nil),                        // 31: krill.v1.HsvRange
+	(*ParamValue)(nil),                      // 32: krill.v1.ParamValue
+	(*ParamSpec)(nil),                       // 33: krill.v1.ParamSpec
+	(*PrelabelerSpec)(nil),                  // 34: krill.v1.PrelabelerSpec
+	(*PrelabelerOutput)(nil),                // 35: krill.v1.PrelabelerOutput
+	(*Prelabeler)(nil),                      // 36: krill.v1.Prelabeler
+	(*ListPrelabelersRequest)(nil),          // 37: krill.v1.ListPrelabelersRequest
+	(*ListPrelabelersResponse)(nil),         // 38: krill.v1.ListPrelabelersResponse
+	(*UpdatePrelabelerRequest)(nil),         // 39: krill.v1.UpdatePrelabelerRequest
+	(*UpdatePrelabelerResponse)(nil),        // 40: krill.v1.UpdatePrelabelerResponse
+	(*PreviewPrelabelerRequest)(nil),        // 41: krill.v1.PreviewPrelabelerRequest
+	(*PreviewBox)(nil),                      // 42: krill.v1.PreviewBox
+	(*PreviewPrelabelerResponse)(nil),       // 43: krill.v1.PreviewPrelabelerResponse
+	(*ModelTrialBox)(nil),                   // 44: krill.v1.ModelTrialBox
+	(*ModelTrialClass)(nil),                 // 45: krill.v1.ModelTrialClass
+	(*ModelTrialSummary)(nil),               // 46: krill.v1.ModelTrialSummary
+	(*ModelTrial)(nil),                      // 47: krill.v1.ModelTrial
+	(*StartModelTrialRequest)(nil),          // 48: krill.v1.StartModelTrialRequest
+	(*StartModelTrialResponse)(nil),         // 49: krill.v1.StartModelTrialResponse
+	(*GetModelTrialRequest)(nil),            // 50: krill.v1.GetModelTrialRequest
+	(*GetModelTrialResponse)(nil),           // 51: krill.v1.GetModelTrialResponse
+	(*ListModelTrialsRequest)(nil),          // 52: krill.v1.ListModelTrialsRequest
+	(*ListModelTrialsResponse)(nil),         // 53: krill.v1.ListModelTrialsResponse
+	(*CancelModelTrialRequest)(nil),         // 54: krill.v1.CancelModelTrialRequest
+	(*CancelModelTrialResponse)(nil),        // 55: krill.v1.CancelModelTrialResponse
+	(*ModelTrialFrame)(nil),                 // 56: krill.v1.ModelTrialFrame
+	(*ListModelTrialErrorsRequest)(nil),     // 57: krill.v1.ListModelTrialErrorsRequest
+	(*ListModelTrialErrorsResponse)(nil),    // 58: krill.v1.ListModelTrialErrorsResponse
+	(*ModelTrialBand)(nil),                  // 59: krill.v1.ModelTrialBand
+	(*ListModelTrialDistancesRequest)(nil),  // 60: krill.v1.ListModelTrialDistancesRequest
+	(*ListModelTrialDistancesResponse)(nil), // 61: krill.v1.ListModelTrialDistancesResponse
+	(*CreateModelUploadRequest)(nil),        // 62: krill.v1.CreateModelUploadRequest
+	(*CreateModelUploadResponse)(nil),       // 63: krill.v1.CreateModelUploadResponse
+	(*AddModelRequest)(nil),                 // 64: krill.v1.AddModelRequest
+	(*AddModelResponse)(nil),                // 65: krill.v1.AddModelResponse
+	(*PrelabelFrame)(nil),                   // 66: krill.v1.PrelabelFrame
+	(*TrainTask)(nil),                       // 67: krill.v1.TrainTask
+	(*InspectTask)(nil),                     // 68: krill.v1.InspectTask
+	(*PluginConfig)(nil),                    // 69: krill.v1.PluginConfig
+	(*YoloModel)(nil),                       // 70: krill.v1.YoloModel
+	(*CvPlugins)(nil),                       // 71: krill.v1.CvPlugins
+	(*PrelabelTask)(nil),                    // 72: krill.v1.PrelabelTask
+	(*PreviewTask)(nil),                     // 73: krill.v1.PreviewTask
+	nil,                                     // 74: krill.v1.PrelabelerOutput.AttributesEntry
+	nil,                                     // 75: krill.v1.ModelTrialBox.AttributesEntry
+	(*ExportOptions)(nil),                   // 76: krill.v1.ExportOptions
+	(*Augmentation)(nil),                    // 77: krill.v1.Augmentation
+	(*ExportStats)(nil),                     // 78: krill.v1.ExportStats
+	(*timestamppb.Timestamp)(nil),           // 79: google.protobuf.Timestamp
+	(*Box)(nil),                             // 80: krill.v1.Box
+	(*Point)(nil),                           // 81: krill.v1.Point
 }
 var file_krill_v1_pipeline_proto_depIdxs = []int32{
 	0,  // 0: krill.v1.TrainConfig.size:type_name -> krill.v1.ModelSize
-	73, // 1: krill.v1.TrainConfig.dataset:type_name -> krill.v1.ExportOptions
-	74, // 2: krill.v1.TrainConfig.augmentation:type_name -> krill.v1.Augmentation
+	76, // 1: krill.v1.TrainConfig.dataset:type_name -> krill.v1.ExportOptions
+	77, // 2: krill.v1.TrainConfig.augmentation:type_name -> krill.v1.Augmentation
 	9,  // 3: krill.v1.EvalMetrics.all:type_name -> krill.v1.ClassMetrics
 	9,  // 4: krill.v1.EvalMetrics.classes:type_name -> krill.v1.ClassMetrics
 	1,  // 5: krill.v1.TrainingRun.status:type_name -> krill.v1.TrainingStatus
 	2,  // 6: krill.v1.TrainingRun.trigger:type_name -> krill.v1.TrainingTrigger
 	7,  // 7: krill.v1.TrainingRun.config:type_name -> krill.v1.TrainConfig
-	75, // 8: krill.v1.TrainingRun.dataset:type_name -> krill.v1.ExportStats
+	78, // 8: krill.v1.TrainingRun.dataset:type_name -> krill.v1.ExportStats
 	8,  // 9: krill.v1.TrainingRun.history:type_name -> krill.v1.EpochMetrics
 	10, // 10: krill.v1.TrainingRun.val:type_name -> krill.v1.EvalMetrics
 	10, // 11: krill.v1.TrainingRun.test:type_name -> krill.v1.EvalMetrics
 	10, // 12: krill.v1.TrainingRun.baseline_val:type_name -> krill.v1.EvalMetrics
 	10, // 13: krill.v1.TrainingRun.baseline_test:type_name -> krill.v1.EvalMetrics
-	76, // 14: krill.v1.TrainingRun.created_at:type_name -> google.protobuf.Timestamp
-	76, // 15: krill.v1.TrainingRun.started_at:type_name -> google.protobuf.Timestamp
-	76, // 16: krill.v1.TrainingRun.finished_at:type_name -> google.protobuf.Timestamp
+	79, // 14: krill.v1.TrainingRun.created_at:type_name -> google.protobuf.Timestamp
+	79, // 15: krill.v1.TrainingRun.started_at:type_name -> google.protobuf.Timestamp
+	79, // 16: krill.v1.TrainingRun.finished_at:type_name -> google.protobuf.Timestamp
 	12, // 17: krill.v1.TrainingRun.classes:type_name -> krill.v1.ModelClass
-	76, // 18: krill.v1.RetrainSchedule.next_check:type_name -> google.protobuf.Timestamp
+	79, // 18: krill.v1.RetrainSchedule.next_check:type_name -> google.protobuf.Timestamp
 	11, // 19: krill.v1.ListTrainingRunsResponse.runs:type_name -> krill.v1.TrainingRun
 	7,  // 20: krill.v1.ListTrainingRunsResponse.defaults:type_name -> krill.v1.TrainConfig
 	13, // 21: krill.v1.ListTrainingRunsResponse.schedule:type_name -> krill.v1.RetrainSchedule
@@ -5444,8 +5663,8 @@ var file_krill_v1_pipeline_proto_depIdxs = []int32{
 	24, // 26: krill.v1.PinModelResponse.prelabel:type_name -> krill.v1.PrelabelRun
 	3,  // 27: krill.v1.PrelabelRun.source:type_name -> krill.v1.PrelabelSource
 	4,  // 28: krill.v1.PrelabelRun.status:type_name -> krill.v1.PrelabelStatus
-	76, // 29: krill.v1.PrelabelRun.created_at:type_name -> google.protobuf.Timestamp
-	76, // 30: krill.v1.PrelabelRun.finished_at:type_name -> google.protobuf.Timestamp
+	79, // 29: krill.v1.PrelabelRun.created_at:type_name -> google.protobuf.Timestamp
+	79, // 30: krill.v1.PrelabelRun.finished_at:type_name -> google.protobuf.Timestamp
 	24, // 31: krill.v1.ListPrelabelRunsResponse.runs:type_name -> krill.v1.PrelabelRun
 	3,  // 32: krill.v1.StartPrelabelRequest.source:type_name -> krill.v1.PrelabelSource
 	24, // 33: krill.v1.StartPrelabelResponse.run:type_name -> krill.v1.PrelabelRun
@@ -5453,26 +5672,26 @@ var file_krill_v1_pipeline_proto_depIdxs = []int32{
 	5,  // 35: krill.v1.ParamSpec.kind:type_name -> krill.v1.ParamKind
 	32, // 36: krill.v1.ParamSpec.default_value:type_name -> krill.v1.ParamValue
 	33, // 37: krill.v1.PrelabelerSpec.params:type_name -> krill.v1.ParamSpec
-	71, // 38: krill.v1.PrelabelerOutput.attributes:type_name -> krill.v1.PrelabelerOutput.AttributesEntry
+	74, // 38: krill.v1.PrelabelerOutput.attributes:type_name -> krill.v1.PrelabelerOutput.AttributesEntry
 	34, // 39: krill.v1.Prelabeler.spec:type_name -> krill.v1.PrelabelerSpec
 	32, // 40: krill.v1.Prelabeler.params:type_name -> krill.v1.ParamValue
 	35, // 41: krill.v1.Prelabeler.outputs:type_name -> krill.v1.PrelabelerOutput
-	76, // 42: krill.v1.Prelabeler.updated_at:type_name -> google.protobuf.Timestamp
+	79, // 42: krill.v1.Prelabeler.updated_at:type_name -> google.protobuf.Timestamp
 	36, // 43: krill.v1.ListPrelabelersResponse.prelabelers:type_name -> krill.v1.Prelabeler
 	32, // 44: krill.v1.UpdatePrelabelerRequest.params:type_name -> krill.v1.ParamValue
 	35, // 45: krill.v1.UpdatePrelabelerRequest.outputs:type_name -> krill.v1.PrelabelerOutput
 	36, // 46: krill.v1.UpdatePrelabelerResponse.prelabeler:type_name -> krill.v1.Prelabeler
 	32, // 47: krill.v1.PreviewPrelabelerRequest.params:type_name -> krill.v1.ParamValue
-	77, // 48: krill.v1.PreviewBox.box:type_name -> krill.v1.Box
-	78, // 49: krill.v1.PreviewBox.corners:type_name -> krill.v1.Point
+	80, // 48: krill.v1.PreviewBox.box:type_name -> krill.v1.Box
+	81, // 49: krill.v1.PreviewBox.corners:type_name -> krill.v1.Point
 	42, // 50: krill.v1.PreviewPrelabelerResponse.boxes:type_name -> krill.v1.PreviewBox
-	72, // 51: krill.v1.ModelTrialBox.attributes:type_name -> krill.v1.ModelTrialBox.AttributesEntry
-	77, // 52: krill.v1.ModelTrialBox.box:type_name -> krill.v1.Box
+	75, // 51: krill.v1.ModelTrialBox.attributes:type_name -> krill.v1.ModelTrialBox.AttributesEntry
+	80, // 52: krill.v1.ModelTrialBox.box:type_name -> krill.v1.Box
 	45, // 53: krill.v1.ModelTrialSummary.all:type_name -> krill.v1.ModelTrialClass
 	45, // 54: krill.v1.ModelTrialSummary.classes:type_name -> krill.v1.ModelTrialClass
 	6,  // 55: krill.v1.ModelTrial.status:type_name -> krill.v1.ModelTrialStatus
-	76, // 56: krill.v1.ModelTrial.created_at:type_name -> google.protobuf.Timestamp
-	76, // 57: krill.v1.ModelTrial.finished_at:type_name -> google.protobuf.Timestamp
+	79, // 56: krill.v1.ModelTrial.created_at:type_name -> google.protobuf.Timestamp
+	79, // 57: krill.v1.ModelTrial.finished_at:type_name -> google.protobuf.Timestamp
 	46, // 58: krill.v1.ModelTrial.summary:type_name -> krill.v1.ModelTrialSummary
 	47, // 59: krill.v1.StartModelTrialResponse.trial:type_name -> krill.v1.ModelTrial
 	47, // 60: krill.v1.StartModelTrialResponse.trials:type_name -> krill.v1.ModelTrial
@@ -5481,57 +5700,62 @@ var file_krill_v1_pipeline_proto_depIdxs = []int32{
 	47, // 63: krill.v1.ListModelTrialsResponse.trials:type_name -> krill.v1.ModelTrial
 	45, // 64: krill.v1.ModelTrialFrame.classes:type_name -> krill.v1.ModelTrialClass
 	56, // 65: krill.v1.ListModelTrialErrorsResponse.frames:type_name -> krill.v1.ModelTrialFrame
-	11, // 66: krill.v1.AddModelResponse.run:type_name -> krill.v1.TrainingRun
-	0,  // 67: krill.v1.TrainTask.size:type_name -> krill.v1.ModelSize
-	74, // 68: krill.v1.TrainTask.augmentation:type_name -> krill.v1.Augmentation
-	32, // 69: krill.v1.PluginConfig.params:type_name -> krill.v1.ParamValue
-	66, // 70: krill.v1.CvPlugins.plugins:type_name -> krill.v1.PluginConfig
-	63, // 71: krill.v1.PrelabelTask.frames:type_name -> krill.v1.PrelabelFrame
-	67, // 72: krill.v1.PrelabelTask.yolo:type_name -> krill.v1.YoloModel
-	68, // 73: krill.v1.PrelabelTask.cv:type_name -> krill.v1.CvPlugins
-	63, // 74: krill.v1.PreviewTask.frame:type_name -> krill.v1.PrelabelFrame
-	66, // 75: krill.v1.PreviewTask.plugin:type_name -> krill.v1.PluginConfig
-	14, // 76: krill.v1.PipelineService.ListTrainingRuns:input_type -> krill.v1.ListTrainingRunsRequest
-	16, // 77: krill.v1.PipelineService.GetTrainingRun:input_type -> krill.v1.GetTrainingRunRequest
-	18, // 78: krill.v1.PipelineService.StartTraining:input_type -> krill.v1.StartTrainingRequest
-	20, // 79: krill.v1.PipelineService.CancelTraining:input_type -> krill.v1.CancelTrainingRequest
-	22, // 80: krill.v1.PipelineService.PinModel:input_type -> krill.v1.PinModelRequest
-	25, // 81: krill.v1.PipelineService.ListPrelabelRuns:input_type -> krill.v1.ListPrelabelRunsRequest
-	27, // 82: krill.v1.PipelineService.StartPrelabel:input_type -> krill.v1.StartPrelabelRequest
-	29, // 83: krill.v1.PipelineService.CancelPrelabel:input_type -> krill.v1.CancelPrelabelRequest
-	37, // 84: krill.v1.PipelineService.ListPrelabelers:input_type -> krill.v1.ListPrelabelersRequest
-	39, // 85: krill.v1.PipelineService.UpdatePrelabeler:input_type -> krill.v1.UpdatePrelabelerRequest
-	41, // 86: krill.v1.PipelineService.PreviewPrelabeler:input_type -> krill.v1.PreviewPrelabelerRequest
-	48, // 87: krill.v1.PipelineService.StartModelTrial:input_type -> krill.v1.StartModelTrialRequest
-	50, // 88: krill.v1.PipelineService.GetModelTrial:input_type -> krill.v1.GetModelTrialRequest
-	52, // 89: krill.v1.PipelineService.ListModelTrials:input_type -> krill.v1.ListModelTrialsRequest
-	54, // 90: krill.v1.PipelineService.CancelModelTrial:input_type -> krill.v1.CancelModelTrialRequest
-	57, // 91: krill.v1.PipelineService.ListModelTrialErrors:input_type -> krill.v1.ListModelTrialErrorsRequest
-	59, // 92: krill.v1.PipelineService.CreateModelUpload:input_type -> krill.v1.CreateModelUploadRequest
-	61, // 93: krill.v1.PipelineService.AddModel:input_type -> krill.v1.AddModelRequest
-	15, // 94: krill.v1.PipelineService.ListTrainingRuns:output_type -> krill.v1.ListTrainingRunsResponse
-	17, // 95: krill.v1.PipelineService.GetTrainingRun:output_type -> krill.v1.GetTrainingRunResponse
-	19, // 96: krill.v1.PipelineService.StartTraining:output_type -> krill.v1.StartTrainingResponse
-	21, // 97: krill.v1.PipelineService.CancelTraining:output_type -> krill.v1.CancelTrainingResponse
-	23, // 98: krill.v1.PipelineService.PinModel:output_type -> krill.v1.PinModelResponse
-	26, // 99: krill.v1.PipelineService.ListPrelabelRuns:output_type -> krill.v1.ListPrelabelRunsResponse
-	28, // 100: krill.v1.PipelineService.StartPrelabel:output_type -> krill.v1.StartPrelabelResponse
-	30, // 101: krill.v1.PipelineService.CancelPrelabel:output_type -> krill.v1.CancelPrelabelResponse
-	38, // 102: krill.v1.PipelineService.ListPrelabelers:output_type -> krill.v1.ListPrelabelersResponse
-	40, // 103: krill.v1.PipelineService.UpdatePrelabeler:output_type -> krill.v1.UpdatePrelabelerResponse
-	43, // 104: krill.v1.PipelineService.PreviewPrelabeler:output_type -> krill.v1.PreviewPrelabelerResponse
-	49, // 105: krill.v1.PipelineService.StartModelTrial:output_type -> krill.v1.StartModelTrialResponse
-	51, // 106: krill.v1.PipelineService.GetModelTrial:output_type -> krill.v1.GetModelTrialResponse
-	53, // 107: krill.v1.PipelineService.ListModelTrials:output_type -> krill.v1.ListModelTrialsResponse
-	55, // 108: krill.v1.PipelineService.CancelModelTrial:output_type -> krill.v1.CancelModelTrialResponse
-	58, // 109: krill.v1.PipelineService.ListModelTrialErrors:output_type -> krill.v1.ListModelTrialErrorsResponse
-	60, // 110: krill.v1.PipelineService.CreateModelUpload:output_type -> krill.v1.CreateModelUploadResponse
-	62, // 111: krill.v1.PipelineService.AddModel:output_type -> krill.v1.AddModelResponse
-	94, // [94:112] is the sub-list for method output_type
-	76, // [76:94] is the sub-list for method input_type
-	76, // [76:76] is the sub-list for extension type_name
-	76, // [76:76] is the sub-list for extension extendee
-	0,  // [0:76] is the sub-list for field type_name
+	45, // 66: krill.v1.ModelTrialBand.all:type_name -> krill.v1.ModelTrialClass
+	45, // 67: krill.v1.ModelTrialBand.classes:type_name -> krill.v1.ModelTrialClass
+	59, // 68: krill.v1.ListModelTrialDistancesResponse.bands:type_name -> krill.v1.ModelTrialBand
+	11, // 69: krill.v1.AddModelResponse.run:type_name -> krill.v1.TrainingRun
+	0,  // 70: krill.v1.TrainTask.size:type_name -> krill.v1.ModelSize
+	77, // 71: krill.v1.TrainTask.augmentation:type_name -> krill.v1.Augmentation
+	32, // 72: krill.v1.PluginConfig.params:type_name -> krill.v1.ParamValue
+	69, // 73: krill.v1.CvPlugins.plugins:type_name -> krill.v1.PluginConfig
+	66, // 74: krill.v1.PrelabelTask.frames:type_name -> krill.v1.PrelabelFrame
+	70, // 75: krill.v1.PrelabelTask.yolo:type_name -> krill.v1.YoloModel
+	71, // 76: krill.v1.PrelabelTask.cv:type_name -> krill.v1.CvPlugins
+	66, // 77: krill.v1.PreviewTask.frame:type_name -> krill.v1.PrelabelFrame
+	69, // 78: krill.v1.PreviewTask.plugin:type_name -> krill.v1.PluginConfig
+	14, // 79: krill.v1.PipelineService.ListTrainingRuns:input_type -> krill.v1.ListTrainingRunsRequest
+	16, // 80: krill.v1.PipelineService.GetTrainingRun:input_type -> krill.v1.GetTrainingRunRequest
+	18, // 81: krill.v1.PipelineService.StartTraining:input_type -> krill.v1.StartTrainingRequest
+	20, // 82: krill.v1.PipelineService.CancelTraining:input_type -> krill.v1.CancelTrainingRequest
+	22, // 83: krill.v1.PipelineService.PinModel:input_type -> krill.v1.PinModelRequest
+	25, // 84: krill.v1.PipelineService.ListPrelabelRuns:input_type -> krill.v1.ListPrelabelRunsRequest
+	27, // 85: krill.v1.PipelineService.StartPrelabel:input_type -> krill.v1.StartPrelabelRequest
+	29, // 86: krill.v1.PipelineService.CancelPrelabel:input_type -> krill.v1.CancelPrelabelRequest
+	37, // 87: krill.v1.PipelineService.ListPrelabelers:input_type -> krill.v1.ListPrelabelersRequest
+	39, // 88: krill.v1.PipelineService.UpdatePrelabeler:input_type -> krill.v1.UpdatePrelabelerRequest
+	41, // 89: krill.v1.PipelineService.PreviewPrelabeler:input_type -> krill.v1.PreviewPrelabelerRequest
+	48, // 90: krill.v1.PipelineService.StartModelTrial:input_type -> krill.v1.StartModelTrialRequest
+	50, // 91: krill.v1.PipelineService.GetModelTrial:input_type -> krill.v1.GetModelTrialRequest
+	52, // 92: krill.v1.PipelineService.ListModelTrials:input_type -> krill.v1.ListModelTrialsRequest
+	54, // 93: krill.v1.PipelineService.CancelModelTrial:input_type -> krill.v1.CancelModelTrialRequest
+	57, // 94: krill.v1.PipelineService.ListModelTrialErrors:input_type -> krill.v1.ListModelTrialErrorsRequest
+	60, // 95: krill.v1.PipelineService.ListModelTrialDistances:input_type -> krill.v1.ListModelTrialDistancesRequest
+	62, // 96: krill.v1.PipelineService.CreateModelUpload:input_type -> krill.v1.CreateModelUploadRequest
+	64, // 97: krill.v1.PipelineService.AddModel:input_type -> krill.v1.AddModelRequest
+	15, // 98: krill.v1.PipelineService.ListTrainingRuns:output_type -> krill.v1.ListTrainingRunsResponse
+	17, // 99: krill.v1.PipelineService.GetTrainingRun:output_type -> krill.v1.GetTrainingRunResponse
+	19, // 100: krill.v1.PipelineService.StartTraining:output_type -> krill.v1.StartTrainingResponse
+	21, // 101: krill.v1.PipelineService.CancelTraining:output_type -> krill.v1.CancelTrainingResponse
+	23, // 102: krill.v1.PipelineService.PinModel:output_type -> krill.v1.PinModelResponse
+	26, // 103: krill.v1.PipelineService.ListPrelabelRuns:output_type -> krill.v1.ListPrelabelRunsResponse
+	28, // 104: krill.v1.PipelineService.StartPrelabel:output_type -> krill.v1.StartPrelabelResponse
+	30, // 105: krill.v1.PipelineService.CancelPrelabel:output_type -> krill.v1.CancelPrelabelResponse
+	38, // 106: krill.v1.PipelineService.ListPrelabelers:output_type -> krill.v1.ListPrelabelersResponse
+	40, // 107: krill.v1.PipelineService.UpdatePrelabeler:output_type -> krill.v1.UpdatePrelabelerResponse
+	43, // 108: krill.v1.PipelineService.PreviewPrelabeler:output_type -> krill.v1.PreviewPrelabelerResponse
+	49, // 109: krill.v1.PipelineService.StartModelTrial:output_type -> krill.v1.StartModelTrialResponse
+	51, // 110: krill.v1.PipelineService.GetModelTrial:output_type -> krill.v1.GetModelTrialResponse
+	53, // 111: krill.v1.PipelineService.ListModelTrials:output_type -> krill.v1.ListModelTrialsResponse
+	55, // 112: krill.v1.PipelineService.CancelModelTrial:output_type -> krill.v1.CancelModelTrialResponse
+	58, // 113: krill.v1.PipelineService.ListModelTrialErrors:output_type -> krill.v1.ListModelTrialErrorsResponse
+	61, // 114: krill.v1.PipelineService.ListModelTrialDistances:output_type -> krill.v1.ListModelTrialDistancesResponse
+	63, // 115: krill.v1.PipelineService.CreateModelUpload:output_type -> krill.v1.CreateModelUploadResponse
+	65, // 116: krill.v1.PipelineService.AddModel:output_type -> krill.v1.AddModelResponse
+	98, // [98:117] is the sub-list for method output_type
+	79, // [79:98] is the sub-list for method input_type
+	79, // [79:79] is the sub-list for extension type_name
+	79, // [79:79] is the sub-list for extension extendee
+	0,  // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_krill_v1_pipeline_proto_init() }
@@ -5547,7 +5771,8 @@ func file_krill_v1_pipeline_proto_init() {
 		(*ParamValue_Hsv)(nil),
 	}
 	file_krill_v1_pipeline_proto_msgTypes[38].OneofWrappers = []any{}
-	file_krill_v1_pipeline_proto_msgTypes[62].OneofWrappers = []any{
+	file_krill_v1_pipeline_proto_msgTypes[52].OneofWrappers = []any{}
+	file_krill_v1_pipeline_proto_msgTypes[65].OneofWrappers = []any{
 		(*PrelabelTask_Yolo)(nil),
 		(*PrelabelTask_Cv)(nil),
 	}
@@ -5557,7 +5782,7 @@ func file_krill_v1_pipeline_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_krill_v1_pipeline_proto_rawDesc), len(file_krill_v1_pipeline_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   66,
+			NumMessages:   69,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

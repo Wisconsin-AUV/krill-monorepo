@@ -23,13 +23,22 @@ type Options struct {
 	Stride        int
 	Dedup         bool
 	DedupDistance int
+	// ThinStill keeps a frame of a run of Still frames only every
+	// StillSeconds, or sooner when its dHash differs from the run's last kept
+	// frame by more than stillDistance bits.
+	ThinStill    bool
+	StillSeconds float64
 	// AugmentedCopies are written of each train image.
 	AugmentedCopies int
+	// RightEye adds the right eye of each frame of a stereo video.
+	RightEye   bool
+	DropBlurry bool
 }
 
 type LabelType struct {
 	ID         int64
 	Name       string
+	Color      string
 	Attributes []taxonomy.Attribute
 	Oriented   bool
 	Pose       taxonomy.Pose
@@ -39,6 +48,10 @@ type Video struct {
 	ID    int64
 	Name  string
 	Split string
+	// Stereo videos have a right eye rectified to the left one, corrected
+	// with ProfileID.
+	Stereo    bool
+	ProfileID int64
 }
 
 type Frame struct {
@@ -46,11 +59,15 @@ type Frame struct {
 	VideoID int64
 	ClipID  int64
 	Idx     int32
+	Taken   int64 // capture time in ns, for cameras that record it
+	Still   bool  // the camera's IMU says it was still around Taken
 	PHash   uint64
 	Status  string
+	Blurry  bool
 }
 
 type Box struct {
+	ID         int64
 	FrameID    int64
 	X, Y, W, H float64
 	// Corners are x1, y1, ..., x4, y4, or nil for an unrotated box.
@@ -63,6 +80,18 @@ type Box struct {
 	TrackUnconfirmed bool
 	TypeID           int64
 	Attributes       map[string]string
+	// Right is the box in the right eye, or nil when it hasn't been looked
+	// for there.
+	Right *RightBox
+}
+
+// RightBox is a box as the GPU worker found it in the right eye.
+type RightBox struct {
+	X, Y, W, H float64
+	Corners    []float64
+	Keypoints  []float64
+	// Dropped says why the box wasn't found, and is empty when it was.
+	Dropped string
 }
 
 type ItemBox struct {
@@ -79,12 +108,24 @@ type Item struct {
 	Frame Frame
 	Split string
 	Boxes []ItemBox
+	// Right items are the right eye of Frame.
+	Right bool
+}
+
+// PendingFrame is a frame of a stereo video with boxes not yet looked for in
+// its right eye.
+type PendingFrame struct {
+	Frame     Frame
+	ProfileID int64
+	Boxes     []Box
 }
 
 type Plan struct {
 	Classes []string
-	Items   []Item
-	Stats   *krillv1.ExportStats
+	// ClassColors are the colors of each class's label type.
+	ClassColors []string
+	Items       []Item
+	Stats       *krillv1.ExportStats
 	// Oriented plans are written as YOLO-OBB.
 	Oriented bool
 	// Keypoints plans are written as YOLO-pose with this many keypoints per
@@ -98,6 +139,9 @@ type Plan struct {
 	// Distractors are the object keys of distractor images to paste objects
 	// onto.
 	Distractors []string
+	// RightPending are the frames whose right eye is left out until their
+	// boxes are looked for there.
+	RightPending []PendingFrame
 }
 
 type videoPlan struct {
@@ -111,7 +155,7 @@ type videoPlan struct {
 func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxes []Box) Plan {
 	stats := &krillv1.ExportStats{}
 	classIDs := map[string]int{}
-	var classes []string
+	var classes, colors []string
 	typesByID := map[int64]LabelType{}
 	oriented := false
 	for _, t := range types {
@@ -121,6 +165,7 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 		for _, c := range taxonomy.Classes(t.Name, t.Attributes) {
 			classIDs[c] = len(classes)
 			classes = append(classes, c)
+			colors = append(colors, t.Color)
 		}
 	}
 
@@ -138,6 +183,22 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 		framesByVideo[f.VideoID] = append(framesByVideo[f.VideoID], f)
 	}
 
+	itemBox := func(b Box, t LabelType, x, y, w, h float64, corners, keypoints []float64) ItemBox {
+		ib := ItemBox{
+			Class: classIDs[taxonomy.ClassName(t.Name, t.Attributes, b.Attributes)],
+			X:     x, Y: y, W: w, H: h,
+		}
+		if stats.Oriented && t.Oriented {
+			ib.Corners = corners
+		}
+		if k > 0 {
+			ib.Keypoints = make([]float64, 3*k)
+			copy(ib.Keypoints, keypoints[:min(len(keypoints), 3*t.Pose.Count())])
+		}
+		return ib
+	}
+
+	var pending []PendingFrame
 	stride := max(opts.Stride, 1)
 	plans := make([]videoPlan, 0, len(videos))
 	for _, v := range videos {
@@ -145,6 +206,8 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 		eligible := 0
 		var lastHash uint64
 		haveLast := false
+		// run is the last frame kept from the still run the loop is in.
+		var run *Frame
 
 	frameLoop:
 		for _, f := range framesByVideo[v.ID] {
@@ -153,6 +216,9 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 				continue
 			}
 			item := Item{Frame: f}
+			right := Item{Frame: f, Right: true}
+			var unmatched []Box
+			dropped := false
 			for _, b := range boxesByFrame[f.ID] {
 				if b.Status == "proposed" || b.TrackUnconfirmed {
 					stats.UnverifiedFrames++
@@ -163,21 +229,25 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 					stats.IncompleteFrames++
 					continue frameLoop
 				}
-				ib := ItemBox{
-					Class: classIDs[taxonomy.ClassName(t.Name, t.Attributes, b.Attributes)],
-					X:     b.X, Y: b.Y, W: b.W, H: b.H,
+				item.Boxes = append(item.Boxes, itemBox(b, t, b.X, b.Y, b.W, b.H, b.Corners, b.Keypoints))
+				switch r := b.Right; {
+				case r == nil:
+					unmatched = append(unmatched, b)
+				case r.Dropped != "":
+					dropped = true
+				default:
+					right.Boxes = append(right.Boxes, itemBox(b, t, r.X, r.Y, r.W, r.H, r.Corners, r.Keypoints))
 				}
-				if stats.Oriented && t.Oriented {
-					ib.Corners = b.Corners
-				}
-				if k > 0 {
-					ib.Keypoints = make([]float64, 3*k)
-					copy(ib.Keypoints, b.Keypoints[:min(len(b.Keypoints), 3*t.Pose.Count())])
-				}
-				item.Boxes = append(item.Boxes, ib)
 			}
 
+			if opts.DropBlurry && f.Blurry {
+				stats.BlurrySkipped++
+				continue
+			}
 			eligible++
+			if !f.Still {
+				run = nil
+			}
 			if (eligible-1)%stride != 0 {
 				stats.StrideSkipped++
 				continue
@@ -187,8 +257,33 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 				continue
 			}
 			lastHash, haveLast = f.PHash, true
+			// Thinning drops frames only after dedup has seen them, so frames
+			// while the camera moves are picked exactly as without it.
+			if opts.ThinStill && f.Still {
+				if run != nil && float64(f.Taken-run.Taken) < opts.StillSeconds*1e9 &&
+					bits.OnesCount64(f.PHash^run.PHash) <= stillDistance {
+					stats.StillSkipped++
+					continue
+				}
+				run = &f
+			}
 			vp.items = append(vp.items, item)
 			vp.boxes += len(item.Boxes)
+			if !opts.RightEye || !v.Stereo {
+				continue
+			}
+			switch {
+			case dropped:
+				stats.RightDropped++
+			case len(unmatched) > 0:
+				stats.RightPending++
+				pending = append(pending, PendingFrame{Frame: f, ProfileID: v.ProfileID, Boxes: unmatched})
+			default:
+				stats.RightImages++
+				stats.RightBoxes += int32(len(right.Boxes)) //nolint:gosec // box counts fit in int32
+				vp.items = append(vp.items, right)
+				vp.boxes += len(right.Boxes)
+			}
 		}
 		plans = append(plans, vp)
 	}
@@ -255,8 +350,8 @@ func Build(opts Options, types []LabelType, videos []Video, frames []Frame, boxe
 	stats.AugmentedImages = stats.TrainImages * int32(copies) //nolint:gosec // copies are at most maxAugmentedCopies
 
 	return Plan{
-		Classes: classes, Items: items, Stats: stats, Oriented: stats.Oriented,
-		Keypoints: k, FlipIdx: flipIdx(types, k), Copies: copies,
+		Classes: classes, ClassColors: colors, Items: items, Stats: stats, Oriented: stats.Oriented,
+		Keypoints: k, FlipIdx: flipIdx(types, k), Copies: copies, RightPending: pending,
 	}
 }
 

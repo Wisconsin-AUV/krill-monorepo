@@ -12,6 +12,7 @@ import type { LabelType } from '@/gen/krill/v1/label_pb'
 import { hasKeypoints, setKeypoint } from '@/lib/keypoints'
 import { missingAttributes, withAlpha } from '@/lib/labels'
 import { bounds, fromTopLeft, isRotated, konvaBox, toCorners } from '@/lib/obb'
+import { formatMetres } from '@/workspace/depth'
 import type { Size } from '@/workspace/useWorkspaceStore'
 import { moveKeypoint } from './keypointEdit'
 import { KeypointMarks } from './KeypointMarks'
@@ -103,6 +104,7 @@ export function AnnotationLayer({
   draftColor,
   pointer,
   activeKeypoint,
+  distances,
   onKeypointDrag,
   onSelectedClick,
 }: {
@@ -116,6 +118,9 @@ export function AnnotationLayer({
   draftColor: string
   pointer: { x: number; y: number } | null
   activeKeypoint: number | null
+  // Each box's median depth in metres by track, undefined where none of it
+  // is valid. Unset when distances aren't shown.
+  distances?: Map<string, number | undefined>
   onKeypointDrag: (point: { x: number; y: number } | null) => void
   // A click, not a drag, on the box of the track that was already selected.
   onSelectedClick: (point: { x: number; y: number }, evt: MouseEvent) => void
@@ -219,7 +224,13 @@ export function AnnotationLayer({
           const missing = info
             ? missingAttributes(info.type, info.track.attributes).length > 0
             : false
-          const caption = `${info?.type?.name ?? 'unknown'} #${info?.number ?? '?'}${drift ? ' (drift?)' : proposed ? ` (${proposalSource(a)})` : ''}${missing ? ' ⚠' : ''}`
+          const metres = distances?.get(idKey(a.trackId))
+          const distance = !distances
+            ? ''
+            : metres === undefined
+              ? ' · no depth'
+              : ` · ${formatMetres(metres)}`
+          const caption = `${info?.type?.name ?? 'unknown'} #${info?.number ?? '?'}${drift ? (a.eyesDisagree ? ' (eyes disagree?)' : ' (drift?)') : proposed ? ` (${proposalSource(a)})` : ''}${missing ? ' ⚠' : ''}${distance}`
           return (
             <Fragment key={idKey(a.trackId)}>
               <Rect

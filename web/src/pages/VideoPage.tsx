@@ -193,7 +193,7 @@ export function VideoPage() {
                 <EllipsisHorizontalIcon data-slot="icon" />
               </DropdownButton>
               <DropdownMenu anchor="bottom end">
-                {video.status === VideoStatus.FAILED && (
+                {video.status === VideoStatus.FAILED && !video.recorrecting && (
                   <DropdownItem onClick={() => retry.mutate({ videoId: video.id })}>
                     <ArrowPathIcon data-slot="icon" />
                     <DropdownLabel>Retry ingest</DropdownLabel>
@@ -209,7 +209,13 @@ export function VideoPage() {
         )}
       </div>
 
-      {video.status === VideoStatus.FAILED && (
+      {video.status === VideoStatus.FAILED && video.recorrecting && (
+        <Callout className="mt-6" title="Re-correcting didn't finish">
+          {video.error}
+        </Callout>
+      )}
+
+      {video.status === VideoStatus.FAILED && !video.recorrecting && (
         <Callout
           className="mt-6"
           title="Frame extraction failed"
@@ -240,9 +246,13 @@ export function VideoPage() {
         <div className="mt-6 rounded-xl bg-sky-50 p-4 ring-1 ring-sky-600/10 dark:bg-sky-500/10 dark:ring-sky-500/20">
           <div className="flex items-baseline justify-between text-sm/6">
             <span className="font-medium text-sky-900 dark:text-sky-200">
-              {video.status === VideoStatus.QUEUED
-                ? 'Waiting to extract frames'
-                : 'Extracting frames'}
+              {video.recorrecting
+                ? video.status === VideoStatus.QUEUED
+                  ? 'Waiting to re-correct frames'
+                  : 'Re-correcting frames'
+                : video.status === VideoStatus.QUEUED
+                  ? 'Waiting to extract frames'
+                  : 'Extracting frames'}
             </span>
             <span className="text-sky-700 tabular-nums dark:text-sky-300">
               {Math.round(video.ingestProgress * 100)}%

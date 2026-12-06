@@ -43,7 +43,17 @@ type Manifest struct {
 const jpegQuality = 90
 
 func itemName(it Item) string {
+	if it.Right {
+		return fmt.Sprintf("v%d_f%06d_r", it.Frame.VideoID, it.Frame.Idx)
+	}
 	return fmt.Sprintf("v%d_f%06d", it.Frame.VideoID, it.Frame.Idx)
+}
+
+func itemKey(it Item) string {
+	if it.Right {
+		return storage.RightFrameKey(it.Frame.VideoID, it.Frame.Idx)
+	}
+	return storage.FrameKey(it.Frame.VideoID, it.Frame.Idx)
 }
 
 func isTrain(it Item) bool {
@@ -144,7 +154,7 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 	total := len(p.Items)
 	var aug *augmenter
 	if p.Copies > 0 {
-		aug = newAugmenter(ctx, p, m, open)
+		aug = newAugmenter(ctx, p, manifestRand(m), open)
 		for _, it := range p.Items {
 			if isTrain(it) {
 				total += p.Copies
@@ -169,14 +179,9 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 			m.TrainFiles = append(m.TrainFiles, name)
 		}
 
-		src, err := open(ctx, storage.FrameKey(it.Frame.VideoID, it.Frame.Idx))
+		jpg, err := readFrame(ctx, open, it)
 		if err != nil {
 			return err
-		}
-		jpg, err := io.ReadAll(src)
-		_ = src.Close()
-		if err != nil {
-			return fmt.Errorf("read image %s: %w", name, err)
 		}
 		if err := add(it.Split, name, jpg, it.Boxes); err != nil {
 			return err
@@ -234,13 +239,25 @@ func Write(ctx context.Context, w io.Writer, p Plan, m Manifest, open Opener, on
 	return nil
 }
 
+func readFrame(ctx context.Context, open Opener, it Item) ([]byte, error) {
+	src, err := open(ctx, itemKey(it))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = src.Close() }()
+	jpg, err := io.ReadAll(src)
+	if err != nil {
+		return nil, fmt.Errorf("read image %s: %w", itemName(it), err)
+	}
+	return jpg, nil
+}
+
 type augmented struct {
 	jpg   []byte
 	boxes []ItemBox
 }
 
-// augmenter makes the augmented copies of train images, seeded by the
-// export's name and creation time.
+// augmenter makes the augmented copies of train images.
 type augmenter struct {
 	rng      *rand.Rand
 	opts     *krillv1.Augmentation
@@ -254,12 +271,16 @@ type augmenter struct {
 // few decoded frames.
 const maxAugmentWorkers = 4
 
-func newAugmenter(ctx context.Context, p Plan, m Manifest, open Opener) *augmenter {
+// manifestRand is seeded by the export's name and creation time.
+func manifestRand(m Manifest) *rand.Rand {
 	h := fnv.New64a()
 	_, _ = io.WriteString(h, m.Name)
-	seed := h.Sum64()
+	return rand.New(rand.NewPCG(h.Sum64(), uint64(m.CreatedAt.UnixNano()))) //nolint:gosec // variety, not secrecy
+}
+
+func newAugmenter(ctx context.Context, p Plan, rng *rand.Rand, open Opener) *augmenter {
 	a := &augmenter{
-		rng:      rand.New(rand.NewPCG(seed, uint64(m.CreatedAt.UnixNano()))), //nolint:gosec // variety, not secrecy
+		rng:      rng,
 		opts:     p.Augmentation,
 		n:        p.Copies,
 		oriented: p.Oriented,
@@ -271,30 +292,61 @@ func newAugmenter(ctx context.Context, p Plan, m Manifest, open Opener) *augment
 	return a
 }
 
-func (a *augmenter) copies(jpg []byte, boxes []ItemBox) ([]augmented, error) {
+// fork returns a generator for one copy, drawn from a's in order so copies
+// made at once still follow from the seed.
+func (a *augmenter) fork() *rand.Rand {
+	return rand.New(rand.NewPCG(a.rng.Uint64(), a.rng.Uint64())) //nolint:gosec // variety, not secrecy
+}
+
+func decodeFrame(jpg []byte) (*image.RGBA, error) {
 	src, err := jpeg.Decode(bytes.NewReader(jpg))
 	if err != nil {
 		return nil, fmt.Errorf("decode: %w", err)
 	}
-	base := toRGBA(src)
+	return toRGBA(src), nil
+}
+
+func (a *augmenter) copies(jpg []byte, boxes []ItemBox) ([]augmented, error) {
+	base, err := decodeFrame(jpg)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]augmented, a.n)
 	var g errgroup.Group
 	g.SetLimit(min(runtime.GOMAXPROCS(0), maxAugmentWorkers))
 	for k := range out {
-		r := rand.New(rand.NewPCG(a.rng.Uint64(), a.rng.Uint64())) //nolint:gosec // variety, not secrecy
+		r := a.fork()
 		g.Go(func() error {
-			img := &image.RGBA{Pix: slices.Clone(base.Pix), Stride: base.Stride, Rect: base.Rect}
-			img, bs := Augment(img, boxes, a.oriented, a.flipIdx, a.opts, r, a.pick)
-			var buf bytes.Buffer
-			if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
-				return fmt.Errorf("encode: %w", err)
-			}
-			out[k] = augmented{jpg: buf.Bytes(), boxes: bs}
-			return nil
+			var err error
+			out[k], err = a.augment(base, boxes, r)
+			return err
 		})
 	}
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// apply varies a copy of base, leaving base as it is.
+func (a *augmenter) apply(base *image.RGBA, boxes []ItemBox, r *rand.Rand) (*image.RGBA, []ItemBox) {
+	img := &image.RGBA{Pix: slices.Clone(base.Pix), Stride: base.Stride, Rect: base.Rect}
+	return Augment(img, boxes, a.oriented, a.flipIdx, a.opts, r, a.pick)
+}
+
+func (a *augmenter) augment(base *image.RGBA, boxes []ItemBox, r *rand.Rand) (augmented, error) {
+	img, bs := a.apply(base, boxes, r)
+	jpg, err := encodeJPEG(img)
+	if err != nil {
+		return augmented{}, err
+	}
+	return augmented{jpg: jpg, boxes: bs}, nil
+}
+
+func encodeJPEG(img image.Image) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
+		return nil, fmt.Errorf("encode: %w", err)
+	}
+	return buf.Bytes(), nil
 }
