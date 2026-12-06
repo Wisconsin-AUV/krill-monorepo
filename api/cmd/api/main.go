@@ -156,6 +156,11 @@ func run(logHub *logs.Hub) error {
 	} else if n > 0 {
 		slog.Warn("marked interrupted ingests as failed", "count", n)
 	}
+	if n, err := db.New(pool).StopInterruptedRecorrections(ctx); err != nil {
+		return fmt.Errorf("stop interrupted re-corrections: %w", err)
+	} else if n > 0 {
+		slog.Warn("stopped interrupted re-corrections", "count", n)
+	}
 	if n, err := db.New(pool).FailInterruptedDatasets(ctx); err != nil {
 		return fmt.Errorf("fail interrupted exports: %w", err)
 	} else if n > 0 {
@@ -215,6 +220,7 @@ func run(logHub *logs.Hub) error {
 	depthAtIngest := func() bool { return workersEnabled(pool, live.Load().cfg.WorkerToken) }
 	workers := river.NewWorkers()
 	river.AddWorker(workers, ingest.NewWorker(pool, store, embedAtIngest, depthAtIngest))
+	river.AddWorker(workers, ingest.NewRecorrectWorker(pool, store, embedAtIngest, depthAtIngest, annotation.MoveLabels))
 	river.AddWorker(workers, export.NewWorker(pool, store, version))
 	river.AddWorker(workers, distractor.NewWorker(pool, store))
 	river.AddWorker(workers, tracker.NewWorker(pool, store, dispatcher))

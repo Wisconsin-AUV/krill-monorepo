@@ -200,6 +200,8 @@ var policy = map[string]krillv1.Permission{
 	krillv1connect.ContentServicePreviewReextractProcedure:     manageSystem,
 	krillv1connect.ContentServiceReextractVideosProcedure:      manageSystem,
 	krillv1connect.ContentServiceRegenerateEmbeddingsProcedure: manageSystem,
+	krillv1connect.ContentServicePreviewRecorrectProcedure:     manageSystem,
+	krillv1connect.ContentServiceRecorrectVideosProcedure:      manageSystem,
 	krillv1connect.ContentServiceReassignClipsProcedure:        manageSystem,
 	krillv1connect.ContentServiceListContentJobsProcedure:      manageSystem,
 

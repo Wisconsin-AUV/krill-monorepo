@@ -59,12 +59,12 @@ DELETE FROM videos WHERE id = $1;
 
 -- name: QueueIngest :one
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0
-WHERE id = $1 AND status IN ('uploading', 'failed') AND deleted_at IS NULL
+WHERE id = $1 AND status IN ('uploading', 'failed') AND recorrect_version_id IS NULL AND deleted_at IS NULL
 RETURNING *;
 
 -- name: QueueReextract :one
 UPDATE videos SET status = 'queued', error = '', ingest_progress = 0, extract_fps = @extract_fps
-WHERE id = @id AND status IN ('ready', 'failed') AND deleted_at IS NULL
+WHERE id = @id AND status IN ('ready', 'failed') AND recorrect_version_id IS NULL AND deleted_at IS NULL
 RETURNING *;
 
 -- name: StartProcessing :execrows
@@ -86,7 +86,7 @@ WHERE id = $1;
 
 -- name: FailInterruptedIngests :execrows
 UPDATE videos SET status = 'failed', error = 'Ingest was interrupted by an API restart.'
-WHERE status = 'processing';
+WHERE status = 'processing' AND recorrect_version_id IS NULL;
 
 -- name: FailIngest :exec
 UPDATE videos SET status = 'failed', error = $2 WHERE id = $1;

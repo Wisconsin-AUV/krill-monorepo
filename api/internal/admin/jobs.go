@@ -419,6 +419,15 @@ func requeue(ctx context.Context, q *db.Queries, job *rivertype.JobRow) error {
 	case ingest.Args{}.Kind():
 		n, err = q.RequeueIngest(ctx, a.VideoID)
 		gone = "the video was deleted or ingested again since"
+	case ingest.RecorrectArgs{}.Kind():
+		var r ingest.RecorrectArgs
+		if err = json.Unmarshal(job.EncodedArgs, &r); err == nil {
+			n, err = q.RequeueRecorrect(ctx, db.RequeueRecorrectParams{ID: r.VideoID, VersionID: r.ProfileVersionID})
+		}
+		// Only a re-correction that stopped partway is retried here. One
+		// that left the video as it was is started again from the content
+		// page, which checks nobody is labeling the video.
+		gone = "the video isn't waiting to finish re-correcting; re-correct it from Admin > Content"
 	case export.Args{}.Kind():
 		n, err = q.RequeueDataset(ctx, a.DatasetID)
 		gone = "the export was deleted"
@@ -484,6 +493,10 @@ func cleanUpCancelled(ctx context.Context, q *db.Queries, job *rivertype.JobRow)
 	switch job.Kind {
 	case ingest.Args{}.Kind():
 		err = q.FailIngest(ctx, db.FailIngestParams{ID: a.VideoID, Error: cancelledByAdmin})
+	case ingest.RecorrectArgs{}.Kind():
+		err = q.StopRecorrect(ctx, db.StopRecorrectParams{
+			ID: a.VideoID, Error: cancelledByAdmin, PartialError: cancelledByAdmin + " Re-correct it again to finish.",
+		})
 	case export.Args{}.Kind():
 		err = q.FailDataset(ctx, db.FailDatasetParams{ID: a.DatasetID, Error: cancelledByAdmin})
 	case annotation.TrackArgs{}.Kind():

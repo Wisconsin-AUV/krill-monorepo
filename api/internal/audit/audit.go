@@ -40,6 +40,7 @@ const (
 	UserVerifyEmail = "user.verify_email"
 	VideoPurge      = "video.purge"
 	VideoReextract  = "video.reextract"
+	VideoRecorrect  = "video.recorrect"
 	VideoRestore    = "video.restore"
 	VideoTrash      = "video.trash"
 
