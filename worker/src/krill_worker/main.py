@@ -1,6 +1,7 @@
 import gc
 import logging
 import os
+import threading
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -100,6 +101,30 @@ def never() -> bool:
     return False
 
 
+class Unusable:
+    """Counts a task's frames whose embedding couldn't be used, warning only
+    about the first, since a clip whose embeddings were deleted would
+    otherwise log every frame."""
+
+    def __init__(self, task_id: int) -> None:
+        self.task_id = task_id
+        self.count = 0
+        self._lock = threading.Lock()
+
+    def add(self, frame_id: int, error: Exception) -> None:
+        with self._lock:
+            self.count += 1
+            if self.count > 1:
+                return
+        log.warning(
+            "task %d: embedding of frame %d unusable, encoding it and any others like it: %s: %s",
+            self.task_id,
+            frame_id,
+            type(error).__name__,
+            error,
+        )
+
+
 def run_track(
     api: Api, tracker: Tracker, task: worker_pb2.TrackTask, cancelled: Callable[[], bool] = never
 ) -> None:
@@ -111,6 +136,7 @@ def run_track(
         prompt = BoxPrompt((b.x, b.y, b.width, b.height))
 
     use_embeddings = task.embedding_model == tracker.model_id
+    unusable = Unusable(task.id)
     eyes = task.stereo if task.HasField("stereo") else None
 
     def load(
@@ -126,8 +152,11 @@ def run_track(
             return None
         try:
             return tracker.load_embedding(fetch(f.embedding_url))
-        except (OSError, ValueError) as e:
-            log.warning("embedding for frame %d unusable, encoding it instead: %s", f.id, e)
+        # An embedding only saves running the encoder, so whatever went wrong
+        # with it, whether deleted, cut short, or from another model, costs
+        # time rather than the track.
+        except Exception as e:
+            unusable.add(f.id, e)
             return None
 
     reference = None
@@ -212,11 +241,12 @@ def run_track(
     )
     elapsed = time.monotonic() - start
     log.info(
-        "tracked task %d: object on %d of %d frames in %.1fs",
+        "tracked task %d: object on %d of %d frames in %.1fs%s",
         task.id,
         found,
         len(task.frames),
         elapsed,
+        f", encoding {unusable.count} whose embedding was unusable" if unusable.count else "",
     )
 
 
