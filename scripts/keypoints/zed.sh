@@ -4,6 +4,7 @@
 #
 #   FRAMES=~/zed-frames scripts/keypoints/zed.sh
 #   FRAMES=~/zed-frames scripts/keypoints/zed.sh --only sos-roll --turn 20
+#   FRAMES=~/zed-frames scripts/keypoints/zed.sh --gyro
 #
 # FRAMES holds the tracks' frames laid out as the bucket is
 # (videos/<id>/frames/<idx>.jpg), and CACHE (default ~/.cache/krill-zed)
@@ -38,8 +39,9 @@ fi
 
 docker run --rm \
     --device /dev/kfd --device /dev/dri -e HSA_OVERRIDE_GFX_VERSION=10.3.0 \
-    -e PYTHONPATH=/src -e HF_HUB_OFFLINE=1 \
-    -v "$repo/worker/src:/src:ro" -v "$here:/kp:ro" -v "$frames:/frames:ro" -v "$cache:/cache" \
+    -e PYTHONPATH=/src:/gen -e HF_HUB_OFFLINE=1 \
+    -v "$repo/worker/src:/src:ro" -v "$repo/worker/gen:/gen:ro" \
+    -v "$here:/kp:ro" -v "$frames:/frames:ro" -v "$cache:/cache" \
     "${mounts[@]}" -v krill-hf:/root/.cache/huggingface \
     --entrypoint sh "$image" -c \
     'python /kp/zed.py --tracks /kp/zed.json --frames /frames --cache /cache "$@"; s=$?; chown -R '"$(id -u):$(id -g)"' /cache; exit $s' \

@@ -29,6 +29,9 @@ service WorkerService {
   // ReportDepth finishes a depth task once every frame's depth and mask are
   // uploaded.
   rpc ReportDepth(ReportDepthRequest) returns (ReportDepthResponse) {}
+  // ReportStereo saves what a stereo task found in batches, with done set on
+  // the last one.
+  rpc ReportStereo(ReportStereoRequest) returns (ReportStereoResponse) {}
   rpc FailTask(FailTaskRequest) returns (FailTaskResponse) {}
   // Heartbeat reports the worker's state every few seconds for the admin
   // panel. A worker that stops sending them shows as offline.
@@ -44,6 +47,7 @@ message NextTaskResponse {
     EmbedTask embed = 3;
     OrientTask orient = 4;
     DepthTask depth = 5;
+    StereoTask stereo = 6;
     TrainTask train = 10;
     PrelabelTask prelabel = 11;
     PreviewTask preview = 12;
@@ -62,11 +66,33 @@ message TaskFrame {
   // this frame, which tracking carries on from instead of its own. Empty on
   // other frames and for other tasks.
   repeated Keypoint keypoints = 4;
+  // How the camera turned since the task's previous frame, from its gyro.
+  // Set on track tasks' frames from cameras with a gyro, except the first.
+  CameraTurn turn = 5;
   // Presigned URLs of the frame's stereo depth and its invalid mask, as
   // DepthService stores them, for a track task on a video that has depth.
   // Empty otherwise. Tracking trims SAM's masks with them.
   string depth_url = 6;
   string depth_mask_url = 7;
+}
+
+// CameraTurn is a camera's rotation between two frames, with the pinhole
+// camera that took them, so the image's motion from the turn alone is
+// K·R·K⁻¹.
+message CameraTurn {
+  // A unit quaternion taking points in the camera's axes on the earlier
+  // frame to its axes on the later one: x to the frame's right, y down it,
+  // and z out through the lens.
+  double w = 1;
+  double x = 2;
+  double y = 3;
+  double z = 4;
+  // Focal lengths and image center as shares of the frame's width and
+  // height.
+  double fx = 5;
+  double fy = 6;
+  double cx = 7;
+  double cy = 8;
 }
 
 message TrackTask {
@@ -190,6 +216,26 @@ message OrientTask {
 message OrientFrame {
   TaskFrame frame = 1;
   repeated OrientBox boxes = 2;
+  // Which way is down when the frame was taken. Unset for frames from
+  // cameras without an accelerometer.
+  Gravity gravity = 3;
+}
+
+// Gravity is the direction gravity pulls in a frame's camera, from its
+// accelerometer, with the pinhole camera that took the frame so it can be
+// followed into the image.
+message Gravity {
+  // A unit vector in the camera's axes: x to the frame's right, y down it,
+  // and z out through the lens.
+  double x = 1;
+  double y = 2;
+  double z = 3;
+  // Focal lengths and image center as shares of the frame's width and
+  // height.
+  double fx = 4;
+  double fy = 5;
+  double cx = 6;
+  double cy = 7;
 }
 
 message OrientBox {
@@ -206,6 +252,44 @@ message ReportOrientRequest {
 }
 
 message ReportOrientResponse {}
+
+// StereoTask finds each box of a frame's left eye in its right eye. The eyes
+// are rectified, so a point on a row of the left eye lies on the same row of
+// the right one.
+message StereoTask {
+  int64 id = 1;
+  repeated StereoFrame frames = 2;
+}
+
+message StereoFrame {
+  int64 frame_id = 1;
+  // Presigned URLs of the two eyes.
+  string left_url = 2;
+  string right_url = 3;
+  // Boxes in the left eye, with their corners and keypoints.
+  repeated OrientBox boxes = 4;
+}
+
+message StereoMatch {
+  int64 annotation_id = 1;
+  // The box in the right eye, with the same corners and keypoints moved
+  // there. Unset when the box was dropped.
+  Box box = 2;
+  // Why the box couldn't be found in the right eye. Empty when it was.
+  string dropped = 3;
+  // How far left the object sits in the right eye, in pixels.
+  float disparity = 4;
+}
+
+message ReportStereoRequest {
+  int64 task_id = 1;
+  string model = 2;
+  // One for each box of the task, found or dropped.
+  repeated StereoMatch matches = 3;
+  bool done = 4;
+}
+
+message ReportStereoResponse {}
 
 message TrackedBox {
   int64 frame_id = 1;

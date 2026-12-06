@@ -42,12 +42,13 @@ class NextTaskRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class NextTaskResponse(_message.Message):
-    __slots__ = ("track", "exemplar", "embed", "orient", "depth", "train", "prelabel", "preview", "inspect")
+    __slots__ = ("track", "exemplar", "embed", "orient", "depth", "stereo", "train", "prelabel", "preview", "inspect")
     TRACK_FIELD_NUMBER: _ClassVar[int]
     EXEMPLAR_FIELD_NUMBER: _ClassVar[int]
     EMBED_FIELD_NUMBER: _ClassVar[int]
     ORIENT_FIELD_NUMBER: _ClassVar[int]
     DEPTH_FIELD_NUMBER: _ClassVar[int]
+    STEREO_FIELD_NUMBER: _ClassVar[int]
     TRAIN_FIELD_NUMBER: _ClassVar[int]
     PRELABEL_FIELD_NUMBER: _ClassVar[int]
     PREVIEW_FIELD_NUMBER: _ClassVar[int]
@@ -57,27 +58,50 @@ class NextTaskResponse(_message.Message):
     embed: EmbedTask
     orient: OrientTask
     depth: DepthTask
+    stereo: StereoTask
     train: _pipeline_pb2.TrainTask
     prelabel: _pipeline_pb2.PrelabelTask
     preview: _pipeline_pb2.PreviewTask
     inspect: _pipeline_pb2.InspectTask
-    def __init__(self, track: _Optional[_Union[TrackTask, _Mapping]] = ..., exemplar: _Optional[_Union[ExemplarTask, _Mapping]] = ..., embed: _Optional[_Union[EmbedTask, _Mapping]] = ..., orient: _Optional[_Union[OrientTask, _Mapping]] = ..., depth: _Optional[_Union[DepthTask, _Mapping]] = ..., train: _Optional[_Union[_pipeline_pb2.TrainTask, _Mapping]] = ..., prelabel: _Optional[_Union[_pipeline_pb2.PrelabelTask, _Mapping]] = ..., preview: _Optional[_Union[_pipeline_pb2.PreviewTask, _Mapping]] = ..., inspect: _Optional[_Union[_pipeline_pb2.InspectTask, _Mapping]] = ...) -> None: ...
+    def __init__(self, track: _Optional[_Union[TrackTask, _Mapping]] = ..., exemplar: _Optional[_Union[ExemplarTask, _Mapping]] = ..., embed: _Optional[_Union[EmbedTask, _Mapping]] = ..., orient: _Optional[_Union[OrientTask, _Mapping]] = ..., depth: _Optional[_Union[DepthTask, _Mapping]] = ..., stereo: _Optional[_Union[StereoTask, _Mapping]] = ..., train: _Optional[_Union[_pipeline_pb2.TrainTask, _Mapping]] = ..., prelabel: _Optional[_Union[_pipeline_pb2.PrelabelTask, _Mapping]] = ..., preview: _Optional[_Union[_pipeline_pb2.PreviewTask, _Mapping]] = ..., inspect: _Optional[_Union[_pipeline_pb2.InspectTask, _Mapping]] = ...) -> None: ...
 
 class TaskFrame(_message.Message):
-    __slots__ = ("id", "url", "embedding_url", "keypoints", "depth_url", "depth_mask_url")
+    __slots__ = ("id", "url", "embedding_url", "keypoints", "turn", "depth_url", "depth_mask_url")
     ID_FIELD_NUMBER: _ClassVar[int]
     URL_FIELD_NUMBER: _ClassVar[int]
     EMBEDDING_URL_FIELD_NUMBER: _ClassVar[int]
     KEYPOINTS_FIELD_NUMBER: _ClassVar[int]
+    TURN_FIELD_NUMBER: _ClassVar[int]
     DEPTH_URL_FIELD_NUMBER: _ClassVar[int]
     DEPTH_MASK_URL_FIELD_NUMBER: _ClassVar[int]
     id: int
     url: str
     embedding_url: str
     keypoints: _containers.RepeatedCompositeFieldContainer[_annotation_pb2.Keypoint]
+    turn: CameraTurn
     depth_url: str
     depth_mask_url: str
-    def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., embedding_url: _Optional[str] = ..., keypoints: _Optional[_Iterable[_Union[_annotation_pb2.Keypoint, _Mapping]]] = ..., depth_url: _Optional[str] = ..., depth_mask_url: _Optional[str] = ...) -> None: ...
+    def __init__(self, id: _Optional[int] = ..., url: _Optional[str] = ..., embedding_url: _Optional[str] = ..., keypoints: _Optional[_Iterable[_Union[_annotation_pb2.Keypoint, _Mapping]]] = ..., turn: _Optional[_Union[CameraTurn, _Mapping]] = ..., depth_url: _Optional[str] = ..., depth_mask_url: _Optional[str] = ...) -> None: ...
+
+class CameraTurn(_message.Message):
+    __slots__ = ("w", "x", "y", "z", "fx", "fy", "cx", "cy")
+    W_FIELD_NUMBER: _ClassVar[int]
+    X_FIELD_NUMBER: _ClassVar[int]
+    Y_FIELD_NUMBER: _ClassVar[int]
+    Z_FIELD_NUMBER: _ClassVar[int]
+    FX_FIELD_NUMBER: _ClassVar[int]
+    FY_FIELD_NUMBER: _ClassVar[int]
+    CX_FIELD_NUMBER: _ClassVar[int]
+    CY_FIELD_NUMBER: _ClassVar[int]
+    w: float
+    x: float
+    y: float
+    z: float
+    fx: float
+    fy: float
+    cx: float
+    cy: float
+    def __init__(self, w: _Optional[float] = ..., x: _Optional[float] = ..., y: _Optional[float] = ..., z: _Optional[float] = ..., fx: _Optional[float] = ..., fy: _Optional[float] = ..., cx: _Optional[float] = ..., cy: _Optional[float] = ...) -> None: ...
 
 class TrackTask(_message.Message):
     __slots__ = ("id", "frames", "point", "box", "embedding_model", "oriented", "reference_url", "keypoint_count", "quads", "fill", "labeled_before")
@@ -212,12 +236,32 @@ class OrientTask(_message.Message):
     def __init__(self, id: _Optional[int] = ..., frames: _Optional[_Iterable[_Union[OrientFrame, _Mapping]]] = ..., reference_url: _Optional[str] = ..., keypoint_count: _Optional[int] = ..., quads: _Optional[_Iterable[_Union[_label_pb2.KeypointQuad, _Mapping]]] = ...) -> None: ...
 
 class OrientFrame(_message.Message):
-    __slots__ = ("frame", "boxes")
+    __slots__ = ("frame", "boxes", "gravity")
     FRAME_FIELD_NUMBER: _ClassVar[int]
     BOXES_FIELD_NUMBER: _ClassVar[int]
+    GRAVITY_FIELD_NUMBER: _ClassVar[int]
     frame: TaskFrame
     boxes: _containers.RepeatedCompositeFieldContainer[OrientBox]
-    def __init__(self, frame: _Optional[_Union[TaskFrame, _Mapping]] = ..., boxes: _Optional[_Iterable[_Union[OrientBox, _Mapping]]] = ...) -> None: ...
+    gravity: Gravity
+    def __init__(self, frame: _Optional[_Union[TaskFrame, _Mapping]] = ..., boxes: _Optional[_Iterable[_Union[OrientBox, _Mapping]]] = ..., gravity: _Optional[_Union[Gravity, _Mapping]] = ...) -> None: ...
+
+class Gravity(_message.Message):
+    __slots__ = ("x", "y", "z", "fx", "fy", "cx", "cy")
+    X_FIELD_NUMBER: _ClassVar[int]
+    Y_FIELD_NUMBER: _ClassVar[int]
+    Z_FIELD_NUMBER: _ClassVar[int]
+    FX_FIELD_NUMBER: _ClassVar[int]
+    FY_FIELD_NUMBER: _ClassVar[int]
+    CX_FIELD_NUMBER: _ClassVar[int]
+    CY_FIELD_NUMBER: _ClassVar[int]
+    x: float
+    y: float
+    z: float
+    fx: float
+    fy: float
+    cx: float
+    cy: float
+    def __init__(self, x: _Optional[float] = ..., y: _Optional[float] = ..., z: _Optional[float] = ..., fx: _Optional[float] = ..., fy: _Optional[float] = ..., cx: _Optional[float] = ..., cy: _Optional[float] = ...) -> None: ...
 
 class OrientBox(_message.Message):
     __slots__ = ("annotation_id", "box")
@@ -238,6 +282,54 @@ class ReportOrientRequest(_message.Message):
     def __init__(self, task_id: _Optional[int] = ..., boxes: _Optional[_Iterable[_Union[OrientBox, _Mapping]]] = ..., done: _Optional[bool] = ...) -> None: ...
 
 class ReportOrientResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class StereoTask(_message.Message):
+    __slots__ = ("id", "frames")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    FRAMES_FIELD_NUMBER: _ClassVar[int]
+    id: int
+    frames: _containers.RepeatedCompositeFieldContainer[StereoFrame]
+    def __init__(self, id: _Optional[int] = ..., frames: _Optional[_Iterable[_Union[StereoFrame, _Mapping]]] = ...) -> None: ...
+
+class StereoFrame(_message.Message):
+    __slots__ = ("frame_id", "left_url", "right_url", "boxes")
+    FRAME_ID_FIELD_NUMBER: _ClassVar[int]
+    LEFT_URL_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_URL_FIELD_NUMBER: _ClassVar[int]
+    BOXES_FIELD_NUMBER: _ClassVar[int]
+    frame_id: int
+    left_url: str
+    right_url: str
+    boxes: _containers.RepeatedCompositeFieldContainer[OrientBox]
+    def __init__(self, frame_id: _Optional[int] = ..., left_url: _Optional[str] = ..., right_url: _Optional[str] = ..., boxes: _Optional[_Iterable[_Union[OrientBox, _Mapping]]] = ...) -> None: ...
+
+class StereoMatch(_message.Message):
+    __slots__ = ("annotation_id", "box", "dropped", "disparity")
+    ANNOTATION_ID_FIELD_NUMBER: _ClassVar[int]
+    BOX_FIELD_NUMBER: _ClassVar[int]
+    DROPPED_FIELD_NUMBER: _ClassVar[int]
+    DISPARITY_FIELD_NUMBER: _ClassVar[int]
+    annotation_id: int
+    box: _annotation_pb2.Box
+    dropped: str
+    disparity: float
+    def __init__(self, annotation_id: _Optional[int] = ..., box: _Optional[_Union[_annotation_pb2.Box, _Mapping]] = ..., dropped: _Optional[str] = ..., disparity: _Optional[float] = ...) -> None: ...
+
+class ReportStereoRequest(_message.Message):
+    __slots__ = ("task_id", "model", "matches", "done")
+    TASK_ID_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    MATCHES_FIELD_NUMBER: _ClassVar[int]
+    DONE_FIELD_NUMBER: _ClassVar[int]
+    task_id: int
+    model: str
+    matches: _containers.RepeatedCompositeFieldContainer[StereoMatch]
+    done: bool
+    def __init__(self, task_id: _Optional[int] = ..., model: _Optional[str] = ..., matches: _Optional[_Iterable[_Union[StereoMatch, _Mapping]]] = ..., done: _Optional[bool] = ...) -> None: ...
+
+class ReportStereoResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 

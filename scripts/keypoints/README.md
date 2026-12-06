@@ -74,6 +74,44 @@ What the numbers show:
 - `hammer-near` is the worst track, and its worst boxes are outside the turns. Its top right moves 50–85 px right and 35–60 px up from frame 8985 on, onto the rope the sign hangs from; its top left drifts 25–40 px left and down and its bottom left 30–60 px left. Its bottom right is never placed: it was out of frame on the first box, and tracking only carries keypoints the first box has, so it's missed on all 9 boxes where it shows.
 - The turns aren't worse here, but there are only 11 boxes in them, 8 of them on one track.
 
+## Starting flow from the gyro
+
+Track tasks for ZED videos say how the camera turned since each frame's previous one, from its gyro, and flow starts each feature from where that turn takes it. `--gyro` does the same here, from the IMU samples and corrected camera `zed.json` keeps under `videos`. Its turns match the ones the API puts in a real track task to 1e-16. `--step N` tracks every Nth frame, as a video imported at a lower frame rate would be, on the same masks.
+
+Measured 2026-12-06 with the saved masks, on the agent's keypoints. Without `--gyro` the output is byte for byte the baseline above. Median / 90th percentile, video pixels:
+
+| | Boxes | Without the gyro | With the gyro |
+|---|---|---|---|
+| all | 38 | 33.5 / 75.3 px | 33.5 / 79.7 px |
+| turns | 11 | 27.6 / 42.5 px | 27.6 / 43.3 px |
+| elsewhere | 27 | 35.4 / 79.5 px | 35.4 / 82.8 px |
+| `sos-turn` | 24 | 31.5 / 42.1 px | 31.5 / 42.1 px |
+| `hammer-near` | 10 | 70.2 / 94.1 px | 75.8 / 95.4 px |
+| `sos-crate` | 4 | 20.9 / 36.1 px | 20.9 / 36.1 px |
+
+| Keypoint | turns, without / with | elsewhere, without / with |
+|---|---|---|
+| sign_tl | 18.2 / 38.3 → 18.2 / 39.3 px | 12.1 / 38.6 → 12.1 / 39.3 px |
+| sign_tr | 8.2 / 11.8 → 8.7 / 11.3 px | 12.9 / 79.5 → 12.9 / 82.8 px |
+| sign_br | 27.6 / 38.4 → 27.6 / 38.4 px | 31.1 / 39.1 → 31.1 / 39.1 px |
+| sign_bl | 20.4 / 36.7 → 20.4 / 35.9 px | 27.9 / 48.0 → 27.9 / 48.0 px |
+| sign_center | 6.4 / 8.8 → 6.4 / 8.8 px | 9.3 / 19.0 → 9.3 / 19.0 px |
+
+| Step | Boxes | all, without → with | turns, without → with | elsewhere, without → with |
+|---|---|---|---|---|
+| 2 | 33 | 25.7 / 72.2 → 25.7 / 71.5 px | 21.7 / 37.4 → 21.7 / 37.4 px | 28.8 / 76.9 → 28.8 / 69.8 px |
+| 3 | 19 | 78.1 / 236.6 → 78.1 / 243.9 px | 60.2 / 244.9 → 60.2 / 244.9 px | 79.5 / 175.4 → 79.6 / 221.7 px |
+| 4 | 30 | 56.6 / 69.3 → 59.3 / 73.2 px | 57.3 / 114.1 → 57.3 / 114.1 px | 55.9 / 65.4 → 61.3 / 70.7 px |
+
+The gyro doesn't help on these tracks, because flow wasn't losing the motion:
+
+- The worker tracks frames at most 1024 px wide, and at that size flow's four pyramid levels follow the image through the fastest turns in both recordings, which move it up to 84 px a frame. The 49°/s turn on `sos-turn` moves it about 25 px a frame.
+- On `sos-turn` and `sos-crate`, flow keeps the same features with the gyro and without, and moves them to the same places: the tracked keypoints differ by at most 0.02 px.
+- On `hammer-near`, a different feature passes the round trip on two frames (8968 and 8995), and the homography RANSAC fits there moves the sign by 11 and 25 px. The changes after that are the whole difference above, so they're the noise of fitting one homography to the sign and its rope, not the gyro's.
+- Over the whole frame, on the fastest turns of both recordings (≥50°/s: 67 frame pairs in `run_20261120_212622`, up to 82°/s, and 271 in `run_20261120_224007`, up to 136°/s and 59 of them at 90°/s or more), the gyro keeps 0.1 to 2.5 points more of the features (36.3% → 38.0% at 70°/s and over in the second), and up to 5 times as many on a few frames (15 → 82 of 300 at 83°/s). Flow kept fewer than the 8 features a motion needs on two pairs, with the gyro and without. Wherever both keep a feature they put it in the same place.
+
+So the seed only matters for turns faster than these tracks have. Nothing labeled covers one.
+
 ## Depth
 
     DEPTH=<depth> FRAMES=<frames> CACHE=<cache> scripts/keypoints/zed.sh [--trim] [--far 3] [--leak 0.02]
