@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - Tracking, Shift+click fill, and Fit keypoints leave a sheet's corners unlabeled where a crate's wall hides them, as labelers do, instead of placing them on the wall's top edge where the paper disappears or marking them hidden. A wall that hides only the sheet's blank margin isn't noticed, and its corners stay a few pixels from the sheet's own.
+- Tracking on a ZED video with depth trims each frame's mask with the depth before the box is drawn around it. Parts of the mask with no depth near the object's are dropped, such as a gate bar's mask spilling onto the water surface's reflection, so the box no longer stretches over them. Pixels more than three times as far as the rest of the mask are cut too. Some objects lose a plain, dark face whose depth reads as the floor behind it. Masks with too little depth to tell where the object is stay as they are. `scripts/keypoints/zed.sh` takes the depth too, and scores keypoint tracking with and without the trim.
 
 ### Fixed
 
