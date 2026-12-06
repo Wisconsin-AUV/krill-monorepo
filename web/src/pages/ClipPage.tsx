@@ -804,6 +804,7 @@ export function ClipPage() {
             tracks={tracks}
             types={types}
             unconfirmed={review.unconfirmed}
+            eyes={review.eyes}
             top={
               showTrials && (
                 <TrialPanel

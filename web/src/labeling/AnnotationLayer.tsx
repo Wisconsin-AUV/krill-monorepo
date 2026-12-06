@@ -219,7 +219,7 @@ export function AnnotationLayer({
           const missing = info
             ? missingAttributes(info.type, info.track.attributes).length > 0
             : false
-          const caption = `${info?.type?.name ?? 'unknown'} #${info?.number ?? '?'}${drift ? ' (drift?)' : proposed ? ` (${proposalSource(a)})` : ''}${missing ? ' ⚠' : ''}`
+          const caption = `${info?.type?.name ?? 'unknown'} #${info?.number ?? '?'}${drift ? (a.eyesDisagree ? ' (eyes disagree?)' : ' (drift?)') : proposed ? ` (${proposalSource(a)})` : ''}${missing ? ' ⚠' : ''}`
           return (
             <Fragment key={idKey(a.trackId)}>
               <Rect
