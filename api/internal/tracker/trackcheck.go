@@ -180,7 +180,7 @@ func (w *OrientWorker) trackRun(ctx context.Context, q *db.Queries, jobID int64,
 	if clip.EmbeddedAt.Valid {
 		msg.EmbeddingModel = clip.EmbedModel
 	}
-	if msg.Frames, err = taskFrames(ctx, w.store, clip, frames[:n], turns); err != nil {
+	if msg.Frames, err = taskFrames(ctx, q, w.store, clip, frames[:n], turns); err != nil {
 		return err
 	}
 	posed := make(map[int64]int64, len(boxes)-1)

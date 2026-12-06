@@ -74,6 +74,10 @@ class Tracker(Protocol):
     def load_embedding(self, data: bytes) -> Embedding: ...
 
 
+# A frame's depth in millimetres and its invalid flags, as depth.decode reads them.
+Depth = tuple[depth.DepthMm, depth.Flags]
+
+
 class TaskCancelledError(Exception):
     """The API stopped waiting on the task, so its results would be thrown away."""
 
@@ -108,15 +112,18 @@ def run_track(
 
     use_embeddings = task.embedding_model == tracker.model_id
 
-    def load(f: worker_pb2.TaskFrame) -> tuple[Frame, Embedding | None]:
+    def load(f: worker_pb2.TaskFrame) -> tuple[Frame, Embedding | None, Depth | None]:
         frame = decode_frame(fetch(f.url))
+        return frame, embedding_of(f), depth_of(f)
+
+    def embedding_of(f: worker_pb2.TaskFrame) -> Embedding | None:
         if not (use_embeddings and f.embedding_url):
-            return frame, None
+            return None
         try:
-            return frame, tracker.load_embedding(fetch(f.embedding_url))
+            return tracker.load_embedding(fetch(f.embedding_url))
         except (OSError, ValueError) as e:
             log.warning("embedding for frame %d unusable, encoding it instead: %s", f.id, e)
-            return frame, None
+            return None
 
     reference = None
     if task.oriented and task.reference_url:
@@ -129,13 +136,13 @@ def run_track(
     sheets = schema.reference is not None and bool(task.reference_url)
     # The tracker takes the frames, so the ones it was given wait here for
     # fitting rotated boxes and keypoints to them.
-    given: deque[tuple[Frame, Embedding | None]] = deque()
+    given: deque[tuple[Frame, Embedding | None, Depth | None]] = deque()
 
     def feed() -> Iterator[tuple[Frame, Embedding | None]]:
-        for frame, embedding in prefetch(load, task.frames):
+        for frame, embedding, d in prefetch(load, task.frames):
             if embedding is None and sheets:
                 embedding = tracker.features(frame)
-            given.append((frame, embedding))
+            given.append((frame, embedding, d))
             yield frame, embedding
 
     start = last_report = time.monotonic()
@@ -146,7 +153,9 @@ def run_track(
         if cancelled():
             raise TaskCancelledError
         frame_id = f.id
-        frame, embedding = given.popleft()
+        frame, embedding, d = given.popleft()
+        if mask is not None and d is not None:
+            mask = depth.trim(mask, *d)
         segment = segmenter(tracker, frame, embedding)
         if schema.count and keypoints is None:
             keypoints = start_keypoints(tracker, task, schema, frame, mask, segment)
@@ -184,6 +193,18 @@ def run_track(
         len(task.frames),
         elapsed,
     )
+
+
+def depth_of(f: worker_pb2.TaskFrame) -> Depth | None:
+    """The frame's depth and why each pixel has none, or None when the task
+    has none for it or it can't be read, which leaves SAM's mask untrimmed."""
+    if not (f.depth_url and f.depth_mask_url):
+        return None
+    try:
+        return depth.decode(fetch(f.depth_url), fetch(f.depth_mask_url))
+    except (OSError, ValueError) as e:
+        log.warning("depth for frame %d unusable, keeping SAM's mask: %s", f.id, e)
+        return None
 
 
 def start_keypoints(

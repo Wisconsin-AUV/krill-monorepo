@@ -112,6 +112,37 @@ The gyro doesn't help on these tracks, because flow wasn't losing the motion:
 
 So the seed only matters for turns faster than these tracks have. Nothing labeled covers one.
 
+## Depth
+
+    DEPTH=<depth> FRAMES=<frames> CACHE=<cache> scripts/keypoints/zed.sh [--trim] [--far 3] [--leak 0.02]
+
+`DEPTH` holds the frames' depth laid out as the bucket is (`videos/28/depth/` and `videos/28/depth-mask/`). Each cached mask is trimmed as the worker trims it (`depth.trim`). For each track, the harness prints on how many frames the trim cut anything, and on how many it cut at least `--leak` of the mask. Boxes on those frames are scored as `leaks` and the rest as `no leak`. With `--trim`, tracking runs on the trimmed masks. SAM isn't asked again either way.
+
+SW-38's data has only the left eye, so it has no depth. The depth was made from these steps:
+
+1. The 450 frames of the two clips (7875–8099, 8775–8999) were decoded from the SVO2 with the ingest code and the camera's default profile. The left frames came out byte for byte as stored.
+2. The right frames were put at `videos/28/right/` in the restored stack's bucket.
+3. A worker built with `opencv-contrib-python-headless` computed the video's depth.
+
+The result is in `~/krill-agents/SW-43/data/depth` on the GPU box.
+
+With the saved masks and that depth, `--trim` against the baseline above:
+
+| | Before | Trimmed |
+|---|---|---|
+| all | 33.5 / 75.3 px | 32.3 / 75.3 px |
+| turns | 27.6 / 42.5 px | 27.6 / 42.5 px |
+| elsewhere | 35.4 / 79.5 px | 34.4 / 79.5 px |
+| `sos-turn` | 31.5 / 42.1 px | 31.5 / 42.0 px |
+| `hammer-near` | 70.2 / 94.1 px | 70.2 / 94.1 px |
+| `sos-crate` | 20.9 / 36.1 px | 20.6 / 30.5 px |
+
+Median / 90th percentile, keypoints placed by an agent, not a human.
+
+- One box is better: `sos-crate` 8004, from 38.4 to 30.1 px. The other 37 move less than 1 px.
+- SAM's masks on these signs hardly leak. The trim cut something on 80 of `sos-turn`'s 97 frames, 8 of `hammer-near`'s 31 and 4 of `sos-crate`'s 33, on average 0.01–0.16% of the mask.
+- It cut at least 2% only on `sos-crate` 8001 (5%), and what it cut there was bubbles and bad depth on the sign itself, not a spill. No posed box is on that frame, so `leaks` is empty.
+
 ## Relabeling
 
 The data to restore the tracks is outside the repository, in `~/krill-agents/SW-38/data` on the GPU box: `sw38.sql.gz` (the scratch database trimmed to video 28's clips 347 and 351, the two label types, and tracks 754–756), `frames/` (both clips' corrected left-eye frames), `sam-cache/`, `zed.json` and `camera.json` from the import, and `restore.sh`.

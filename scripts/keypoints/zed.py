@@ -27,6 +27,11 @@ small differences in them move tracked corners a lot, so masks are kept in
 cache is keyed by what SAM is asked, so a new first box or model asks again;
 --fresh asks again regardless.
 
+--depth holds each mask against the frame's depth as the worker trims it
+(depth.trim): boxes are also scored on frames where the trim takes at least
+--leak of the mask ("leaks") and the rest ("no leak"), and --trim tracks on
+the trimmed masks instead of SAM's.
+
 --gyro gives tracking how the camera turned between frames, as the API does
 in track tasks for videos with a gyro: integrated from the IMU samples
 zed.json keeps for each video between the frames' capture times, and turned
@@ -58,6 +63,7 @@ import numpy as np
 import numpy.typing as npt
 from krill.v1 import worker_pb2
 
+from krill_worker import depth
 from krill_worker import keypoints as kp
 from krill_worker.frames import decode_frame
 from krill_worker.prelabelers import Frame
@@ -76,6 +82,44 @@ class Frames:
 
     def get(self, video: int, idx: int) -> bytes:
         return (self.root / f"videos/{video}/frames/{idx:06d}.jpg").read_bytes()
+
+
+class Depth:
+    """Depth PNGs in a directory laid out as the bucket is."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def get(self, video: int, idx: int) -> tuple[depth.DepthMm, depth.Flags] | None:
+        d = self.root / f"videos/{video}/depth/{idx:06d}.png"
+        m = self.root / f"videos/{video}/depth-mask/{idx:06d}.png"
+        if not (d.exists() and m.exists()):
+            return None
+        return depth.decode(d.read_bytes(), m.read_bytes())
+
+
+@dataclass
+class Trims:
+    """How a track's masks fared against depth: the share of each frame's
+    mask trim takes off, and the masks it leaves."""
+
+    cut: dict[int, float] = field(default_factory=dict)
+    masks: dict[int, Mask | None] = field(default_factory=dict)
+
+
+def trims(spec: dict[str, Any], masks: dict[str, Mask | None], d: Depth, far: float) -> Trims:
+    out = Trims()
+    first, last = spec["frames"]
+    for i in range(first, last + 1):
+        m = masks[str(i)]
+        out.masks[i] = m
+        found = None if m is None or not m.any() else d.get(spec["video"], i)
+        if m is None or found is None:
+            continue
+        trimmed = depth.trim(m, *found, far=far)
+        out.cut[i] = 1 - np.count_nonzero(trimmed) / np.count_nonzero(m)
+        out.masks[i] = trimmed
+    return out
 
 
 class Sam:
@@ -304,12 +348,16 @@ def follow(
     frames: Frames,
     sam: Sam,
     cache: Path,
+    against: tuple[Depth, float, bool] | None = None,
     gyro: Gyro | None = None,
     step: int = 1,
-) -> dict[int, kp.Keypoints | None]:
+) -> tuple[dict[int, kp.Keypoints | None], Trims | None]:
     """Keypoints tracking places on every step-th frame, normalized, as
     run_track reports them for a tracking check, or None where it drops the
-    box."""
+    box.
+
+    against is the depth to hold SAM's masks against, the far cut, and
+    whether to track on the trimmed masks."""
     first, last = spec["frames"]
     idxs = list(range(first, last + 1))
     images = [decode_frame(frames.get(spec["video"], i)) for i in idxs]
@@ -340,10 +388,13 @@ def follow(
     tracker = kp.KeypointTracker(schema, None, start)
     cut_off = CutOff()
     out: dict[int, kp.Keypoints | None] = {}
+    trimmed = None if against is None else trims(spec, masks.masks, against[0], against[1])
     idxs, images = idxs[::step], images[::step]
     turns = frame_turns(spec, gyro, idxs) if gyro is not None else [None] * len(idxs)
     for i, image, turn in zip(idxs, images, turns, strict=True):
         mask = masks.masks[str(i)]
+        if trimmed is not None and against is not None and against[2]:
+            mask = trimmed.masks[i]
         moved = None if turn is None else kp.turn_of(turn, image.shape)
         points = tracker.step(image, mask, segment_on(i, image), moved)
         b = None if mask is None else mask_box(mask)
@@ -355,7 +406,7 @@ def follow(
         placed[:, 1] /= h
         out[i] = placed
     masks.save((h, w))
-    return out
+    return out, trimmed
 
 
 def relabel(spec: dict[str, Any], posed: dict[str, list[dict[str, Any]]]) -> None:
@@ -429,7 +480,13 @@ def main() -> None:
     p.add_argument("--labels", type=Path, help="zed.sql's output, in place of zed.json's boxes")
     p.add_argument("--write", type=Path, help="save zed.json with --labels' boxes here")
     p.add_argument("--json", type=Path, help="also write each box's keypoints here")
+    p.add_argument("--depth", type=Path, help="depth laid out as the bucket, to hold masks against")
+    p.add_argument("--trim", action="store_true", help="track on the masks --depth trims")
+    p.add_argument("--far", type=float, default=depth.FAR, help=f"default {depth.FAR}")
+    p.add_argument("--leak", type=float, default=0.02, help="share of a mask (default 0.02)")
     args = p.parse_args()
+    if args.trim and not args.depth:
+        raise SystemExit("--trim needs --depth")
 
     spec = json.loads(args.tracks.read_text())
     if args.labels:
@@ -459,14 +516,27 @@ def main() -> None:
     for name, t in spec["tracks"].items():
         if args.only and name not in args.only:
             continue
+        against = None if args.depth is None else (Depth(args.depth), args.far, args.trim)
         gyro = Gyro(spec["videos"][str(t["video"])]) if args.gyro else None
-        placed = follow(name, t, schema, frames, sam, args.cache, gyro, args.step)
+        placed, trimmed = follow(name, t, schema, frames, sam, args.cache, against, gyro, args.step)
         turn = turns(t["gyro"], args.turn, args.pad)
+        leaks = set()
+        if trimmed is not None:
+            leaks = {i for i, c in trimmed.cut.items() if c >= args.leak}
+            cut = list(trimmed.cut.values())
+            print(
+                f"{name}: depth on {len(cut)} of {len(trimmed.masks)} frames, "
+                f"cut on {sum(c > 0 for c in cut)}, at least {args.leak:.0%} on {len(leaks)}, "
+                f"mean cut {100 * float(np.mean(cut)) if cut else 0:.2f}%"
+            )
         for b in scored(name, t, placed, turn, schema.count):
-            for key in ("all", "turns" if b.turn else "elsewhere", name):
+            keys = ["all", "turns" if b.turn else "elsewhere", name]
+            if trimmed is not None:
+                keys.append("leaks" if b.idx in leaks else "no leak")
+            for key in keys:
                 results.setdefault(key, Result()).boxes.append(b)
         dump[name] = {str(i): None if v is None else v.round(5).tolist() for i, v in placed.items()}
-    for key in ("all", "turns", "elsewhere", *spec["tracks"]):
+    for key in ("all", "turns", "elsewhere", "leaks", "no leak", *spec["tracks"]):
         if key not in results:
             continue
         lines = results[key].lines(lt["keypoints"], centers)
