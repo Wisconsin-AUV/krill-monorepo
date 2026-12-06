@@ -1,0 +1,11 @@
+{
+  "scenes": [
+    {"name": "corner", "svo2": "run_20261120_224007_repaired.svo2", "frames": [2480, 2700, 10]},
+    {"name": "grate", "svo2": "run_20261120_224007_repaired.svo2", "frames": [2840, 3020, 10]},
+    {"name": "lane-wall", "svo2": "run_20261120_224007_repaired.svo2", "frames": [3050, 3050, 1]},
+    {"name": "lanes-8040", "svo2": "run_20261120_212622_repaired.svo2", "frames": [8040, 8040, 1]},
+    {"name": "lanes-8100", "svo2": "run_20261120_212622_repaired.svo2", "frames": [8100, 8100, 1]},
+    {"name": "lanes-8280", "svo2": "run_20261120_212622_repaired.svo2", "frames": [8280, 8280, 1]},
+    {"name": "lanes-8580", "svo2": "run_20261120_212622_repaired.svo2", "frames": [8580, 8580, 1]}
+  ]
+}
