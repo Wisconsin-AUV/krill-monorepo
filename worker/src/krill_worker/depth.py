@@ -35,6 +35,16 @@ INVALID_NO_MATCH = 8
 
 MAX_DEPTH_MM = 65535
 
+# How many times the median depth of a SAM mask a pixel must be to be cut
+# from it. Stereo often reads a plain, dark face of the object itself (a
+# gate bar's underside) as the floor behind it, and lower cuts take those
+# faces off.
+FAR = 3.0
+# A mask needs this many pixels with valid depth, and this share of its
+# pixels, before its median is trusted.
+MIN_TRIM_PIXELS = 50
+MIN_TRIM_SHARE = 0.2
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -140,6 +150,48 @@ def _seen_in(
     cols = np.clip(np.rint(xs), 0, w - 1).astype(np.intp)
     rows = np.broadcast_to(np.arange(h)[:, None], (h, w))
     return np.asarray(mask[rows, cols])
+
+
+def trim(
+    mask: npt.NDArray[np.bool_],
+    depth: DepthMm,
+    flags: Flags,
+    far: float = FAR,
+) -> npt.NDArray[np.bool_]:
+    """mask without what SAM spilled onto a far wall or the water surface
+    behind the object: the pixels whose valid depth is more than far times
+    the mask's median valid depth, and then every separate part of the mask
+    with no valid depth nearer than that.
+
+    Stereo finds no depth on most of the water surface, so a spill there
+    shows as a part of the mask with none, cut off from the object or left
+    when its far pixels go. mask may be any size; depth and flags cover the
+    same frame. A mask with too little valid depth to say where the object
+    is comes back whole.
+    """
+    h, w = mask.shape
+    dh, dw = depth.shape
+    rows = np.minimum(((np.arange(h) + 0.5) * dh / h).astype(np.intp), dh - 1)
+    cols = np.minimum(((np.arange(w) + 0.5) * dw / w).astype(np.intp), dw - 1)
+    z = depth[np.ix_(rows, cols)]
+    valid = mask & (flags[np.ix_(rows, cols)] == 0) & (z > 0)
+    n = int(np.count_nonzero(valid))
+    if n < MIN_TRIM_PIXELS or n < MIN_TRIM_SHARE * np.count_nonzero(mask):
+        return mask
+    beyond = valid & (z > far * float(np.median(z[valid])))
+    near = valid & ~beyond
+    # A spill runs in from the mask's edge, through its own pixels without
+    # valid depth. Far pixels walled in by near ones are holes the object is
+    # seen through or bad matches on it, and cutting them changes nothing but
+    # where flow looks for features.
+    rest = mask & ~near
+    _, regions = cv2.connectedComponents(rest.astype(np.uint8), connectivity=8)
+    outside = cv2.dilate((~mask).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    edge = np.unique(regions[rest & outside])
+    beyond &= np.isin(regions, edge[edge > 0])
+    _, parts = cv2.connectedComponents((mask & ~beyond).astype(np.uint8), connectivity=8)
+    held = np.unique(parts[near])
+    return np.asarray(np.isin(parts, held[held > 0]), np.bool_)
 
 
 def load_mask(png: bytes) -> Image | None:
