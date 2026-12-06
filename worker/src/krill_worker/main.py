@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 from krill.v1 import annotation_pb2, pipeline_pb2, pipeline_worker_pb2, worker_pb2
 
-from krill_worker import __version__, depth
+from krill_worker import __version__, depth, stereo
 from krill_worker.api import Api, ApiError
 from krill_worker.frames import decode_frame, decode_full, fetch, prefetch, upload
 from krill_worker.geometry import to_proto
@@ -105,16 +105,18 @@ def run_track(
         prompt = BoxPrompt((b.x, b.y, b.width, b.height))
 
     use_embeddings = task.embedding_model == tracker.model_id
+    eyes = task.stereo if task.HasField("stereo") else None
 
-    def load(f: worker_pb2.TaskFrame) -> tuple[Frame, Embedding | None]:
+    def load(f: worker_pb2.TaskFrame) -> tuple[Frame, Embedding | None, stereo.View | None]:
         frame = decode_frame(fetch(f.url))
+        view = load_view(f) if eyes is not None else None
         if not (use_embeddings and f.embedding_url):
-            return frame, None
+            return frame, None, view
         try:
-            return frame, tracker.load_embedding(fetch(f.embedding_url))
+            return frame, tracker.load_embedding(fetch(f.embedding_url)), view
         except (OSError, ValueError) as e:
             log.warning("embedding for frame %d unusable, encoding it instead: %s", f.id, e)
-            return frame, None
+            return frame, None, view
 
     reference = None
     if task.oriented and task.reference_url:
@@ -127,14 +129,19 @@ def run_track(
     sheets = schema.reference is not None and bool(task.reference_url)
     # The tracker takes the frames, so the ones it was given wait here for
     # fitting rotated boxes and keypoints to them.
-    given: deque[tuple[Frame, Embedding | None]] = deque()
+    given: deque[tuple[Frame, Embedding | None, stereo.View | None]] = deque()
 
     def feed() -> Iterator[tuple[Frame, Embedding | None]]:
-        for frame, embedding in prefetch(load, task.frames):
+        for frame, embedding, view in prefetch(load, task.frames):
             if embedding is None and sheets:
                 embedding = tracker.features(frame)
-            given.append((frame, embedding))
+            given.append((frame, embedding, view))
             yield frame, embedding
+
+    right = None
+    if eyes is not None:
+        geometry = stereo.Stereo(eyes.focal_length, eyes.baseline_m)
+        right = stereo.RightEye(tracker, geometry, schema if schema.count else None)
 
     start = last_report = time.monotonic()
     batch: list[worker_pb2.TrackedBox] = []
@@ -144,23 +151,38 @@ def run_track(
         if cancelled():
             raise TaskCancelledError
         frame_id = f.id
-        frame, embedding = given.popleft()
+        frame, embedding, view = given.popleft()
         segment = segmenter(tracker, frame, embedding)
         if schema.count and keypoints is None:
             keypoints = start_keypoints(tracker, task, schema, frame, mask, segment)
+            if right is not None:
+                right.design = keypoints.design
         points = None
+        labeled = None
         if keypoints is not None:
             # Stepped on every frame, so keypoints follow the object through
             # frames where its box is dropped.
             points = keypoints.step(frame, mask, segment)
             if f.keypoints:
-                keypoints.anchor(from_proto(f.keypoints, schema.count, frame.shape))
+                labeled = from_proto(f.keypoints, schema.count, frame.shape)
+                keypoints.anchor(labeled)
                 points = keypoints.shown()
+        check = None
+        if right is not None and view is None:
+            log.warning("frame %d has no right eye or depth, so the eyes aren't compared", f.id)
+            right = None
+        if right is not None and view is not None:
+            check = right.step(mask, points, view, segmenter(tracker, view.right, None))
+            if labeled is not None:
+                right.anchor(labeled)
         box = None if mask is None else mask_box(mask)
         if box is not None and not cut_off(box):
             corners = fit(frame, box, mask, reference) if task.oriented else None
             kps = [] if points is None else keypoints_proto(points, frame.shape)
-            batch.append(worker_pb2.TrackedBox(frame_id=frame_id, box=to_proto(box, corners, kps)))
+            tracked = worker_pb2.TrackedBox(frame_id=frame_id, box=to_proto(box, corners, kps))
+            if check is not None and check != stereo.Check():
+                tracked.eyes.CopyFrom(eye_check(check))
+            batch.append(tracked)
             found += 1
         if time.monotonic() - last_report >= REPORT_EVERY:
             api.report_track(
@@ -181,6 +203,29 @@ def run_track(
         len(task.frames),
         elapsed,
     )
+
+
+def load_view(f: worker_pb2.TaskFrame) -> stereo.View | None:
+    """The right eye's frame and the depth, or None when either is missing,
+    which only stops comparing the eyes."""
+    if not (f.right_url and f.depth_url and f.depth_mask_url):
+        return None
+    try:
+        right = decode_frame(fetch(f.right_url))
+        mm, flags = depth.decode(fetch(f.depth_url), fetch(f.depth_mask_url))
+    except (OSError, ValueError) as e:
+        log.warning("right eye or depth of frame %d unusable: %s", f.id, e)
+        return None
+    return stereo.View(right, mm, flags)
+
+
+def eye_check(check: stereo.Check) -> annotation_pb2.EyeCheck:
+    out = annotation_pb2.EyeCheck()
+    if check.masks is not None:
+        out.masks = check.masks
+    if check.keypoints is not None:
+        out.keypoints = check.keypoints
+    return out
 
 
 def start_keypoints(
