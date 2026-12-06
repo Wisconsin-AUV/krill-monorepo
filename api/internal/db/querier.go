@@ -147,6 +147,8 @@ type Querier interface {
 	FinishStorageCleanup(ctx context.Context, arg FinishStorageCleanupParams) error
 	FinishStorageScan(ctx context.Context, arg FinishStorageScanParams) error
 	FinishTrainingRun(ctx context.Context, arg FinishTrainingRunParams) (int64, error)
+	// Brings every frame's flag in line with the current threshold.
+	FlagBlurryFrames(ctx context.Context, blurryRate float32) (int64, error)
 	FramesSinceGoldCheck(ctx context.Context, userID uuid.UUID) (int32, error)
 	GetBackup(ctx context.Context, id int64) (Backup, error)
 	// The serial's latest version.
@@ -294,6 +296,7 @@ type Querier interface {
 	// tracker proposals the labeler left in place count.
 	ListFrameGoldBoxes(ctx context.Context, frameID int64) ([]ListFrameGoldBoxesRow, error)
 	ListFrameIdxInRange(ctx context.Context, arg ListFrameIdxInRangeParams) ([]int32, error)
+	ListFrameTimestamps(ctx context.Context, videoID int64) ([]ListFrameTimestampsRow, error)
 	ListFramesFrom(ctx context.Context, arg ListFramesFromParams) ([]Frame, error)
 	ListGoldAttempts(ctx context.Context, arg ListGoldAttemptsParams) ([]ListGoldAttemptsRow, error)
 	ListGoldAttemptsToMove(ctx context.Context, videoID int64) ([]ListGoldAttemptsToMoveRow, error)
@@ -371,6 +374,8 @@ type Querier interface {
 	ListUnrotatedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnrotatedBoxesRow, error)
 	ListUsers(ctx context.Context) ([]User, error)
 	ListUsersByID(ctx context.Context, ids []uuid.UUID) ([]User, error)
+	// Keypoints on blurry frames are left out, since a smeared frame is a poor
+	// place for tracking to restart from.
 	ListVerifiedKeypoints(ctx context.Context, trackID int64) ([]ListVerifiedKeypointsRow, error)
 	ListVideoClipIDs(ctx context.Context, videoID int64) ([]int64, error)
 	ListVideoFrameIdx(ctx context.Context, videoID int64) ([]ListVideoFrameIdxRow, error)
@@ -379,6 +384,9 @@ type Querier interface {
 	ListVideoTrackIDs(ctx context.Context, videoID int64) ([]int64, error)
 	ListVideoTrialIDs(ctx context.Context, videoID int64) ([]int64, error)
 	ListVideos(ctx context.Context) ([]ListVideosRow, error)
+	// Videos whose frames have capture times but no gyro rates, because they were
+	// imported before rates were measured.
+	ListVideosWithoutAngularRates(ctx context.Context) ([]int64, error)
 	ListWorkerTokens(ctx context.Context) ([]ListWorkerTokensRow, error)
 	LockApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
 	LockClipClaim(ctx context.Context, clipID int64) (LockClipClaimRow, error)
@@ -488,6 +496,7 @@ type Querier interface {
 	ScanVideoFrames(ctx context.Context, videoID int64) ([]ScanVideoFramesRow, error)
 	ScanVideos(ctx context.Context) ([]ScanVideosRow, error)
 	ServerVersion(ctx context.Context) (string, error)
+	SetAngularRates(ctx context.Context, arg SetAngularRatesParams) error
 	SetClipEmbedded(ctx context.Context, arg SetClipEmbeddedParams) error
 	SetDatasetProgress(ctx context.Context, arg SetDatasetProgressParams) error
 	SetDatasetStats(ctx context.Context, arg SetDatasetStatsParams) error

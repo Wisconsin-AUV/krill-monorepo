@@ -164,10 +164,13 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	}
 	var serial pgtype.Text
 	var profileID pgtype.Int8
+	var rates []pgtype.Float4
 	if ext.zed != nil {
-		if err := w.putJSON(ctx, storage.ZEDKey(id), ext.zed.sidecar()); err != nil {
+		zed := ext.zed.sidecar()
+		if err := w.putJSON(ctx, storage.ZEDKey(id), zed); err != nil {
 			return err
 		}
+		rates = angularRates(zed.IMU.TimestampNs, zed.IMU.GyroDegS, ext.timestamps, halfFrame(ext.zed.Timestamps))
 		if err := w.putJSON(ctx, storage.CameraKey(id), correction.Calibration(profile.Serial, profile.Version)); err != nil {
 			return err
 		}
@@ -189,7 +192,7 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	}); err != nil {
 		return fmt.Errorf("save probe: %w", err)
 	}
-	clipIDs, err := insertClips(ctx, qtx, id, hashes, ext.timestamps, ext.fps)
+	clipIDs, err := insertClips(ctx, qtx, id, hashes, ext.timestamps, rates, ext.fps)
 	if err != nil {
 		return err
 	}
@@ -217,9 +220,9 @@ func (w *Worker) ingest(ctx context.Context, id int64) error {
 	return nil
 }
 
-// timestamps holds each frame's capture time, or is nil when the source
-// doesn't record one.
-func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uint64, timestamps []int64, fps float64) ([]int64, error) {
+// timestamps holds each frame's capture time and rates how fast the camera
+// turned during it, each nil when the source doesn't record them.
+func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uint64, timestamps []int64, rates []pgtype.Float4, fps float64) ([]int64, error) {
 	var ids []int64
 	for i, c := range chunkClips(len(hashes), fps) {
 		clipID, err := q.CreateClip(ctx, db.CreateClipParams{
@@ -242,6 +245,9 @@ func insertClips(ctx context.Context, q *db.Queries, videoID int64, hashes []uin
 			}
 			if timestamps != nil {
 				rows[j].TimestampNs = pgtype.Int8{Int64: timestamps[idx], Valid: true}
+			}
+			if rates != nil {
+				rows[j].AngularRate, rows[j].Blurry = rates[idx], isBlurry(rates[idx])
 			}
 		}
 		if _, err := q.InsertFrames(ctx, rows); err != nil {

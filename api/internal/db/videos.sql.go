@@ -152,6 +152,20 @@ func (q *Queries) FinishIngest(ctx context.Context, arg FinishIngestParams) erro
 	return err
 }
 
+const flagBlurryFrames = `-- name: FlagBlurryFrames :execrows
+UPDATE frames SET blurry = angular_rate > $1::real
+WHERE angular_rate IS NOT NULL AND blurry <> (angular_rate > $1::real)
+`
+
+// Brings every frame's flag in line with the current threshold.
+func (q *Queries) FlagBlurryFrames(ctx context.Context, blurryRate float32) (int64, error) {
+	result, err := q.db.Exec(ctx, flagBlurryFrames, blurryRate)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getVideo = `-- name: GetVideo :one
 SELECT id, name, filename, notes, status, error, ingest_progress, split, extract_fps, width, height, fps, duration_ms, frame_count, created_at, deleted_at, deleted_by, camera_serial, camera_profile_version_id, recorrect_version_id, recorrect_replaced, depth_profile_version_id FROM videos WHERE id = $1 AND deleted_at IS NULL
 `
@@ -254,11 +268,13 @@ func (q *Queries) GetVideoLabelStats(ctx context.Context, videoID int64) (GetVid
 }
 
 type InsertFramesParams struct {
-	VideoID     int64       `json:"video_id"`
-	ClipID      int64       `json:"clip_id"`
-	Idx         int32       `json:"idx"`
-	Phash       int64       `json:"phash"`
-	TimestampNs pgtype.Int8 `json:"timestamp_ns"`
+	VideoID     int64         `json:"video_id"`
+	ClipID      int64         `json:"clip_id"`
+	Idx         int32         `json:"idx"`
+	Phash       int64         `json:"phash"`
+	TimestampNs pgtype.Int8   `json:"timestamp_ns"`
+	AngularRate pgtype.Float4 `json:"angular_rate"`
+	Blurry      bool          `json:"blurry"`
 }
 
 const listClips = `-- name: ListClips :many
@@ -299,6 +315,37 @@ func (q *Queries) ListClips(ctx context.Context, videoID int64) ([]ListClipsRow,
 			&i.LabeledFrameCount,
 			&i.BoxCount,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFrameTimestamps = `-- name: ListFrameTimestamps :many
+SELECT id, timestamp_ns::bigint AS timestamp_ns FROM frames
+WHERE video_id = $1 AND timestamp_ns IS NOT NULL
+ORDER BY idx
+`
+
+type ListFrameTimestampsRow struct {
+	ID          int64 `json:"id"`
+	TimestampNs int64 `json:"timestamp_ns"`
+}
+
+func (q *Queries) ListFrameTimestamps(ctx context.Context, videoID int64) ([]ListFrameTimestampsRow, error) {
+	rows, err := q.db.Query(ctx, listFrameTimestamps, videoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFrameTimestampsRow
+	for rows.Next() {
+		var i ListFrameTimestampsRow
+		if err := rows.Scan(&i.ID, &i.TimestampNs); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -381,6 +428,36 @@ func (q *Queries) ListVideos(ctx context.Context) ([]ListVideosRow, error) {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVideosWithoutAngularRates = `-- name: ListVideosWithoutAngularRates :many
+SELECT v.id FROM videos v
+WHERE v.status = 'ready' AND v.camera_serial IS NOT NULL
+    AND EXISTS (SELECT 1 FROM frames f WHERE f.video_id = v.id AND f.timestamp_ns IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM frames f WHERE f.video_id = v.id AND f.angular_rate IS NOT NULL)
+ORDER BY v.id
+`
+
+// Videos whose frames have capture times but no gyro rates, because they were
+// imported before rates were measured.
+func (q *Queries) ListVideosWithoutAngularRates(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listVideosWithoutAngularRates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -499,6 +576,23 @@ func (q *Queries) RestoreVideo(ctx context.Context, id int64) (Video, error) {
 		&i.DepthProfileVersionID,
 	)
 	return i, err
+}
+
+const setAngularRates = `-- name: SetAngularRates :exec
+UPDATE frames f SET angular_rate = u.rate, blurry = u.rate > $1::real
+FROM (SELECT unnest($2::bigint[]) AS id, unnest($3::real[]) AS rate) u
+WHERE f.id = u.id
+`
+
+type SetAngularRatesParams struct {
+	BlurryRate float32   `json:"blurry_rate"`
+	Ids        []int64   `json:"ids"`
+	Rates      []float32 `json:"rates"`
+}
+
+func (q *Queries) SetAngularRates(ctx context.Context, arg SetAngularRatesParams) error {
+	_, err := q.db.Exec(ctx, setAngularRates, arg.BlurryRate, arg.Ids, arg.Rates)
+	return err
 }
 
 const setIngestProgress = `-- name: SetIngestProgress :exec

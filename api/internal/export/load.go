@@ -28,6 +28,7 @@ func Normalize(o *krillv1.ExportOptions) (*krillv1.ExportOptions, error) {
 		VideoIds:        o.GetVideoIds(),
 		AugmentedCopies: o.GetAugmentedCopies(),
 		RightEye:        o.GetRightEye(),
+		DropBlurry:      o.GetDropBlurry(),
 	}
 	if out.GetStride() == 0 {
 		out.Stride = 1
@@ -96,6 +97,7 @@ func Load(ctx context.Context, q *db.Queries, o *krillv1.ExportOptions) (Plan, e
 			ID: f.ID, VideoID: f.VideoID, ClipID: f.ClipID, Idx: f.Idx,
 			PHash:  uint64(f.Phash), //nolint:gosec // stored bit-for-bit in a bigint
 			Status: f.Status,
+			Blurry: f.Blurry,
 		}
 	}
 
@@ -128,6 +130,7 @@ func Load(ctx context.Context, q *db.Queries, o *krillv1.ExportOptions) (Plan, e
 		DedupDistance:   int(o.GetDedupDistance()),
 		AugmentedCopies: int(o.GetAugmentedCopies()),
 		RightEye:        o.GetRightEye(),
+		DropBlurry:      o.GetDropBlurry(),
 	}, types, videos, frames, boxes)
 	if plan.Copies > 0 {
 		plan.Augmentation = o.GetAugmentation()

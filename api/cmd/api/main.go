@@ -221,6 +221,7 @@ func run(logHub *logs.Hub) error {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, ingest.NewWorker(pool, store, embedAtIngest, depthAtIngest))
 	river.AddWorker(workers, ingest.NewRecorrectWorker(pool, store, embedAtIngest, depthAtIngest, annotation.MoveLabels))
+	river.AddWorker(workers, ingest.NewBlurWorker(pool, store))
 	river.AddWorker(workers, export.NewWorker(pool, store, version, tracker.NewStereo(pool, store, dispatcher)))
 	river.AddWorker(workers, distractor.NewWorker(pool, store))
 	river.AddWorker(workers, tracker.NewWorker(pool, store, dispatcher))
@@ -266,6 +267,7 @@ func run(logHub *logs.Hub) error {
 				return backup.ScheduleArgs{}, nil
 			}, &river.PeriodicJobOpts{RunOnStart: true}),
 			trash.AutoPurgeJob(),
+			ingest.BlurJob(),
 		}, pipeline.PeriodicJobs()...),
 	})
 	if err != nil {

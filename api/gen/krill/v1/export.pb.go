@@ -98,7 +98,10 @@ type ExportOptions struct {
 	// Also export the right eye of each frame of a rectified stereo video,
 	// with its boxes found there by the GPU worker, in its video's split. A
 	// right eye is left out when any of its frame's boxes can't be found in it.
-	RightEye      bool `protobuf:"varint,8,opt,name=right_eye,json=rightEye,proto3" json:"right_eye,omitempty"`
+	RightEye bool `protobuf:"varint,8,opt,name=right_eye,json=rightEye,proto3" json:"right_eye,omitempty"`
+	// Leave out frames the camera turned fast enough to blur, by its gyro.
+	// Frames of cameras without one are kept.
+	DropBlurry    bool `protobuf:"varint,9,opt,name=drop_blurry,json=dropBlurry,proto3" json:"drop_blurry,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -185,6 +188,13 @@ func (x *ExportOptions) GetAugmentation() *Augmentation {
 func (x *ExportOptions) GetRightEye() bool {
 	if x != nil {
 		return x.RightEye
+	}
+	return false
+}
+
+func (x *ExportOptions) GetDropBlurry() bool {
+	if x != nil {
+		return x.DropBlurry
 	}
 	return false
 }
@@ -588,7 +598,9 @@ type ExportStats struct {
 	RightDropped int32 `protobuf:"varint,20,opt,name=right_dropped,json=rightDropped,proto3" json:"right_dropped,omitempty"`
 	// Frames whose boxes the GPU worker hasn't looked for in the right eye
 	// yet. Exporting looks for them first.
-	RightPending  int32 `protobuf:"varint,21,opt,name=right_pending,json=rightPending,proto3" json:"right_pending,omitempty"`
+	RightPending int32 `protobuf:"varint,21,opt,name=right_pending,json=rightPending,proto3" json:"right_pending,omitempty"`
+	// Frames left out because the camera turned fast enough to blur them.
+	BlurrySkipped int32 `protobuf:"varint,22,opt,name=blurry_skipped,json=blurrySkipped,proto3" json:"blurry_skipped,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -766,6 +778,13 @@ func (x *ExportStats) GetRightDropped() int32 {
 func (x *ExportStats) GetRightPending() int32 {
 	if x != nil {
 		return x.RightPending
+	}
+	return 0
+}
+
+func (x *ExportStats) GetBlurrySkipped() int32 {
+	if x != nil {
+		return x.BlurrySkipped
 	}
 	return 0
 }
@@ -1323,7 +1342,7 @@ var File_krill_v1_export_proto protoreflect.FileDescriptor
 
 const file_krill_v1_export_proto_rawDesc = "" +
 	"\n" +
-	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa8\x02\n" +
+	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc9\x02\n" +
 	"\rExportOptions\x12!\n" +
 	"\fval_fraction\x18\x01 \x01(\x02R\vvalFraction\x12\x16\n" +
 	"\x06stride\x18\x02 \x01(\x05R\x06stride\x12\x14\n" +
@@ -1332,7 +1351,9 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\tvideo_ids\x18\x05 \x03(\x03R\bvideoIds\x12)\n" +
 	"\x10augmented_copies\x18\x06 \x01(\x05R\x0faugmentedCopies\x12:\n" +
 	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\x12\x1b\n" +
-	"\tright_eye\x18\b \x01(\bR\brightEye\"\xa5\x03\n" +
+	"\tright_eye\x18\b \x01(\bR\brightEye\x12\x1f\n" +
+	"\vdrop_blurry\x18\t \x01(\bR\n" +
+	"dropBlurry\"\xa5\x03\n" +
 	"\fAugmentation\x12\x18\n" +
 	"\adegrees\x18\x01 \x01(\x02R\adegrees\x12\x1c\n" +
 	"\ttranslate\x18\x02 \x01(\x02R\ttranslate\x12\x14\n" +
@@ -1369,7 +1390,7 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x05split\x18\x03 \x01(\tR\x05split\x12\x16\n" +
 	"\x06pinned\x18\x04 \x01(\bR\x06pinned\x12\x16\n" +
 	"\x06images\x18\x05 \x01(\x05R\x06images\x12\x14\n" +
-	"\x05boxes\x18\x06 \x01(\x05R\x05boxes\"\xac\x06\n" +
+	"\x05boxes\x18\x06 \x01(\x05R\x05boxes\"\xd3\x06\n" +
 	"\vExportStats\x12!\n" +
 	"\ftrain_images\x18\x01 \x01(\x05R\vtrainImages\x12\x1d\n" +
 	"\n" +
@@ -1397,7 +1418,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\vright_boxes\x18\x13 \x01(\x05R\n" +
 	"rightBoxes\x12#\n" +
 	"\rright_dropped\x18\x14 \x01(\x05R\frightDropped\x12#\n" +
-	"\rright_pending\x18\x15 \x01(\x05R\frightPending\"\xa8\x03\n" +
+	"\rright_pending\x18\x15 \x01(\x05R\frightPending\x12%\n" +
+	"\x0eblurry_skipped\x18\x16 \x01(\x05R\rblurrySkipped\"\xa8\x03\n" +
 	"\x06Export\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +

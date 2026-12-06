@@ -45,6 +45,9 @@ message ExportOptions {
   // with its boxes found there by the GPU worker, in its video's split. A
   // right eye is left out when any of its frame's boxes can't be found in it.
   bool right_eye = 8;
+  // Leave out frames the camera turned fast enough to blur, by its gyro.
+  // Frames of cameras without one are kept.
+  bool drop_blurry = 9;
 }
 
 // Augmentation is how training images are varied, each epoch while training
@@ -144,6 +147,8 @@ message ExportStats {
   // Frames whose boxes the GPU worker hasn't looked for in the right eye
   // yet. Exporting looks for them first.
   int32 right_pending = 21;
+  // Frames left out because the camera turned fast enough to blur them.
+  int32 blurry_skipped = 22;
 }
 
 message Export {

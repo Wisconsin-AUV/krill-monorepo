@@ -60,6 +60,7 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
   const [stride, setStride] = useState(defaults.stride || 1)
   const [dedup, setDedup] = useState(defaults.dedup)
   const [dedupDistance, setDedupDistance] = useState(defaults.dedupDistance || 4)
+  const [dropBlurry, setDropBlurry] = useState(defaults.dropBlurry)
   const [videoIds, setVideoIds] = useState<bigint[] | null>(null)
   const [copies, setCopies] = useState(defaults.augmentedCopies)
   const [rightEye, setRightEye] = useState(defaults.rightEye)
@@ -74,6 +75,7 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
     stride,
     dedup,
     dedupDistance,
+    dropBlurry,
     videoIds: videoIds ?? [],
     augmentedCopies: copies,
     augmentation: create(AugmentationSchema, augmentation),
@@ -179,6 +181,11 @@ function NewExportForm({ defaults, onClose }: { defaults: ExportOptions; onClose
               Stereo videos also export each frame's right eye, with its boxes found there by the
               GPU worker.
             </Description>
+          </CheckboxField>
+          <CheckboxField>
+            <Checkbox checked={dropBlurry} onChange={setDropBlurry} color="sky" />
+            <Label>Drop blurry frames</Label>
+            <Description>Frames the camera's gyro shows turning fast enough to blur.</Description>
           </CheckboxField>
           <NumberField
             label="Augmented copies"

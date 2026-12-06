@@ -80,6 +80,29 @@ func TestBuildStrideAndDedup(t *testing.T) {
 	}
 }
 
+func TestBuildDropsBlurryFrames(t *testing.T) {
+	videos := []Video{{ID: 1, Split: "train"}}
+	fs := frames(1, 1, 10, "empty", distinct)
+	for _, i := range []int{1, 2, 7} {
+		fs[i].Blurry = true
+	}
+
+	p := Build(Options{Stride: 1}, nil, videos, fs, nil)
+	if p.Stats.TrainImages != 10 || p.Stats.BlurrySkipped != 0 {
+		t.Errorf("kept: images %d skipped %d, want 10 and 0", p.Stats.TrainImages, p.Stats.BlurrySkipped)
+	}
+
+	p = Build(Options{Stride: 2, DropBlurry: true}, nil, videos, fs, nil)
+	var kept []int32
+	for _, it := range p.Items {
+		kept = append(kept, it.Frame.Idx)
+	}
+	// The stride counts only the frames left after the blurry ones.
+	if want := []int32{0, 4, 6, 9}; !slices.Equal(kept, want) || p.Stats.BlurrySkipped != 3 || p.Stats.StrideSkipped != 3 {
+		t.Errorf("dropped: kept %v, blurry %d, stride %d; want %v, 3, 3", kept, p.Stats.BlurrySkipped, p.Stats.StrideSkipped, want)
+	}
+}
+
 func TestBuildTestSplit(t *testing.T) {
 	types := []LabelType{{ID: 1, Name: "gate"}}
 	videos := []Video{{ID: 1, Split: "auto"}, {ID: 2, Split: "auto"}, {ID: 3, Split: "test"}}
