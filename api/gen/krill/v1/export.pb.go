@@ -238,8 +238,15 @@ type Augmentation struct {
 	// objects get little water, far ones more. 0 draws d uniformly over the
 	// range for every image, as images with no such object always are.
 	WaterFartherMax *float64 `protobuf:"fixed64,28,opt,name=water_farther_max,json=waterFartherMax,proto3,oneof" json:"water_farther_max,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Probability that an image with stereo depth gets its water by each
+	// pixel's own distance z instead: d = k·z/s - z for every pixel, with the
+	// same k and s, kept within the d range, so far parts of the scene fade
+	// more than near ones. Pixels whose depth isn't valid take a depth filled
+	// in from the valid ones around them. Needs farther max above 0. Unset is
+	// 1.
+	WaterByDepth  *float64 `protobuf:"fixed64,29,opt,name=water_by_depth,json=waterByDepth,proto3,oneof" json:"water_by_depth,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Augmentation) Reset() {
@@ -464,6 +471,13 @@ func (x *Augmentation) GetWaterDistanceMax() float64 {
 func (x *Augmentation) GetWaterFartherMax() float64 {
 	if x != nil && x.WaterFartherMax != nil {
 		return *x.WaterFartherMax
+	}
+	return 0
+}
+
+func (x *Augmentation) GetWaterByDepth() float64 {
+	if x != nil && x.WaterByDepth != nil {
+		return *x.WaterByDepth
 	}
 	return 0
 }
@@ -1652,8 +1666,7 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x0ededup_distance\x18\x04 \x01(\x05R\rdedupDistance\x12\x1b\n" +
 	"\tvideo_ids\x18\x05 \x03(\x03R\bvideoIds\x12)\n" +
 	"\x10augmented_copies\x18\x06 \x01(\x05R\x0faugmentedCopies\x12:\n" +
-	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\"\xc4\n" +
-	"\n" +
+	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\"\x82\v\n" +
 	"\fAugmentation\x12\x18\n" +
 	"\adegrees\x18\x01 \x01(\x02R\adegrees\x12\x1c\n" +
 	"\ttranslate\x18\x02 \x01(\x02R\ttranslate\x12\x14\n" +
@@ -1686,7 +1699,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x12water_distance_min\x18\x1a \x01(\x01H\tR\x10waterDistanceMin\x88\x01\x01\x121\n" +
 	"\x12water_distance_max\x18\x1b \x01(\x01H\n" +
 	"R\x10waterDistanceMax\x88\x01\x01\x12/\n" +
-	"\x11water_farther_max\x18\x1c \x01(\x01H\vR\x0fwaterFartherMax\x88\x01\x01B\x16\n" +
+	"\x11water_farther_max\x18\x1c \x01(\x01H\vR\x0fwaterFartherMax\x88\x01\x01\x12)\n" +
+	"\x0ewater_by_depth\x18\x1d \x01(\x01H\fR\fwaterByDepth\x88\x01\x01B\x16\n" +
 	"\x14_water_attenuation_bB\x16\n" +
 	"\x14_water_attenuation_gB\x16\n" +
 	"\x14_water_attenuation_rB\x16\n" +
@@ -1698,7 +1712,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x16_water_veiling_light_rB\x15\n" +
 	"\x13_water_distance_minB\x15\n" +
 	"\x13_water_distance_maxB\x14\n" +
-	"\x12_water_farther_max\"\xc1\x01\n" +
+	"\x12_water_farther_maxB\x11\n" +
+	"\x0f_water_by_depth\"\xc1\x01\n" +
 	"\x10ExportClassStats\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
