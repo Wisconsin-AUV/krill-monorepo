@@ -193,3 +193,31 @@ func TestReportEmbed(t *testing.T) {
 		t.Errorf("model = %q", got)
 	}
 }
+
+func TestReportDepth(t *testing.T) {
+	d := NewDispatcher()
+	s := &Service{dispatcher: d}
+	embed := newEmbedTask(7, &krillv1.EmbedTask{Id: 7})
+	depth := newDepthTask(8, &krillv1.DepthTask{Id: 8})
+	d.add(embed)
+	d.add(depth)
+
+	if _, err := s.ReportDepth(t.Context(), &krillv1.ReportDepthRequest{TaskId: 7}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("depth report on an embed task: err = %v, want invalid argument", err)
+	}
+	if _, err := s.ReportEmbed(t.Context(), &krillv1.ReportEmbedRequest{TaskId: 8, Model: "sam"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("embed report on a depth task: err = %v, want invalid argument", err)
+	}
+	if _, err := s.ReportDepth(t.Context(), &krillv1.ReportDepthRequest{TaskId: 9}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("depth report on no task: err = %v, want not found", err)
+	}
+	if _, err := s.ReportDepth(t.Context(), &krillv1.ReportDepthRequest{TaskId: 8}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-depth.done; err != nil {
+		t.Errorf("done = %v, want nil", err)
+	}
+	if got := depth.info(); got.Kind != "depth" {
+		t.Errorf("kind = %q, want depth", got.Kind)
+	}
+}

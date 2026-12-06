@@ -26,6 +26,9 @@ service WorkerService {
   // ReportOrient saves rotated boxes for an orient task in batches, with done
   // set on the last one.
   rpc ReportOrient(ReportOrientRequest) returns (ReportOrientResponse) {}
+  // ReportDepth finishes a depth task once every frame's depth and mask are
+  // uploaded.
+  rpc ReportDepth(ReportDepthRequest) returns (ReportDepthResponse) {}
   // ReportStereo saves what a stereo task found in batches, with done set on
   // the last one.
   rpc ReportStereo(ReportStereoRequest) returns (ReportStereoResponse) {}
@@ -43,7 +46,8 @@ message NextTaskResponse {
     ExemplarTask exemplar = 2;
     EmbedTask embed = 3;
     OrientTask orient = 4;
-    StereoTask stereo = 5;
+    DepthTask depth = 5;
+    StereoTask stereo = 6;
     TrainTask train = 10;
     PrelabelTask prelabel = 11;
     PreviewTask preview = 12;
@@ -62,6 +66,28 @@ message TaskFrame {
   // this frame, which tracking carries on from instead of its own. Empty on
   // other frames and for other tasks.
   repeated Keypoint keypoints = 4;
+  // How the camera turned since the task's previous frame, from its gyro.
+  // Set on track tasks' frames from cameras with a gyro, except the first.
+  CameraTurn turn = 5;
+}
+
+// CameraTurn is a camera's rotation between two frames, with the pinhole
+// camera that took them, so the image's motion from the turn alone is
+// K·R·K⁻¹.
+message CameraTurn {
+  // A unit quaternion taking points in the camera's axes on the earlier
+  // frame to its axes on the later one: x to the frame's right, y down it,
+  // and z out through the lens.
+  double w = 1;
+  double x = 2;
+  double y = 3;
+  double z = 4;
+  // Focal lengths and image center as shares of the frame's width and
+  // height.
+  double fx = 5;
+  double fy = 6;
+  double cx = 7;
+  double cy = 8;
 }
 
 message TrackTask {
@@ -111,6 +137,54 @@ message EmbedFrame {
   // Presigned URL for the worker to PUT the embedding.
   string upload_url = 3;
 }
+
+// DepthTask computes stereo depth for frames of a video whose two eyes are a
+// rectified pair, with SGBM and a WLS filter. It needs no model, so the worker
+// runs it without loading SAM.
+message DepthTask {
+  int64 id = 1;
+  repeated DepthFrame frames = 2;
+  DepthSettings settings = 3;
+  // The rectified pair's focal length in pixels of the frames, and the
+  // distance between the eyes. Depth is focal_length·baseline_m/disparity.
+  double focal_length = 4;
+  double baseline_m = 5;
+  // PNGs the frames' size, nonzero where the camera housing covers each eye
+  // in the corrected frames. Empty when the camera's profile has no housing
+  // mask.
+  bytes housing_left = 6;
+  bytes housing_right = 7;
+}
+
+message DepthFrame {
+  int64 id = 1;
+  // Presigned URLs for the worker to GET both eyes' frames.
+  string left_url = 2;
+  string right_url = 3;
+  // Presigned URLs for the worker to PUT the depth and mask PNGs.
+  string depth_upload_url = 4;
+  string mask_upload_url = 5;
+}
+
+// DepthSettings are the stereo matcher's and filter's settings.
+message DepthSettings {
+  // Frames are matched at this fraction of their size, and depth is stored at
+  // it.
+  double scale = 1;
+  // At the matched scale.
+  int32 num_disparities = 2;
+  int32 block_size = 3;
+  double wls_lambda = 4;
+  double wls_sigma = 5;
+  // Pixels whose WLS confidence, 0 to 255, is below this are invalid.
+  double min_confidence = 6;
+}
+
+message ReportDepthRequest {
+  int64 task_id = 1;
+}
+
+message ReportDepthResponse {}
 
 // ExemplarTask finds every object on a frame that looks like the one in box.
 message ExemplarTask {

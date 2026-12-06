@@ -91,6 +91,7 @@ type CameraProfileVersion struct {
 	CenterY          pgtype.Float8      `json:"center_y"`
 	CreatedBy        pgtype.UUID        `json:"created_by"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	HousingMask      []byte             `json:"housing_mask"`
 }
 
 type Clip struct {
@@ -481,6 +482,9 @@ type Video struct {
 	DeletedBy              pgtype.UUID        `json:"deleted_by"`
 	CameraSerial           pgtype.Text        `json:"camera_serial"`
 	CameraProfileVersionID pgtype.Int8        `json:"camera_profile_version_id"`
+	RecorrectVersionID     pgtype.Int8        `json:"recorrect_version_id"`
+	RecorrectReplaced      bool               `json:"recorrect_replaced"`
+	DepthProfileVersionID  pgtype.Int8        `json:"depth_profile_version_id"`
 }
 
 type WorkerToken struct {

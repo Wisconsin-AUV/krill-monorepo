@@ -54,7 +54,7 @@ class CameraOutput(_message.Message):
     def __init__(self, resolution: _Optional[str] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., focal_length: _Optional[float] = ..., center_x: _Optional[float] = ..., center_y: _Optional[float] = ..., baseline_m: _Optional[float] = ..., horizontal_fov_deg: _Optional[float] = ..., vertical_fov_deg: _Optional[float] = ..., error: _Optional[str] = ...) -> None: ...
 
 class CameraProfile(_message.Message):
-    __slots__ = ("serial", "version", "conf", "conf_filename", "settings", "updated_by", "updated_at", "video_count", "outputs")
+    __slots__ = ("serial", "version", "conf", "conf_filename", "settings", "updated_by", "updated_at", "video_count", "outputs", "housing_mask")
     SERIAL_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     CONF_FIELD_NUMBER: _ClassVar[int]
@@ -64,6 +64,7 @@ class CameraProfile(_message.Message):
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
     VIDEO_COUNT_FIELD_NUMBER: _ClassVar[int]
     OUTPUTS_FIELD_NUMBER: _ClassVar[int]
+    HOUSING_MASK_FIELD_NUMBER: _ClassVar[int]
     serial: str
     version: int
     conf: str
@@ -73,7 +74,8 @@ class CameraProfile(_message.Message):
     updated_at: _timestamp_pb2.Timestamp
     video_count: int
     outputs: _containers.RepeatedCompositeFieldContainer[CameraOutput]
-    def __init__(self, serial: _Optional[str] = ..., version: _Optional[int] = ..., conf: _Optional[str] = ..., conf_filename: _Optional[str] = ..., settings: _Optional[_Union[CameraProfileSettings, _Mapping]] = ..., updated_by: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., video_count: _Optional[int] = ..., outputs: _Optional[_Iterable[_Union[CameraOutput, _Mapping]]] = ...) -> None: ...
+    housing_mask: bytes
+    def __init__(self, serial: _Optional[str] = ..., version: _Optional[int] = ..., conf: _Optional[str] = ..., conf_filename: _Optional[str] = ..., settings: _Optional[_Union[CameraProfileSettings, _Mapping]] = ..., updated_by: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., video_count: _Optional[int] = ..., outputs: _Optional[_Iterable[_Union[CameraOutput, _Mapping]]] = ..., housing_mask: _Optional[bytes] = ...) -> None: ...
 
 class ListCameraProfilesRequest(_message.Message):
     __slots__ = ()
@@ -86,18 +88,22 @@ class ListCameraProfilesResponse(_message.Message):
     def __init__(self, profiles: _Optional[_Iterable[_Union[CameraProfile, _Mapping]]] = ...) -> None: ...
 
 class SaveCameraProfileRequest(_message.Message):
-    __slots__ = ("serial", "conf", "conf_filename", "settings", "base_version")
+    __slots__ = ("serial", "conf", "conf_filename", "settings", "base_version", "housing_mask", "remove_housing_mask")
     SERIAL_FIELD_NUMBER: _ClassVar[int]
     CONF_FIELD_NUMBER: _ClassVar[int]
     CONF_FILENAME_FIELD_NUMBER: _ClassVar[int]
     SETTINGS_FIELD_NUMBER: _ClassVar[int]
     BASE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    HOUSING_MASK_FIELD_NUMBER: _ClassVar[int]
+    REMOVE_HOUSING_MASK_FIELD_NUMBER: _ClassVar[int]
     serial: str
     conf: str
     conf_filename: str
     settings: CameraProfileSettings
     base_version: int
-    def __init__(self, serial: _Optional[str] = ..., conf: _Optional[str] = ..., conf_filename: _Optional[str] = ..., settings: _Optional[_Union[CameraProfileSettings, _Mapping]] = ..., base_version: _Optional[int] = ...) -> None: ...
+    housing_mask: bytes
+    remove_housing_mask: bool
+    def __init__(self, serial: _Optional[str] = ..., conf: _Optional[str] = ..., conf_filename: _Optional[str] = ..., settings: _Optional[_Union[CameraProfileSettings, _Mapping]] = ..., base_version: _Optional[int] = ..., housing_mask: _Optional[bytes] = ..., remove_housing_mask: _Optional[bool] = ...) -> None: ...
 
 class SaveCameraProfileResponse(_message.Message):
     __slots__ = ("profile",)

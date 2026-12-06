@@ -47,6 +47,9 @@ const (
 	// WorkerServiceReportOrientProcedure is the fully-qualified name of the WorkerService's
 	// ReportOrient RPC.
 	WorkerServiceReportOrientProcedure = "/krill.v1.WorkerService/ReportOrient"
+	// WorkerServiceReportDepthProcedure is the fully-qualified name of the WorkerService's ReportDepth
+	// RPC.
+	WorkerServiceReportDepthProcedure = "/krill.v1.WorkerService/ReportDepth"
 	// WorkerServiceReportStereoProcedure is the fully-qualified name of the WorkerService's
 	// ReportStereo RPC.
 	WorkerServiceReportStereoProcedure = "/krill.v1.WorkerService/ReportStereo"
@@ -72,6 +75,9 @@ type WorkerServiceClient interface {
 	// ReportOrient saves rotated boxes for an orient task in batches, with done
 	// set on the last one.
 	ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error)
+	// ReportDepth finishes a depth task once every frame's depth and mask are
+	// uploaded.
+	ReportDepth(context.Context, *v1.ReportDepthRequest) (*v1.ReportDepthResponse, error)
 	// ReportStereo saves what a stereo task found in batches, with done set on
 	// the last one.
 	ReportStereo(context.Context, *v1.ReportStereoRequest) (*v1.ReportStereoResponse, error)
@@ -122,6 +128,12 @@ func NewWorkerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(workerServiceMethods.ByName("ReportOrient")),
 			connect.WithClientOptions(opts...),
 		),
+		reportDepth: connect.NewClient[v1.ReportDepthRequest, v1.ReportDepthResponse](
+			httpClient,
+			baseURL+WorkerServiceReportDepthProcedure,
+			connect.WithSchema(workerServiceMethods.ByName("ReportDepth")),
+			connect.WithClientOptions(opts...),
+		),
 		reportStereo: connect.NewClient[v1.ReportStereoRequest, v1.ReportStereoResponse](
 			httpClient,
 			baseURL+WorkerServiceReportStereoProcedure,
@@ -150,6 +162,7 @@ type workerServiceClient struct {
 	reportExemplars *connect.Client[v1.ReportExemplarsRequest, v1.ReportExemplarsResponse]
 	reportEmbed     *connect.Client[v1.ReportEmbedRequest, v1.ReportEmbedResponse]
 	reportOrient    *connect.Client[v1.ReportOrientRequest, v1.ReportOrientResponse]
+	reportDepth     *connect.Client[v1.ReportDepthRequest, v1.ReportDepthResponse]
 	reportStereo    *connect.Client[v1.ReportStereoRequest, v1.ReportStereoResponse]
 	failTask        *connect.Client[v1.FailTaskRequest, v1.FailTaskResponse]
 	heartbeat       *connect.Client[v1.HeartbeatRequest, v1.HeartbeatResponse]
@@ -200,6 +213,15 @@ func (c *workerServiceClient) ReportOrient(ctx context.Context, req *v1.ReportOr
 	return nil, err
 }
 
+// ReportDepth calls krill.v1.WorkerService.ReportDepth.
+func (c *workerServiceClient) ReportDepth(ctx context.Context, req *v1.ReportDepthRequest) (*v1.ReportDepthResponse, error) {
+	response, err := c.reportDepth.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ReportStereo calls krill.v1.WorkerService.ReportStereo.
 func (c *workerServiceClient) ReportStereo(ctx context.Context, req *v1.ReportStereoRequest) (*v1.ReportStereoResponse, error) {
 	response, err := c.reportStereo.CallUnary(ctx, connect.NewRequest(req))
@@ -243,6 +265,9 @@ type WorkerServiceHandler interface {
 	// ReportOrient saves rotated boxes for an orient task in batches, with done
 	// set on the last one.
 	ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error)
+	// ReportDepth finishes a depth task once every frame's depth and mask are
+	// uploaded.
+	ReportDepth(context.Context, *v1.ReportDepthRequest) (*v1.ReportDepthResponse, error)
 	// ReportStereo saves what a stereo task found in batches, with done set on
 	// the last one.
 	ReportStereo(context.Context, *v1.ReportStereoRequest) (*v1.ReportStereoResponse, error)
@@ -289,6 +314,12 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(workerServiceMethods.ByName("ReportOrient")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workerServiceReportDepthHandler := connect.NewUnaryHandlerSimple(
+		WorkerServiceReportDepthProcedure,
+		svc.ReportDepth,
+		connect.WithSchema(workerServiceMethods.ByName("ReportDepth")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workerServiceReportStereoHandler := connect.NewUnaryHandlerSimple(
 		WorkerServiceReportStereoProcedure,
 		svc.ReportStereo,
@@ -319,6 +350,8 @@ func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOp
 			workerServiceReportEmbedHandler.ServeHTTP(w, r)
 		case WorkerServiceReportOrientProcedure:
 			workerServiceReportOrientHandler.ServeHTTP(w, r)
+		case WorkerServiceReportDepthProcedure:
+			workerServiceReportDepthHandler.ServeHTTP(w, r)
 		case WorkerServiceReportStereoProcedure:
 			workerServiceReportStereoHandler.ServeHTTP(w, r)
 		case WorkerServiceFailTaskProcedure:
@@ -352,6 +385,10 @@ func (UnimplementedWorkerServiceHandler) ReportEmbed(context.Context, *v1.Report
 
 func (UnimplementedWorkerServiceHandler) ReportOrient(context.Context, *v1.ReportOrientRequest) (*v1.ReportOrientResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.WorkerService.ReportOrient is not implemented"))
+}
+
+func (UnimplementedWorkerServiceHandler) ReportDepth(context.Context, *v1.ReportDepthRequest) (*v1.ReportDepthResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("krill.v1.WorkerService.ReportDepth is not implemented"))
 }
 
 func (UnimplementedWorkerServiceHandler) ReportStereo(context.Context, *v1.ReportStereoRequest) (*v1.ReportStereoResponse, error) {

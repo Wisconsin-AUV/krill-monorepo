@@ -53,6 +53,8 @@ var policy = map[string]krillv1.Permission{
 	krillv1connect.ClipServiceGetClipProcedure:    label,
 	krillv1connect.ClipServiceDeleteClipProcedure: manageVideos,
 
+	krillv1connect.DepthServiceGetDepthProcedure: label,
+
 	krillv1connect.QueueServiceGetQueueProcedure:      label,
 	krillv1connect.QueueServiceClaimNextClipProcedure: label,
 	krillv1connect.QueueServiceTakeClipProcedure:      label,
@@ -90,6 +92,7 @@ var policy = map[string]krillv1.Permission{
 	krillv1connect.WorkerServiceReportTrackProcedure:     worker,
 	krillv1connect.WorkerServiceReportExemplarsProcedure: worker,
 	krillv1connect.WorkerServiceReportEmbedProcedure:     worker,
+	krillv1connect.WorkerServiceReportDepthProcedure:     worker,
 	krillv1connect.WorkerServiceReportOrientProcedure:    worker,
 	krillv1connect.WorkerServiceReportStereoProcedure:    worker,
 	krillv1connect.WorkerServiceFailTaskProcedure:        worker,
@@ -198,6 +201,8 @@ var policy = map[string]krillv1.Permission{
 	krillv1connect.ContentServicePreviewReextractProcedure:     manageSystem,
 	krillv1connect.ContentServiceReextractVideosProcedure:      manageSystem,
 	krillv1connect.ContentServiceRegenerateEmbeddingsProcedure: manageSystem,
+	krillv1connect.ContentServicePreviewRecorrectProcedure:     manageSystem,
+	krillv1connect.ContentServiceRecorrectVideosProcedure:      manageSystem,
 	krillv1connect.ContentServiceReassignClipsProcedure:        manageSystem,
 	krillv1connect.ContentServiceListContentJobsProcedure:      manageSystem,
 

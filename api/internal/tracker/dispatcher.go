@@ -77,6 +77,10 @@ func newEmbedTask(id int64, msg *krillv1.EmbedTask) *task {
 	return newBareTask(id, background, &krillv1.NextTaskResponse{Task: &krillv1.NextTaskResponse_Embed{Embed: msg}})
 }
 
+func newDepthTask(id int64, msg *krillv1.DepthTask) *task {
+	return newBareTask(id, background, &krillv1.NextTaskResponse{Task: &krillv1.NextTaskResponse_Depth{Depth: msg}})
+}
+
 func newBareTask(id int64, p priority, msg *krillv1.NextTaskResponse) *task {
 	return &task{
 		id:       id,
@@ -295,6 +299,8 @@ func (t *task) info() TaskInfo {
 		info.Kind, info.Frames = "embed", len(m.Embed.GetFrames())
 	case *krillv1.NextTaskResponse_Orient:
 		info.Kind, info.Frames = "orient", len(m.Orient.GetFrames())
+	case *krillv1.NextTaskResponse_Depth:
+		info.Kind, info.Frames = "depth", len(m.Depth.GetFrames())
 	case *krillv1.NextTaskResponse_Stereo:
 		info.Kind, info.Frames = "stereo", len(m.Stereo.GetFrames())
 	case *krillv1.NextTaskResponse_Train:
