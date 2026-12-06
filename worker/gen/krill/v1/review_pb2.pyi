@@ -17,6 +17,7 @@ class ReviewReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     REVIEW_REASON_FLAGGED: _ClassVar[ReviewReason]
     REVIEW_REASON_LOW_ACCURACY: _ClassVar[ReviewReason]
     REVIEW_REASON_DRIFT: _ClassVar[ReviewReason]
+    REVIEW_REASON_SIZE: _ClassVar[ReviewReason]
 
 class ReviewResolution(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -28,24 +29,27 @@ REVIEW_REASON_UNSPECIFIED: ReviewReason
 REVIEW_REASON_FLAGGED: ReviewReason
 REVIEW_REASON_LOW_ACCURACY: ReviewReason
 REVIEW_REASON_DRIFT: ReviewReason
+REVIEW_REASON_SIZE: ReviewReason
 REVIEW_RESOLUTION_UNSPECIFIED: ReviewResolution
 REVIEW_RESOLUTION_ACCEPTED: ReviewResolution
 REVIEW_RESOLUTION_FIXED: ReviewResolution
 REVIEW_RESOLUTION_DISMISSED: ReviewResolution
 
 class Review(_message.Message):
-    __slots__ = ("id", "frame_id", "reason", "created_by", "created_at")
+    __slots__ = ("id", "frame_id", "reason", "created_by", "created_at", "detail")
     ID_FIELD_NUMBER: _ClassVar[int]
     FRAME_ID_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     CREATED_BY_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
     id: int
     frame_id: int
     reason: ReviewReason
     created_by: _stats_pb2.Profile
     created_at: _timestamp_pb2.Timestamp
-    def __init__(self, id: _Optional[int] = ..., frame_id: _Optional[int] = ..., reason: _Optional[_Union[ReviewReason, str]] = ..., created_by: _Optional[_Union[_stats_pb2.Profile, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    detail: str
+    def __init__(self, id: _Optional[int] = ..., frame_id: _Optional[int] = ..., reason: _Optional[_Union[ReviewReason, str]] = ..., created_by: _Optional[_Union[_stats_pb2.Profile, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., detail: _Optional[str] = ...) -> None: ...
 
 class ReviewItem(_message.Message):
     __slots__ = ("review", "clip_id", "clip_index", "frame_index", "video_name", "thumbnail_url", "labeler")

@@ -32,6 +32,8 @@ const (
 	ReviewReason_REVIEW_REASON_LOW_ACCURACY ReviewReason = 2
 	// A tracked box on the frame looks like it slid off its object.
 	ReviewReason_REVIEW_REASON_DRIFT ReviewReason = 3
+	// A box's depth puts its object outside its label type's size range.
+	ReviewReason_REVIEW_REASON_SIZE ReviewReason = 4
 )
 
 // Enum value maps for ReviewReason.
@@ -41,12 +43,14 @@ var (
 		1: "REVIEW_REASON_FLAGGED",
 		2: "REVIEW_REASON_LOW_ACCURACY",
 		3: "REVIEW_REASON_DRIFT",
+		4: "REVIEW_REASON_SIZE",
 	}
 	ReviewReason_value = map[string]int32{
 		"REVIEW_REASON_UNSPECIFIED":  0,
 		"REVIEW_REASON_FLAGGED":      1,
 		"REVIEW_REASON_LOW_ACCURACY": 2,
 		"REVIEW_REASON_DRIFT":        3,
+		"REVIEW_REASON_SIZE":         4,
 	}
 )
 
@@ -138,8 +142,10 @@ type Review struct {
 	FrameId int64                  `protobuf:"varint,2,opt,name=frame_id,json=frameId,proto3" json:"frame_id,omitempty"`
 	Reason  ReviewReason           `protobuf:"varint,3,opt,name=reason,proto3,enum=krill.v1.ReviewReason" json:"reason,omitempty"`
 	// Unset when the review was queued automatically.
-	CreatedBy     *Profile               `protobuf:"bytes,4,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CreatedBy *Profile               `protobuf:"bytes,4,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// What to look at, for some reviews queued automatically.
+	Detail        string `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -207,6 +213,13 @@ func (x *Review) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *Review) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
 }
 
 type ReviewItem struct {
@@ -663,7 +676,7 @@ var File_krill_v1_review_proto protoreflect.FileDescriptor
 
 const file_krill_v1_review_proto_rawDesc = "" +
 	"\n" +
-	"\x15krill/v1/review.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14krill/v1/stats.proto\"\xd0\x01\n" +
+	"\x15krill/v1/review.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14krill/v1/stats.proto\"\xe8\x01\n" +
 	"\x06Review\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x19\n" +
 	"\bframe_id\x18\x02 \x01(\x03R\aframeId\x12.\n" +
@@ -671,7 +684,8 @@ const file_krill_v1_review_proto_rawDesc = "" +
 	"\n" +
 	"created_by\x18\x04 \x01(\v2\x11.krill.v1.ProfileR\tcreatedBy\x129\n" +
 	"\n" +
-	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x80\x02\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
+	"\x06detail\x18\x06 \x01(\tR\x06detail\"\x80\x02\n" +
 	"\n" +
 	"ReviewItem\x12(\n" +
 	"\x06review\x18\x01 \x01(\v2\x10.krill.v1.ReviewR\x06review\x12\x17\n" +
@@ -701,12 +715,13 @@ const file_krill_v1_review_proto_rawDesc = "" +
 	"\n" +
 	"resolution\x18\x02 \x01(\x0e2\x1a.krill.v1.ReviewResolutionR\n" +
 	"resolution\"\x17\n" +
-	"\x15ResolveReviewResponse*\x81\x01\n" +
+	"\x15ResolveReviewResponse*\x99\x01\n" +
 	"\fReviewReason\x12\x1d\n" +
 	"\x19REVIEW_REASON_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15REVIEW_REASON_FLAGGED\x10\x01\x12\x1e\n" +
 	"\x1aREVIEW_REASON_LOW_ACCURACY\x10\x02\x12\x17\n" +
-	"\x13REVIEW_REASON_DRIFT\x10\x03*\x93\x01\n" +
+	"\x13REVIEW_REASON_DRIFT\x10\x03\x12\x16\n" +
+	"\x12REVIEW_REASON_SIZE\x10\x04*\x93\x01\n" +
 	"\x10ReviewResolution\x12!\n" +
 	"\x1dREVIEW_RESOLUTION_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aREVIEW_RESOLUTION_ACCEPTED\x10\x01\x12\x1b\n" +
