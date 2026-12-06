@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { ModelTrialSchema, ModelTrialStatus } from '@/gen/krill/v1/pipeline_pb'
-import { groupTrials } from './trials'
+import { bandName, groupTrials } from './trials'
 
 function trial(
   id: bigint,
@@ -41,5 +41,14 @@ describe('groupTrials', () => {
         trial(1n, 1n, ModelTrialStatus.SUCCEEDED, { matched: 0, missed: 0, extra: 0 }),
       ])[0].score,
     ).toEqual({ matched: 0, missed: 0, extra: 0, precision: undefined, recall: undefined })
+  })
+})
+
+describe('bandName', () => {
+  it('names each kind of band', () => {
+    expect(bandName({ minM: 0, maxM: 1 })).toBe('Under 1 m')
+    expect(bandName({ minM: 2, maxM: 3 })).toBe('2–3 m')
+    expect(bandName({ minM: 5 })).toBe('5 m and over')
+    expect(bandName({})).toBe('No depth')
   })
 })
