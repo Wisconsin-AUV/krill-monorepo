@@ -27,6 +27,14 @@ service ContentService {
   // discard_labels is set.
   rpc ReextractVideos(ReextractVideosRequest) returns (ReextractVideosResponse) {}
   rpc RegenerateEmbeddings(RegenerateEmbeddingsRequest) returns (RegenerateEmbeddingsResponse) {}
+  // PreviewRecorrect says which camera profile version re-correcting each
+  // ZED video would apply, what it moves, and what stops it now.
+  rpc PreviewRecorrect(PreviewRecorrectRequest) returns (PreviewRecorrectResponse) {}
+  // RecorrectVideos corrects ZED videos' frames again from their SVO2s with
+  // their camera's latest profile version, keeping each frame's index, and
+  // moves their labels onto the same spots in the new frames. It fails with
+  // FailedPrecondition when any video is blocked.
+  rpc RecorrectVideos(RecorrectVideosRequest) returns (RecorrectVideosResponse) {}
   // ReassignClips gives clips to a user, or releases them.
   rpc ReassignClips(ReassignClipsRequest) returns (ReassignClipsResponse) {}
   // ListContentJobs returns the bulk jobs of the last day, newest first.
@@ -121,6 +129,15 @@ message ContentVideo {
   int32 labeled_frame_count = 12;
   int32 box_count = 13;
   google.protobuf.Timestamp created_at = 14;
+  // Set on ZED recordings.
+  string camera_serial = 15;
+  // The camera profile version the frames were corrected with, or 0.
+  int32 camera_profile_version = 16;
+  // The camera's latest profile version, or 0 when it has none.
+  int32 latest_camera_profile_version = 17;
+  // The version the frames are being corrected with again, or were when
+  // that stopped partway. 0 otherwise.
+  int32 recorrect_version = 18;
 }
 
 message ListContentVideosRequest {}
@@ -198,6 +215,40 @@ message ReextractVideosResponse {
   ContentJob job = 1;
 }
 
+message RecorrectImpact {
+  int64 video_id = 1;
+  string name = 2;
+  VideoStatus status = 3;
+  string camera_serial = 4;
+  // 0 for frames never corrected.
+  int32 from_version = 5;
+  // The camera's latest profile version, which re-correcting applies.
+  int32 to_version = 6;
+  // Counts include clips in the trash, whose labels move too.
+  int32 box_count = 7;
+  int32 keypoint_box_count = 8;
+  int32 gold_frame_count = 9;
+  // Set when the video can't be re-corrected now, like while someone is
+  // labeling it.
+  string blocked = 10;
+}
+
+message PreviewRecorrectRequest {
+  repeated int64 video_ids = 1;
+}
+
+message PreviewRecorrectResponse {
+  repeated RecorrectImpact videos = 1;
+}
+
+message RecorrectVideosRequest {
+  repeated int64 video_ids = 1;
+}
+
+message RecorrectVideosResponse {
+  ContentJob job = 1;
+}
+
 message RegenerateEmbeddingsRequest {
   // Every clip of these videos.
   repeated int64 video_ids = 1;
@@ -227,6 +278,7 @@ enum ContentJobKind {
   CONTENT_JOB_KIND_REEXTRACT = 1;
   CONTENT_JOB_KIND_EMBED = 2;
   CONTENT_JOB_KIND_PURGE = 3;
+  CONTENT_JOB_KIND_RECORRECT = 4;
 }
 
 message ContentJob {

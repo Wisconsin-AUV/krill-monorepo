@@ -88,13 +88,28 @@ type ExportOptions struct {
 	// Frames whose dHash differs from the last kept frame by at most this
 	// many bits are dropped as near-duplicates.
 	DedupDistance int32 `protobuf:"varint,4,opt,name=dedup_distance,json=dedupDistance,proto3" json:"dedup_distance,omitempty"`
+	// Thin runs of frames during which the camera's IMU says it was still:
+	// of each run, keep a frame every still_seconds, or sooner when something
+	// in view moved enough to change its dHash by more than 10 bits from the
+	// run's last kept frame. Frames from cameras without an IMU, and frames
+	// while it moves, are picked as without this.
+	ThinStill bool `protobuf:"varint,10,opt,name=thin_still,json=thinStill,proto3" json:"thin_still,omitempty"`
+	// Seconds between frames kept from a still run, from 0.5 to 60. 0 means 5.
+	StillSeconds float32 `protobuf:"fixed32,11,opt,name=still_seconds,json=stillSeconds,proto3" json:"still_seconds,omitempty"`
 	// Videos to include. Empty means every ready video.
 	VideoIds []int64 `protobuf:"varint,5,rep,packed,name=video_ids,json=videoIds,proto3" json:"video_ids,omitempty"`
 	// Augmented copies written of each train image, from 0 to 10.
 	AugmentedCopies int32 `protobuf:"varint,6,opt,name=augmented_copies,json=augmentedCopies,proto3" json:"augmented_copies,omitempty"`
 	// Unset uses the defaults. Mosaic is left to whatever trains on the
 	// export.
-	Augmentation  *Augmentation `protobuf:"bytes,7,opt,name=augmentation,proto3" json:"augmentation,omitempty"`
+	Augmentation *Augmentation `protobuf:"bytes,7,opt,name=augmentation,proto3" json:"augmentation,omitempty"`
+	// Also export the right eye of each frame of a rectified stereo video,
+	// with its boxes found there by the GPU worker, in its video's split. A
+	// right eye is left out when any of its frame's boxes can't be found in it.
+	RightEye bool `protobuf:"varint,8,opt,name=right_eye,json=rightEye,proto3" json:"right_eye,omitempty"`
+	// Leave out frames the camera turned fast enough to blur, by its gyro.
+	// Frames of cameras without one are kept.
+	DropBlurry    bool `protobuf:"varint,9,opt,name=drop_blurry,json=dropBlurry,proto3" json:"drop_blurry,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -157,6 +172,20 @@ func (x *ExportOptions) GetDedupDistance() int32 {
 	return 0
 }
 
+func (x *ExportOptions) GetThinStill() bool {
+	if x != nil {
+		return x.ThinStill
+	}
+	return false
+}
+
+func (x *ExportOptions) GetStillSeconds() float32 {
+	if x != nil {
+		return x.StillSeconds
+	}
+	return 0
+}
+
 func (x *ExportOptions) GetVideoIds() []int64 {
 	if x != nil {
 		return x.VideoIds
@@ -176,6 +205,20 @@ func (x *ExportOptions) GetAugmentation() *Augmentation {
 		return x.Augmentation
 	}
 	return nil
+}
+
+func (x *ExportOptions) GetRightEye() bool {
+	if x != nil {
+		return x.RightEye
+	}
+	return false
+}
+
+func (x *ExportOptions) GetDropBlurry() bool {
+	if x != nil {
+		return x.DropBlurry
+	}
+	return false
 }
 
 // Augmentation is how training images are varied, each epoch while training
@@ -675,13 +718,15 @@ type ExportStats struct {
 	IncompleteFrames int32 `protobuf:"varint,7,opt,name=incomplete_frames,json=incompleteFrames,proto3" json:"incomplete_frames,omitempty"`
 	// Frames dropped because they hold unverified proposals, or boxes of a
 	// track whose last box is unverified.
-	UnverifiedFrames int32               `protobuf:"varint,8,opt,name=unverified_frames,json=unverifiedFrames,proto3" json:"unverified_frames,omitempty"`
-	StrideSkipped    int32               `protobuf:"varint,9,opt,name=stride_skipped,json=strideSkipped,proto3" json:"stride_skipped,omitempty"`
-	DuplicateSkipped int32               `protobuf:"varint,10,opt,name=duplicate_skipped,json=duplicateSkipped,proto3" json:"duplicate_skipped,omitempty"`
-	Classes          []*ExportClassStats `protobuf:"bytes,11,rep,name=classes,proto3" json:"classes,omitempty"`
-	Videos           []*ExportVideoStats `protobuf:"bytes,12,rep,name=videos,proto3" json:"videos,omitempty"`
-	TestImages       int32               `protobuf:"varint,13,opt,name=test_images,json=testImages,proto3" json:"test_images,omitempty"`
-	TestBoxes        int32               `protobuf:"varint,14,opt,name=test_boxes,json=testBoxes,proto3" json:"test_boxes,omitempty"`
+	UnverifiedFrames int32 `protobuf:"varint,8,opt,name=unverified_frames,json=unverifiedFrames,proto3" json:"unverified_frames,omitempty"`
+	StrideSkipped    int32 `protobuf:"varint,9,opt,name=stride_skipped,json=strideSkipped,proto3" json:"stride_skipped,omitempty"`
+	DuplicateSkipped int32 `protobuf:"varint,10,opt,name=duplicate_skipped,json=duplicateSkipped,proto3" json:"duplicate_skipped,omitempty"`
+	// Frames dropped from runs the camera's IMU says it was still for.
+	StillSkipped int32               `protobuf:"varint,23,opt,name=still_skipped,json=stillSkipped,proto3" json:"still_skipped,omitempty"`
+	Classes      []*ExportClassStats `protobuf:"bytes,11,rep,name=classes,proto3" json:"classes,omitempty"`
+	Videos       []*ExportVideoStats `protobuf:"bytes,12,rep,name=videos,proto3" json:"videos,omitempty"`
+	TestImages   int32               `protobuf:"varint,13,opt,name=test_images,json=testImages,proto3" json:"test_images,omitempty"`
+	TestBoxes    int32               `protobuf:"varint,14,opt,name=test_boxes,json=testBoxes,proto3" json:"test_boxes,omitempty"`
 	// Labels are written as YOLO-OBB corners because a label type is
 	// oriented. Boxes of other types are written as unrotated corners.
 	Oriented bool `protobuf:"varint,15,opt,name=oriented,proto3" json:"oriented,omitempty"`
@@ -690,7 +735,19 @@ type ExportStats struct {
 	// Labels are written as YOLO-pose with this many keypoints, the most any
 	// exported type has, because a type has keypoints. Other boxes get
 	// unlabeled ones.
-	Keypoints     int32 `protobuf:"varint,17,opt,name=keypoints,proto3" json:"keypoints,omitempty"`
+	Keypoints int32 `protobuf:"varint,17,opt,name=keypoints,proto3" json:"keypoints,omitempty"`
+	// Right-eye images and their boxes, which the image and box counts above
+	// include.
+	RightImages int32 `protobuf:"varint,18,opt,name=right_images,json=rightImages,proto3" json:"right_images,omitempty"`
+	RightBoxes  int32 `protobuf:"varint,19,opt,name=right_boxes,json=rightBoxes,proto3" json:"right_boxes,omitempty"`
+	// Frames whose right eye is left out because one of their boxes wasn't
+	// found in it.
+	RightDropped int32 `protobuf:"varint,20,opt,name=right_dropped,json=rightDropped,proto3" json:"right_dropped,omitempty"`
+	// Frames whose boxes the GPU worker hasn't looked for in the right eye
+	// yet. Exporting looks for them first.
+	RightPending int32 `protobuf:"varint,21,opt,name=right_pending,json=rightPending,proto3" json:"right_pending,omitempty"`
+	// Frames left out because the camera turned fast enough to blur them.
+	BlurrySkipped int32 `protobuf:"varint,22,opt,name=blurry_skipped,json=blurrySkipped,proto3" json:"blurry_skipped,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -795,6 +852,13 @@ func (x *ExportStats) GetDuplicateSkipped() int32 {
 	return 0
 }
 
+func (x *ExportStats) GetStillSkipped() int32 {
+	if x != nil {
+		return x.StillSkipped
+	}
+	return 0
+}
+
 func (x *ExportStats) GetClasses() []*ExportClassStats {
 	if x != nil {
 		return x.Classes
@@ -840,6 +904,41 @@ func (x *ExportStats) GetAugmentedImages() int32 {
 func (x *ExportStats) GetKeypoints() int32 {
 	if x != nil {
 		return x.Keypoints
+	}
+	return 0
+}
+
+func (x *ExportStats) GetRightImages() int32 {
+	if x != nil {
+		return x.RightImages
+	}
+	return 0
+}
+
+func (x *ExportStats) GetRightBoxes() int32 {
+	if x != nil {
+		return x.RightBoxes
+	}
+	return 0
+}
+
+func (x *ExportStats) GetRightDropped() int32 {
+	if x != nil {
+		return x.RightDropped
+	}
+	return 0
+}
+
+func (x *ExportStats) GetRightPending() int32 {
+	if x != nil {
+		return x.RightPending
+	}
+	return 0
+}
+
+func (x *ExportStats) GetBlurrySkipped() int32 {
+	if x != nil {
+		return x.BlurrySkipped
 	}
 	return 0
 }
@@ -1658,15 +1757,22 @@ var File_krill_v1_export_proto protoreflect.FileDescriptor
 
 const file_krill_v1_export_proto_rawDesc = "" +
 	"\n" +
-	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19krill/v1/annotation.proto\"\x8b\x02\n" +
+	"\x15krill/v1/export.proto\x12\bkrill.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19krill/v1/annotation.proto\"\x8d\x03\n" +
 	"\rExportOptions\x12!\n" +
 	"\fval_fraction\x18\x01 \x01(\x02R\vvalFraction\x12\x16\n" +
 	"\x06stride\x18\x02 \x01(\x05R\x06stride\x12\x14\n" +
 	"\x05dedup\x18\x03 \x01(\bR\x05dedup\x12%\n" +
-	"\x0ededup_distance\x18\x04 \x01(\x05R\rdedupDistance\x12\x1b\n" +
+	"\x0ededup_distance\x18\x04 \x01(\x05R\rdedupDistance\x12\x1d\n" +
+	"\n" +
+	"thin_still\x18\n" +
+	" \x01(\bR\tthinStill\x12#\n" +
+	"\rstill_seconds\x18\v \x01(\x02R\fstillSeconds\x12\x1b\n" +
 	"\tvideo_ids\x18\x05 \x03(\x03R\bvideoIds\x12)\n" +
 	"\x10augmented_copies\x18\x06 \x01(\x05R\x0faugmentedCopies\x12:\n" +
-	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\"\x82\v\n" +
+	"\faugmentation\x18\a \x01(\v2\x16.krill.v1.AugmentationR\faugmentation\x12\x1b\n" +
+	"\tright_eye\x18\b \x01(\bR\brightEye\x12\x1f\n" +
+	"\vdrop_blurry\x18\t \x01(\bR\n" +
+	"dropBlurry\"\x82\v\n" +
 	"\fAugmentation\x12\x18\n" +
 	"\adegrees\x18\x01 \x01(\x02R\adegrees\x12\x1c\n" +
 	"\ttranslate\x18\x02 \x01(\x02R\ttranslate\x12\x14\n" +
@@ -1730,7 +1836,7 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x05split\x18\x03 \x01(\tR\x05split\x12\x16\n" +
 	"\x06pinned\x18\x04 \x01(\bR\x06pinned\x12\x16\n" +
 	"\x06images\x18\x05 \x01(\x05R\x06images\x12\x14\n" +
-	"\x05boxes\x18\x06 \x01(\x05R\x05boxes\"\x9e\x05\n" +
+	"\x05boxes\x18\x06 \x01(\x05R\x05boxes\"\xf8\x06\n" +
 	"\vExportStats\x12!\n" +
 	"\ftrain_images\x18\x01 \x01(\x05R\vtrainImages\x12\x1d\n" +
 	"\n" +
@@ -1744,7 +1850,8 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"\x11unverified_frames\x18\b \x01(\x05R\x10unverifiedFrames\x12%\n" +
 	"\x0estride_skipped\x18\t \x01(\x05R\rstrideSkipped\x12+\n" +
 	"\x11duplicate_skipped\x18\n" +
-	" \x01(\x05R\x10duplicateSkipped\x124\n" +
+	" \x01(\x05R\x10duplicateSkipped\x12#\n" +
+	"\rstill_skipped\x18\x17 \x01(\x05R\fstillSkipped\x124\n" +
 	"\aclasses\x18\v \x03(\v2\x1a.krill.v1.ExportClassStatsR\aclasses\x122\n" +
 	"\x06videos\x18\f \x03(\v2\x1a.krill.v1.ExportVideoStatsR\x06videos\x12\x1f\n" +
 	"\vtest_images\x18\r \x01(\x05R\n" +
@@ -1753,7 +1860,13 @@ const file_krill_v1_export_proto_rawDesc = "" +
 	"test_boxes\x18\x0e \x01(\x05R\ttestBoxes\x12\x1a\n" +
 	"\boriented\x18\x0f \x01(\bR\boriented\x12)\n" +
 	"\x10augmented_images\x18\x10 \x01(\x05R\x0faugmentedImages\x12\x1c\n" +
-	"\tkeypoints\x18\x11 \x01(\x05R\tkeypoints\"\xa8\x03\n" +
+	"\tkeypoints\x18\x11 \x01(\x05R\tkeypoints\x12!\n" +
+	"\fright_images\x18\x12 \x01(\x05R\vrightImages\x12\x1f\n" +
+	"\vright_boxes\x18\x13 \x01(\x05R\n" +
+	"rightBoxes\x12#\n" +
+	"\rright_dropped\x18\x14 \x01(\x05R\frightDropped\x12#\n" +
+	"\rright_pending\x18\x15 \x01(\x05R\frightPending\x12%\n" +
+	"\x0eblurry_skipped\x18\x16 \x01(\x05R\rblurrySkipped\"\xa8\x03\n" +
 	"\x06Export\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +

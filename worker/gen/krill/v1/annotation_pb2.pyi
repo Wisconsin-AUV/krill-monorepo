@@ -105,7 +105,7 @@ class Track(_message.Message):
     def __init__(self, id: _Optional[int] = ..., clip_id: _Optional[int] = ..., label_type_id: _Optional[int] = ..., attributes: _Optional[_Mapping[str, str]] = ...) -> None: ...
 
 class Annotation(_message.Message):
-    __slots__ = ("id", "track_id", "frame_id", "box", "source", "status", "drift", "confidence")
+    __slots__ = ("id", "track_id", "frame_id", "box", "source", "status", "drift", "confidence", "eyes", "eyes_disagree")
     ID_FIELD_NUMBER: _ClassVar[int]
     TRACK_ID_FIELD_NUMBER: _ClassVar[int]
     FRAME_ID_FIELD_NUMBER: _ClassVar[int]
@@ -114,6 +114,8 @@ class Annotation(_message.Message):
     STATUS_FIELD_NUMBER: _ClassVar[int]
     DRIFT_FIELD_NUMBER: _ClassVar[int]
     CONFIDENCE_FIELD_NUMBER: _ClassVar[int]
+    EYES_FIELD_NUMBER: _ClassVar[int]
+    EYES_DISAGREE_FIELD_NUMBER: _ClassVar[int]
     id: int
     track_id: int
     frame_id: int
@@ -122,7 +124,17 @@ class Annotation(_message.Message):
     status: AnnotationStatus
     drift: bool
     confidence: float
-    def __init__(self, id: _Optional[int] = ..., track_id: _Optional[int] = ..., frame_id: _Optional[int] = ..., box: _Optional[_Union[Box, _Mapping]] = ..., source: _Optional[_Union[AnnotationSource, str]] = ..., status: _Optional[_Union[AnnotationStatus, str]] = ..., drift: _Optional[bool] = ..., confidence: _Optional[float] = ...) -> None: ...
+    eyes: EyeCheck
+    eyes_disagree: bool
+    def __init__(self, id: _Optional[int] = ..., track_id: _Optional[int] = ..., frame_id: _Optional[int] = ..., box: _Optional[_Union[Box, _Mapping]] = ..., source: _Optional[_Union[AnnotationSource, str]] = ..., status: _Optional[_Union[AnnotationStatus, str]] = ..., drift: _Optional[bool] = ..., confidence: _Optional[float] = ..., eyes: _Optional[_Union[EyeCheck, _Mapping]] = ..., eyes_disagree: _Optional[bool] = ...) -> None: ...
+
+class EyeCheck(_message.Message):
+    __slots__ = ("masks", "keypoints")
+    MASKS_FIELD_NUMBER: _ClassVar[int]
+    KEYPOINTS_FIELD_NUMBER: _ClassVar[int]
+    masks: float
+    keypoints: float
+    def __init__(self, masks: _Optional[float] = ..., keypoints: _Optional[float] = ...) -> None: ...
 
 class CreateTrackRequest(_message.Message):
     __slots__ = ("clip_id", "label_type_id", "attributes", "frame_id", "box")

@@ -336,7 +336,7 @@ func (p *Pipeline) train(ctx context.Context, id int64) error {
 		return fmt.Errorf("decode config: %w", err)
 	}
 
-	plan, err := export.Load(ctx, q, cfg.GetDataset())
+	plan, err := export.Prepare(ctx, q, p.Store.Get, cfg.GetDataset(), tracker.NewStereo(p.Pool, p.Store, p.Dispatcher))
 	if err != nil {
 		return err
 	}

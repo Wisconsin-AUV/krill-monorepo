@@ -33,7 +33,13 @@ type Frame struct {
 	// Only set for callers who can review labels.
 	Gold bool `protobuf:"varint,6,opt,name=gold,proto3" json:"gold,omitempty"`
 	// The frame's open review, if it has one.
-	Review        *Review `protobuf:"bytes,7,opt,name=review,proto3" json:"review,omitempty"`
+	Review *Review `protobuf:"bytes,7,opt,name=review,proto3" json:"review,omitempty"`
+	// How fast the camera turned while it captured the frame, in degrees per
+	// second, from its gyro. Unset for cameras without one.
+	AngularRate *float32 `protobuf:"fixed32,8,opt,name=angular_rate,json=angularRate,proto3,oneof" json:"angular_rate,omitempty"`
+	// The camera turned fast enough to blur the frame. Tracking doesn't anchor
+	// to keypoints labeled on it, and exports can leave it out.
+	Blurry        bool `protobuf:"varint,9,opt,name=blurry,proto3" json:"blurry,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -115,6 +121,20 @@ func (x *Frame) GetReview() *Review {
 		return x.Review
 	}
 	return nil
+}
+
+func (x *Frame) GetAngularRate() float32 {
+	if x != nil && x.AngularRate != nil {
+		return *x.AngularRate
+	}
+	return 0
+}
+
+func (x *Frame) GetBlurry() bool {
+	if x != nil {
+		return x.Blurry
+	}
+	return false
 }
 
 type GetClipRequest struct {
@@ -347,7 +367,7 @@ var File_krill_v1_clip_proto protoreflect.FileDescriptor
 
 const file_krill_v1_clip_proto_rawDesc = "" +
 	"\n" +
-	"\x13krill/v1/clip.proto\x12\bkrill.v1\x1a\x19krill/v1/annotation.proto\x1a\x15krill/v1/review.proto\x1a\x14krill/v1/video.proto\"\xcf\x01\n" +
+	"\x13krill/v1/clip.proto\x12\bkrill.v1\x1a\x19krill/v1/annotation.proto\x1a\x15krill/v1/review.proto\x1a\x14krill/v1/video.proto\"\xa0\x02\n" +
 	"\x05Frame\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05index\x18\x02 \x01(\x05R\x05index\x12!\n" +
@@ -355,7 +375,10 @@ const file_krill_v1_clip_proto_rawDesc = "" +
 	"\x03url\x18\x04 \x01(\tR\x03url\x12-\n" +
 	"\x06status\x18\x05 \x01(\x0e2\x15.krill.v1.FrameStatusR\x06status\x12\x12\n" +
 	"\x04gold\x18\x06 \x01(\bR\x04gold\x12(\n" +
-	"\x06review\x18\a \x01(\v2\x10.krill.v1.ReviewR\x06review\" \n" +
+	"\x06review\x18\a \x01(\v2\x10.krill.v1.ReviewR\x06review\x12&\n" +
+	"\fangular_rate\x18\b \x01(\x02H\x00R\vangularRate\x88\x01\x01\x12\x16\n" +
+	"\x06blurry\x18\t \x01(\bR\x06blurryB\x0f\n" +
+	"\r_angular_rate\" \n" +
 	"\x0eGetClipRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"\xe0\x02\n" +
 	"\x0fGetClipResponse\x12%\n" +
@@ -430,6 +453,7 @@ func file_krill_v1_clip_proto_init() {
 	file_krill_v1_annotation_proto_init()
 	file_krill_v1_review_proto_init()
 	file_krill_v1_video_proto_init()
+	file_krill_v1_clip_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

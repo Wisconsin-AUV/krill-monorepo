@@ -273,10 +273,11 @@ func depthInfos(ctx context.Context, videos []Video, open Opener) (map[int64]dep
 }
 
 // readHazeDepth is the item's frame's depth for water by depth, or nil when
-// its video has none, or too little of it is valid.
+// its video has none, too little of it is valid, or the item is a right eye,
+// which the left eye's depth doesn't line up with.
 func readHazeDepth(ctx context.Context, open Opener, infos map[int64]depth.Info, it Item) (*depthCodes, error) {
 	info, ok := infos[it.Frame.VideoID]
-	if !ok {
+	if !ok || it.Right {
 		return nil, nil
 	}
 	d, err := open(ctx, storage.DepthKey(it.Frame.VideoID, it.Frame.Idx))

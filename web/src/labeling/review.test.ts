@@ -73,4 +73,18 @@ describe('reviewTracks', () => {
     const last = box(3n, 0.1, 0.2, PROPOSED, false, AnnotationSource.YOLO)
     expect(reviewTracks(frames, byFrame(...early, last)).unconfirmed.has('9')).toBe(false)
   })
+
+  it('lists the proposals where the eyes disagree, by track', () => {
+    const disagree = (a: Annotation) => Object.assign(a, { eyesDisagree: true, drift: true })
+    const { eyes } = reviewTracks(
+      frames,
+      byFrame(
+        box(1n, 0.1, 0.2, VERIFIED),
+        disagree(box(2n, 0.11, 0.2, PROPOSED)),
+        disagree(box(3n, 0.5, 0.2, VERIFIED)),
+        disagree(box(4n, 0.51, 0.2, PROPOSED)),
+      ),
+    )
+    expect(eyes.get('9')?.map((e) => e.position)).toEqual([1, 3])
+  })
 })

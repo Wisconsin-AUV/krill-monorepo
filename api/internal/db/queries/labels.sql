@@ -28,14 +28,14 @@ ORDER BY lt.position, lt.id;
 SELECT * FROM label_types WHERE id = $1;
 
 -- name: CreateLabelType :one
-INSERT INTO label_types (name, title, color, description, guideline, attributes, oriented, keypoints, quads, keypoint_edges, size, position)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, (SELECT coalesce(max(position), -1) + 1 FROM label_types))
+INSERT INTO label_types (name, title, color, description, guideline, attributes, oriented, keypoints, quads, keypoint_edges, size, size_min, size_max, position)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, (SELECT coalesce(max(position), -1) + 1 FROM label_types))
 RETURNING *;
 
 -- name: UpdateLabelType :one
 UPDATE label_types
 SET name = $2, title = $3, color = $4, description = $5, guideline = $6, attributes = $7, oriented = $8,
-    keypoints = $9, quads = $10, keypoint_edges = $11, size = $12
+    keypoints = $9, quads = $10, keypoint_edges = $11, size = $12, size_min = $13, size_max = $14
 WHERE id = $1
 RETURNING *;
 
@@ -176,7 +176,7 @@ UPDATE gold_attempts g SET boxes = (
 WHERE g.boxes @> jsonb_build_array(jsonb_build_object('label_type_id', @source_id::bigint));
 
 -- name: ListUnrotatedBoxes :many
-SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, a.x, a.y, a.width, a.height, a.updated_at
+SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, a.x, a.y, a.width, a.height, a.updated_at
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN live_clips c ON c.id = t.clip_id
@@ -256,7 +256,7 @@ UPDATE gold_attempts g SET boxes = (
 WHERE g.boxes @> jsonb_build_array(jsonb_build_object('label_type_id', @label_type_id::bigint));
 
 -- name: ListUnposedBoxes :many
-SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, a.x, a.y, a.width, a.height, a.updated_at
+SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, a.x, a.y, a.width, a.height, a.updated_at
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN live_clips c ON c.id = t.clip_id

@@ -741,6 +741,38 @@ class ListModelTrialErrorsResponse(_message.Message):
     error_frames: int
     def __init__(self, frames: _Optional[_Iterable[_Union[ModelTrialFrame, _Mapping]]] = ..., total_frames: _Optional[int] = ..., error_frames: _Optional[int] = ...) -> None: ...
 
+class ModelTrialBand(_message.Message):
+    __slots__ = ("min_m", "max_m", "all", "classes")
+    MIN_M_FIELD_NUMBER: _ClassVar[int]
+    MAX_M_FIELD_NUMBER: _ClassVar[int]
+    ALL_FIELD_NUMBER: _ClassVar[int]
+    CLASSES_FIELD_NUMBER: _ClassVar[int]
+    min_m: float
+    max_m: float
+    all: ModelTrialClass
+    classes: _containers.RepeatedCompositeFieldContainer[ModelTrialClass]
+    def __init__(self, min_m: _Optional[float] = ..., max_m: _Optional[float] = ..., all: _Optional[_Union[ModelTrialClass, _Mapping]] = ..., classes: _Optional[_Iterable[_Union[ModelTrialClass, _Mapping]]] = ...) -> None: ...
+
+class ListModelTrialDistancesRequest(_message.Message):
+    __slots__ = ("training_run_id", "video_id")
+    TRAINING_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    VIDEO_ID_FIELD_NUMBER: _ClassVar[int]
+    training_run_id: int
+    video_id: int
+    def __init__(self, training_run_id: _Optional[int] = ..., video_id: _Optional[int] = ...) -> None: ...
+
+class ListModelTrialDistancesResponse(_message.Message):
+    __slots__ = ("bands", "min_confidence", "labeled_frames", "frames_without_depth")
+    BANDS_FIELD_NUMBER: _ClassVar[int]
+    MIN_CONFIDENCE_FIELD_NUMBER: _ClassVar[int]
+    LABELED_FRAMES_FIELD_NUMBER: _ClassVar[int]
+    FRAMES_WITHOUT_DEPTH_FIELD_NUMBER: _ClassVar[int]
+    bands: _containers.RepeatedCompositeFieldContainer[ModelTrialBand]
+    min_confidence: float
+    labeled_frames: int
+    frames_without_depth: int
+    def __init__(self, bands: _Optional[_Iterable[_Union[ModelTrialBand, _Mapping]]] = ..., min_confidence: _Optional[float] = ..., labeled_frames: _Optional[int] = ..., frames_without_depth: _Optional[int] = ...) -> None: ...
+
 class CreateModelUploadRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...

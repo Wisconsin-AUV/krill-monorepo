@@ -22,6 +22,8 @@ interface UIState {
   removeFlash: (id: string) => void
   displayCorrection: boolean
   toggleDisplayCorrection: () => void
+  showDistance: boolean
+  toggleShowDistance: () => void
 }
 
 export const useUIStore = create<UIState>()(
@@ -41,7 +43,12 @@ export const useUIStore = create<UIState>()(
       removeFlash: (id) => set((s) => ({ flashes: s.flashes.filter((f) => f.id !== id) })),
       displayCorrection: false,
       toggleDisplayCorrection: () => set((s) => ({ displayCorrection: !s.displayCorrection })),
+      showDistance: false,
+      toggleShowDistance: () => set((s) => ({ showDistance: !s.showDistance })),
     }),
-    { name: 'krill-ui', partialize: (s) => ({ displayCorrection: s.displayCorrection }) },
+    {
+      name: 'krill-ui',
+      partialize: (s) => ({ displayCorrection: s.displayCorrection, showDistance: s.showDistance }),
+    },
   ),
 )

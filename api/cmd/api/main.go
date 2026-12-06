@@ -29,6 +29,7 @@ import (
 	"github.com/wauv/krill/api/internal/audit"
 	"github.com/wauv/krill/api/internal/auth"
 	"github.com/wauv/krill/api/internal/backup"
+	"github.com/wauv/krill/api/internal/boxsize"
 	"github.com/wauv/krill/api/internal/camera"
 	"github.com/wauv/krill/api/internal/clip"
 	"github.com/wauv/krill/api/internal/compute"
@@ -156,6 +157,11 @@ func run(logHub *logs.Hub) error {
 	} else if n > 0 {
 		slog.Warn("marked interrupted ingests as failed", "count", n)
 	}
+	if n, err := db.New(pool).StopInterruptedRecorrections(ctx); err != nil {
+		return fmt.Errorf("stop interrupted re-corrections: %w", err)
+	} else if n > 0 {
+		slog.Warn("stopped interrupted re-corrections", "count", n)
+	}
 	if n, err := db.New(pool).FailInterruptedDatasets(ctx); err != nil {
 		return fmt.Errorf("fail interrupted exports: %w", err)
 	} else if n > 0 {
@@ -215,13 +221,16 @@ func run(logHub *logs.Hub) error {
 	depthAtIngest := func() bool { return workersEnabled(pool, live.Load().cfg.WorkerToken) }
 	workers := river.NewWorkers()
 	river.AddWorker(workers, ingest.NewWorker(pool, store, embedAtIngest, depthAtIngest))
-	river.AddWorker(workers, export.NewWorker(pool, store, version))
+	river.AddWorker(workers, ingest.NewRecorrectWorker(pool, store, embedAtIngest, depthAtIngest, annotation.MoveLabels))
+	river.AddWorker(workers, ingest.NewBlurWorker(pool, store))
+	river.AddWorker(workers, export.NewWorker(pool, store, version, tracker.NewStereo(pool, store, dispatcher)))
 	river.AddWorker(workers, distractor.NewWorker(pool, store))
 	river.AddWorker(workers, tracker.NewWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewExemplarWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewEmbedWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewOrientWorker(pool, store, dispatcher))
 	river.AddWorker(workers, tracker.NewDepthWorker(pool, store, dispatcher))
+	river.AddWorker(workers, boxsize.NewWorker(pool, store))
 	liveConfig := func() config.Config { return live.Load().cfg }
 	river.AddWorker(workers, storagescan.NewScanWorker(pool, store))
 	river.AddWorker(workers, storagescan.NewCleanupWorker(pool, store))
@@ -260,6 +269,7 @@ func run(logHub *logs.Hub) error {
 				return backup.ScheduleArgs{}, nil
 			}, &river.PeriodicJobOpts{RunOnStart: true}),
 			trash.AutoPurgeJob(),
+			ingest.BlurJob(),
 		}, pipeline.PeriodicJobs()...),
 	})
 	if err != nil {

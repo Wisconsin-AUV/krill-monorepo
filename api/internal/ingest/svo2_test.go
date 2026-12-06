@@ -165,6 +165,34 @@ func TestSVO2(t *testing.T) {
 		t.Errorf("at 5 fps: %g fps, %d left and %d right frames at %v, want %v", ext.fps, len(ext.files), len(ext.right), ext.timestamps, want)
 	}
 
+	left, right := t.TempDir(), t.TempDir()
+	recFrames, err := extractZEDFrames(context.Background(), src, rec, correction, 5, []int{1}, left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(recFrames, []int{3}) {
+		t.Errorf("frame 1 at 5 fps is recording frame %v, want 3", recFrames)
+	}
+	for _, c := range []struct{ got, want string }{
+		{filepath.Join(left, "000001.jpg"), ext.files[1]},
+		{filepath.Join(right, "000001.jpg"), ext.right[1]},
+	} {
+		got, err := os.ReadFile(c.got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.ReadFile(c.want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s differs from the import's %s", c.got, c.want)
+		}
+	}
+	if _, err := extractZEDFrames(context.Background(), src, rec, correction, 5, []int{2}, left, right); err == nil {
+		t.Error("extracted frame 2 of a 2-frame video")
+	}
+
 	var side zedSidecar
 	raw, err := json.Marshal(rec.sidecar())
 	if err != nil {

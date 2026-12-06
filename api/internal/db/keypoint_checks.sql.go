@@ -141,7 +141,7 @@ func (q *Queries) GetRunningKeypointCheckByJob(ctx context.Context, jobID int64)
 
 const listHandPosedBoxes = `-- name: ListHandPosedBoxes :many
 SELECT
-    a.id, a.frame_id, f.idx AS frame_idx, f.video_id, c.id AS clip_id, a.x, a.y, a.width, a.height, a.updated_at,
+    a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, c.id AS clip_id, a.x, a.y, a.width, a.height, a.updated_at,
     a.keypoints, v.width AS video_width, v.height AS video_height
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
@@ -158,6 +158,7 @@ type ListHandPosedBoxesRow struct {
 	FrameID     int64              `json:"frame_id"`
 	FrameIdx    int32              `json:"frame_idx"`
 	VideoID     int64              `json:"video_id"`
+	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
 	ClipID      int64              `json:"clip_id"`
 	X           float64            `json:"x"`
 	Y           float64            `json:"y"`
@@ -184,6 +185,7 @@ func (q *Queries) ListHandPosedBoxes(ctx context.Context, labelTypeID int64) ([]
 			&i.FrameID,
 			&i.FrameIdx,
 			&i.VideoID,
+			&i.TimestampNs,
 			&i.ClipID,
 			&i.X,
 			&i.Y,
@@ -271,7 +273,7 @@ func (q *Queries) ListHandPosedTrackBoxes(ctx context.Context, labelTypeID int64
 
 const listKeypointCheckTypes = `-- name: ListKeypointCheckTypes :many
 SELECT
-    lt.id, lt.name, lt.color, lt.description, lt.position, lt.attributes, lt.created_at, lt.title, lt.guideline, lt.oriented, lt.reference_key, lt.keypoints, lt.quads, lt.keypoint_edges, lt.size,
+    lt.id, lt.name, lt.color, lt.description, lt.position, lt.attributes, lt.created_at, lt.title, lt.guideline, lt.oriented, lt.reference_key, lt.keypoints, lt.quads, lt.keypoint_edges, lt.size, lt.size_min, lt.size_max,
     posed.box_count::int AS posed_box_count,
     posed.track_count::int AS posed_track_count
 FROM label_types lt
@@ -325,6 +327,8 @@ func (q *Queries) ListKeypointCheckTypes(ctx context.Context) ([]ListKeypointChe
 			&i.LabelType.Quads,
 			&i.LabelType.KeypointEdges,
 			&i.LabelType.Size,
+			&i.LabelType.SizeMin,
+			&i.LabelType.SizeMax,
 			&i.PosedBoxCount,
 			&i.PosedTrackCount,
 		); err != nil {

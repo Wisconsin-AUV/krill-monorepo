@@ -44,7 +44,7 @@ WHERE a.frame_id = $3
     AND a.status <> 'rejected'
     AND (cardinality($4::bigint[]) = 0 OR a.track_id = ANY($4::bigint[]))
 ON CONFLICT (track_id, frame_id) DO NOTHING
-RETURNING id, track_id, frame_id, x, y, width, height, source, status, model_version, created_at, updated_at, created_by, updated_by, drift, confidence, corners, keypoints
+RETURNING id, track_id, frame_id, x, y, width, height, source, status, model_version, created_at, updated_at, created_by, updated_by, drift, confidence, corners, keypoints, eye_masks, eye_keypoints
 `
 
 type CopyAnnotationsParams struct {
@@ -87,6 +87,8 @@ func (q *Queries) CopyAnnotations(ctx context.Context, arg CopyAnnotationsParams
 			&i.Confidence,
 			&i.Corners,
 			&i.Keypoints,
+			&i.EyeMasks,
+			&i.EyeKeypoints,
 		); err != nil {
 			return nil, err
 		}
@@ -183,12 +185,15 @@ func (q *Queries) DeleteTrack(ctx context.Context, id int64) (int64, error) {
 }
 
 const getFrame = `-- name: GetFrame :one
-SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status, f.status_by, f.status_at, f.timestamp_ns FROM frames f
+SELECT f.id, f.video_id, f.clip_id, f.idx, f.phash, f.status, f.status_by, f.status_at, f.timestamp_ns, f.angular_rate, f.blurry FROM frames f
 JOIN clips c ON c.id = f.clip_id
 JOIN videos v ON v.id = c.video_id
-WHERE f.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL
+WHERE f.id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL AND v.status = 'ready'
 `
 
+// Only frames that can be labeled: not in the trash, and not about to be
+// replaced, so a box is never placed on a frame whose picture changes under
+// it.
 func (q *Queries) GetFrame(ctx context.Context, id int64) (Frame, error) {
 	row := q.db.QueryRow(ctx, getFrame, id)
 	var i Frame
@@ -202,6 +207,8 @@ func (q *Queries) GetFrame(ctx context.Context, id int64) (Frame, error) {
 		&i.StatusBy,
 		&i.StatusAt,
 		&i.TimestampNs,
+		&i.AngularRate,
+		&i.Blurry,
 	)
 	return i, err
 }
@@ -229,7 +236,7 @@ func (q *Queries) GetTrack(ctx context.Context, id int64) (Track, error) {
 }
 
 const listClipAnnotations = `-- name: ListClipAnnotations :many
-SELECT a.id, a.track_id, a.frame_id, a.x, a.y, a.width, a.height, a.source, a.status, a.model_version, a.created_at, a.updated_at, a.created_by, a.updated_by, a.drift, a.confidence, a.corners, a.keypoints, lt.oriented, jsonb_array_length(lt.keypoints)::int AS keypoint_count
+SELECT a.id, a.track_id, a.frame_id, a.x, a.y, a.width, a.height, a.source, a.status, a.model_version, a.created_at, a.updated_at, a.created_by, a.updated_by, a.drift, a.confidence, a.corners, a.keypoints, a.eye_masks, a.eye_keypoints, lt.oriented, jsonb_array_length(lt.keypoints)::int AS keypoint_count
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN label_types lt ON lt.id = t.label_type_id
@@ -271,6 +278,8 @@ func (q *Queries) ListClipAnnotations(ctx context.Context, clipID int64) ([]List
 			&i.Annotation.Confidence,
 			&i.Annotation.Corners,
 			&i.Annotation.Keypoints,
+			&i.Annotation.EyeMasks,
+			&i.Annotation.EyeKeypoints,
 			&i.Oriented,
 			&i.KeypointCount,
 		); err != nil {
@@ -436,7 +445,7 @@ UPDATE frames SET
     END
 WHERE frames.id = $3
     AND frames.clip_id IN (SELECT lc.id FROM live_clips lc)
-RETURNING status, clip_id
+RETURNING status, clip_id, video_id
 `
 
 type SetFrameStatusParams struct {
@@ -446,15 +455,16 @@ type SetFrameStatusParams struct {
 }
 
 type SetFrameStatusRow struct {
-	Status string `json:"status"`
-	ClipID int64  `json:"clip_id"`
+	Status  string `json:"status"`
+	ClipID  int64  `json:"clip_id"`
+	VideoID int64  `json:"video_id"`
 }
 
 // Credit stays with whoever first set the current status.
 func (q *Queries) SetFrameStatus(ctx context.Context, arg SetFrameStatusParams) (SetFrameStatusRow, error) {
 	row := q.db.QueryRow(ctx, setFrameStatus, arg.Status, arg.UserID, arg.ID)
 	var i SetFrameStatusRow
-	err := row.Scan(&i.Status, &i.ClipID)
+	err := row.Scan(&i.Status, &i.ClipID, &i.VideoID)
 	return i, err
 }
 
@@ -508,7 +518,7 @@ ON CONFLICT (track_id, frame_id) DO UPDATE SET
     drift = CASE WHEN annotations.drift = 'flagged' THEN 'reviewed' ELSE annotations.drift END,
     updated_by = excluded.updated_by,
     updated_at = now()
-RETURNING id, track_id, frame_id, x, y, width, height, source, status, model_version, created_at, updated_at, created_by, updated_by, drift, confidence, corners, keypoints
+RETURNING id, track_id, frame_id, x, y, width, height, source, status, model_version, created_at, updated_at, created_by, updated_by, drift, confidence, corners, keypoints, eye_masks, eye_keypoints
 `
 
 type UpsertAnnotationParams struct {
@@ -555,6 +565,8 @@ func (q *Queries) UpsertAnnotation(ctx context.Context, arg UpsertAnnotationPara
 		&i.Confidence,
 		&i.Corners,
 		&i.Keypoints,
+		&i.EyeMasks,
+		&i.EyeKeypoints,
 	)
 	return i, err
 }

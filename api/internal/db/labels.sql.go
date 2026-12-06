@@ -140,9 +140,9 @@ func (q *Queries) CreateLabelExample(ctx context.Context, arg CreateLabelExample
 }
 
 const createLabelType = `-- name: CreateLabelType :one
-INSERT INTO label_types (name, title, color, description, guideline, attributes, oriented, keypoints, quads, keypoint_edges, size, position)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, (SELECT coalesce(max(position), -1) + 1 FROM label_types))
-RETURNING id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size
+INSERT INTO label_types (name, title, color, description, guideline, attributes, oriented, keypoints, quads, keypoint_edges, size, size_min, size_max, position)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, (SELECT coalesce(max(position), -1) + 1 FROM label_types))
+RETURNING id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size, size_min, size_max
 `
 
 type CreateLabelTypeParams struct {
@@ -157,6 +157,8 @@ type CreateLabelTypeParams struct {
 	Quads         []byte        `json:"quads"`
 	KeypointEdges []byte        `json:"keypoint_edges"`
 	Size          pgtype.Float8 `json:"size"`
+	SizeMin       pgtype.Float8 `json:"size_min"`
+	SizeMax       pgtype.Float8 `json:"size_max"`
 }
 
 func (q *Queries) CreateLabelType(ctx context.Context, arg CreateLabelTypeParams) (LabelType, error) {
@@ -172,6 +174,8 @@ func (q *Queries) CreateLabelType(ctx context.Context, arg CreateLabelTypeParams
 		arg.Quads,
 		arg.KeypointEdges,
 		arg.Size,
+		arg.SizeMin,
+		arg.SizeMax,
 	)
 	var i LabelType
 	err := row.Scan(
@@ -190,6 +194,8 @@ func (q *Queries) CreateLabelType(ctx context.Context, arg CreateLabelTypeParams
 		&i.Quads,
 		&i.KeypointEdges,
 		&i.Size,
+		&i.SizeMin,
+		&i.SizeMax,
 	)
 	return i, err
 }
@@ -225,7 +231,7 @@ func (q *Queries) DeleteLabelType(ctx context.Context, id int64) (int64, error) 
 }
 
 const getLabelType = `-- name: GetLabelType :one
-SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size FROM label_types WHERE id = $1
+SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size, size_min, size_max FROM label_types WHERE id = $1
 `
 
 func (q *Queries) GetLabelType(ctx context.Context, id int64) (LabelType, error) {
@@ -247,6 +253,8 @@ func (q *Queries) GetLabelType(ctx context.Context, id int64) (LabelType, error)
 		&i.Quads,
 		&i.KeypointEdges,
 		&i.Size,
+		&i.SizeMin,
+		&i.SizeMax,
 	)
 	return i, err
 }
@@ -343,7 +351,7 @@ func (q *Queries) ListLabelExamples(ctx context.Context) ([]LabelExample, error)
 
 const listLabelTypes = `-- name: ListLabelTypes :many
 SELECT
-    lt.id, lt.name, lt.color, lt.description, lt.position, lt.attributes, lt.created_at, lt.title, lt.guideline, lt.oriented, lt.reference_key, lt.keypoints, lt.quads, lt.keypoint_edges, lt.size,
+    lt.id, lt.name, lt.color, lt.description, lt.position, lt.attributes, lt.created_at, lt.title, lt.guideline, lt.oriented, lt.reference_key, lt.keypoints, lt.quads, lt.keypoint_edges, lt.size, lt.size_min, lt.size_max,
     (
         SELECT count(*) FROM tracks t JOIN live_clips c ON c.id = t.clip_id
         WHERE t.label_type_id = lt.id
@@ -402,6 +410,8 @@ func (q *Queries) ListLabelTypes(ctx context.Context) ([]ListLabelTypesRow, erro
 			&i.LabelType.Quads,
 			&i.LabelType.KeypointEdges,
 			&i.LabelType.Size,
+			&i.LabelType.SizeMin,
+			&i.LabelType.SizeMax,
 			&i.TrackCount,
 			&i.BoxCount,
 			&i.UnrotatedBoxCount,
@@ -419,7 +429,7 @@ func (q *Queries) ListLabelTypes(ctx context.Context) ([]ListLabelTypesRow, erro
 }
 
 const listUnposedBoxes = `-- name: ListUnposedBoxes :many
-SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, a.x, a.y, a.width, a.height, a.updated_at
+SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, a.x, a.y, a.width, a.height, a.updated_at
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN live_clips c ON c.id = t.clip_id
@@ -430,15 +440,16 @@ ORDER BY f.video_id, f.idx, a.id
 `
 
 type ListUnposedBoxesRow struct {
-	ID        int64              `json:"id"`
-	FrameID   int64              `json:"frame_id"`
-	FrameIdx  int32              `json:"frame_idx"`
-	VideoID   int64              `json:"video_id"`
-	X         float64            `json:"x"`
-	Y         float64            `json:"y"`
-	Width     float64            `json:"width"`
-	Height    float64            `json:"height"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID          int64              `json:"id"`
+	FrameID     int64              `json:"frame_id"`
+	FrameIdx    int32              `json:"frame_idx"`
+	VideoID     int64              `json:"video_id"`
+	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
+	X           float64            `json:"x"`
+	Y           float64            `json:"y"`
+	Width       float64            `json:"width"`
+	Height      float64            `json:"height"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 func (q *Queries) ListUnposedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnposedBoxesRow, error) {
@@ -455,6 +466,7 @@ func (q *Queries) ListUnposedBoxes(ctx context.Context, labelTypeID int64) ([]Li
 			&i.FrameID,
 			&i.FrameIdx,
 			&i.VideoID,
+			&i.TimestampNs,
 			&i.X,
 			&i.Y,
 			&i.Width,
@@ -472,7 +484,7 @@ func (q *Queries) ListUnposedBoxes(ctx context.Context, labelTypeID int64) ([]Li
 }
 
 const listUnrotatedBoxes = `-- name: ListUnrotatedBoxes :many
-SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, a.x, a.y, a.width, a.height, a.updated_at
+SELECT a.id, a.frame_id, f.idx AS frame_idx, f.video_id, f.timestamp_ns, a.x, a.y, a.width, a.height, a.updated_at
 FROM annotations a
 JOIN tracks t ON t.id = a.track_id
 JOIN live_clips c ON c.id = t.clip_id
@@ -483,15 +495,16 @@ ORDER BY f.video_id, f.idx, a.id
 `
 
 type ListUnrotatedBoxesRow struct {
-	ID        int64              `json:"id"`
-	FrameID   int64              `json:"frame_id"`
-	FrameIdx  int32              `json:"frame_idx"`
-	VideoID   int64              `json:"video_id"`
-	X         float64            `json:"x"`
-	Y         float64            `json:"y"`
-	Width     float64            `json:"width"`
-	Height    float64            `json:"height"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID          int64              `json:"id"`
+	FrameID     int64              `json:"frame_id"`
+	FrameIdx    int32              `json:"frame_idx"`
+	VideoID     int64              `json:"video_id"`
+	TimestampNs pgtype.Int8        `json:"timestamp_ns"`
+	X           float64            `json:"x"`
+	Y           float64            `json:"y"`
+	Width       float64            `json:"width"`
+	Height      float64            `json:"height"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 func (q *Queries) ListUnrotatedBoxes(ctx context.Context, labelTypeID int64) ([]ListUnrotatedBoxesRow, error) {
@@ -508,6 +521,7 @@ func (q *Queries) ListUnrotatedBoxes(ctx context.Context, labelTypeID int64) ([]
 			&i.FrameID,
 			&i.FrameIdx,
 			&i.VideoID,
+			&i.TimestampNs,
 			&i.X,
 			&i.Y,
 			&i.Width,
@@ -525,7 +539,7 @@ func (q *Queries) ListUnrotatedBoxes(ctx context.Context, labelTypeID int64) ([]
 }
 
 const lockLabelTypes = `-- name: LockLabelTypes :many
-SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size FROM label_types WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE
+SELECT id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size, size_min, size_max FROM label_types WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE
 `
 
 func (q *Queries) LockLabelTypes(ctx context.Context, ids []int64) ([]LabelType, error) {
@@ -553,6 +567,8 @@ func (q *Queries) LockLabelTypes(ctx context.Context, ids []int64) ([]LabelType,
 			&i.Quads,
 			&i.KeypointEdges,
 			&i.Size,
+			&i.SizeMin,
+			&i.SizeMax,
 		); err != nil {
 			return nil, err
 		}
@@ -821,9 +837,9 @@ func (q *Queries) SetLabelTypePosition(ctx context.Context, arg SetLabelTypePosi
 const updateLabelType = `-- name: UpdateLabelType :one
 UPDATE label_types
 SET name = $2, title = $3, color = $4, description = $5, guideline = $6, attributes = $7, oriented = $8,
-    keypoints = $9, quads = $10, keypoint_edges = $11, size = $12
+    keypoints = $9, quads = $10, keypoint_edges = $11, size = $12, size_min = $13, size_max = $14
 WHERE id = $1
-RETURNING id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size
+RETURNING id, name, color, description, position, attributes, created_at, title, guideline, oriented, reference_key, keypoints, quads, keypoint_edges, size, size_min, size_max
 `
 
 type UpdateLabelTypeParams struct {
@@ -839,6 +855,8 @@ type UpdateLabelTypeParams struct {
 	Quads         []byte        `json:"quads"`
 	KeypointEdges []byte        `json:"keypoint_edges"`
 	Size          pgtype.Float8 `json:"size"`
+	SizeMin       pgtype.Float8 `json:"size_min"`
+	SizeMax       pgtype.Float8 `json:"size_max"`
 }
 
 func (q *Queries) UpdateLabelType(ctx context.Context, arg UpdateLabelTypeParams) (LabelType, error) {
@@ -855,6 +873,8 @@ func (q *Queries) UpdateLabelType(ctx context.Context, arg UpdateLabelTypeParams
 		arg.Quads,
 		arg.KeypointEdges,
 		arg.Size,
+		arg.SizeMin,
+		arg.SizeMax,
 	)
 	var i LabelType
 	err := row.Scan(
@@ -873,6 +893,8 @@ func (q *Queries) UpdateLabelType(ctx context.Context, arg UpdateLabelTypeParams
 		&i.Quads,
 		&i.KeypointEdges,
 		&i.Size,
+		&i.SizeMin,
+		&i.SizeMax,
 	)
 	return i, err
 }
