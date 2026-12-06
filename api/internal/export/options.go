@@ -62,6 +62,7 @@ var waterFields = []waterField{
 	{"water distance min", func(a *krillv1.Augmentation) **float64 { return &a.WaterDistanceMin }, func(w *waterModel) *float64 { return &w.distance[0] }, 0, maxWaterDistance},
 	{"water distance max", func(a *krillv1.Augmentation) **float64 { return &a.WaterDistanceMax }, func(w *waterModel) *float64 { return &w.distance[1] }, 0, maxWaterDistance},
 	{"water farther max", func(a *krillv1.Augmentation) **float64 { return &a.WaterFartherMax }, func(w *waterModel) *float64 { return &w.farther }, 0, maxWaterFarther},
+	{"water by depth", func(a *krillv1.Augmentation) **float64 { return &a.WaterByDepth }, func(w *waterModel) *float64 { return &w.byDepth }, 0, 1},
 }
 
 // fillWater sets each water field a leaves unset to our pool's constant.

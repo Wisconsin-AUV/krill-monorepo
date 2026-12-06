@@ -109,6 +109,9 @@ type Plan struct {
 	Distractors []string
 	// Videos are those the items come from.
 	Videos []Video
+	// Depth writes each train image's depth beside it, where its video has
+	// depth, for the underwater augmentation in training.
+	Depth bool
 }
 
 type videoPlan struct {

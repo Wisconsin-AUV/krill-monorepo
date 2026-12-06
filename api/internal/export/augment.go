@@ -14,12 +14,14 @@ import (
 
 // waterModel holds the underwater model's constants in RGB order, the
 // reverse of Augmentation's and water.py's BGR, the range d is drawn from,
-// and the most an object of known size is shown farther away, 0 for d drawn
-// over the range alone.
+// the most an object of known size is shown farther away, 0 for d drawn
+// over the range alone, and the probability that a frame with depth gets
+// its water by each pixel's own distance.
 type waterModel struct {
 	attenuation, backscatter, veilingLight [3]float64
 	distance                               [2]float64
 	farther                                float64
+	byDepth                                float64
 }
 
 // Krill's own effects match the worker's augment.py, which trains with them.
@@ -31,6 +33,7 @@ var poolWater = waterModel{
 	veilingLight: [3]float64{0.0, 0.08, 0.40},
 	distance:     [2]float64{0.0, 5.0},
 	farther:      3.0,
+	byDepth:      1.0,
 }
 
 // waterOf is a's water model, taking poolWater's constant for each field a
@@ -167,7 +170,8 @@ func fromAugBoxes(bs []augBox, oriented bool) []ItemBox {
 // flipIdx when the image is mirrored left to right.
 // distractor returns an image to paste the objects onto, or nil when there
 // are none. sight tells how far away the frame's objects are, for the water
-// added to it.
+// added to it. Pasting drops the frame's depth, which the distractor doesn't
+// share.
 func Augment(img *image.RGBA, boxes []ItemBox, sight Sight, oriented bool, flipIdx []int, a *krillv1.Augmentation, r *rand.Rand,
 	distractor func(*rand.Rand) *image.RGBA,
 ) (*image.RGBA, []ItemBox) {
@@ -175,6 +179,7 @@ func Augment(img *image.RGBA, boxes []ItemBox, sight Sight, oriented bool, flipI
 	if distractor != nil && r.Float64() < float64(a.GetDistractors()) {
 		if d := distractor(r); d != nil {
 			img, bs = pasteObjects(img, bs, d, r, oriented)
+			sight.Depth = nil
 		}
 	}
 	near := sight.nearest(bs, img.Rect.Dx(), img.Rect.Dy())
@@ -190,7 +195,11 @@ func Augment(img *image.RGBA, boxes []ItemBox, sight Sight, oriented bool, flipI
 	}
 	if r.Float64() < float64(a.GetUnderwater()) {
 		w := waterOf(a)
-		throughWater(img, w.depth(r, near, zoom), w)
+		if sight.Depth != nil && w.farther > 0 && r.Float64() < w.byDepth {
+			throughWaterByDepth(img, sight.Depth, uniform(r, 1, w.farther), zoom, w)
+		} else {
+			throughWater(img, w.depth(r, near, zoom), w)
+		}
 	}
 	if r.Float64() < float64(a.GetShadows()) {
 		shadows(img, r)
@@ -428,6 +437,10 @@ func applyLUT(img *image.RGBA, lut *[3][256]uint8) {
 // it applies between decoding sRGB and encoding it again. Frames are already
 // underwater, so d only adds to what they show.
 func throughWater(img *image.RGBA, d float64, w waterModel) {
+	applyLUT(img, waterLUT(d, w))
+}
+
+func waterLUT(d float64, w waterModel) *[3][256]uint8 {
 	var lut [3][256]uint8
 	for c := range 3 {
 		kept := math.Exp(-w.attenuation[c] * d)
@@ -436,7 +449,7 @@ func throughWater(img *image.RGBA, d float64, w waterModel) {
 			lut[c][v] = clampByte(math.Floor(encodeSRGB(decodeSRGB(float64(v)/255)*kept+haze)*255 + 0.5))
 		}
 	}
-	applyLUT(img, &lut)
+	return &lut
 }
 
 // decodeSRGB turns an sRGB value from 0 to 1 into linear light.

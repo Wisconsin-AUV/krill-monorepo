@@ -94,6 +94,8 @@ func TestNormalizeAugmentationRejectsImpossibleWater(t *testing.T) {
 		{WaterDistanceMin: proto.Float64(6)},
 		{WaterFartherMax: proto.Float64(0.5)},
 		{WaterFartherMax: proto.Float64(maxWaterFarther + 1)},
+		{WaterByDepth: proto.Float64(1.5)},
+		{WaterByDepth: proto.Float64(-0.1)},
 	} {
 		if _, err := NormalizeAugmentation(a); err == nil {
 			t.Errorf("accepted %v", a)
