@@ -32,6 +32,10 @@ INVALID_HOUSING = 2
 INVALID_LOW_CONFIDENCE = 4
 # No disparity, or one too small for the depth to fit in 16 bits.
 INVALID_NO_MATCH = 8
+# With a Stabilizer: the pixel's disparity hasn't held for min_hits frames.
+# Junk on featureless water and surface reflections jumps around from frame
+# to frame; the floor and props stay put.
+INVALID_UNSTABLE = 16
 
 MAX_DEPTH_MM = 65535
 
@@ -65,6 +69,100 @@ Flags = npt.NDArray[np.uint8]
 Image = npt.NDArray[np.uint8]
 
 
+@dataclass(frozen=True)
+class Stabilization:
+    """How a Stabilizer fuses depth over a video's frames."""
+
+    # A frame's disparity agrees with the fused one within this share, or
+    # within tolerance_px frame pixels, whichever is more. Far away, the
+    # matcher's subpixel noise is more than any share worth using.
+    tolerance: float = 0.1
+    tolerance_px: float = 0.0
+    # Frames of agreement before a pixel's depth is valid. Fitted on the gate
+    # clip with Settings.min_confidence 0: the history filters what the WLS
+    # confidence cut otherwise would.
+    min_hits: int = 2
+    # The fused disparity averages at most this many frames, so it can follow
+    # slow changes.
+    max_weight: int = 8
+    # A valid pixel the matcher loses keeps its fused depth this many frames.
+    max_age: int = 4
+    # Average agreeing frames' disparities. Off, a matched pixel shows this
+    # frame's disparity and the history only decides whether it's valid: no
+    # lag when the camera moves toward or away from what it sees, which a 2D
+    # flow warp can't follow.
+    blend: bool = True
+
+
+class Stabilizer:
+    """Fuses each frame's disparity with the last frames', which optical flow
+    between the left images carries into the current frame. Feed it a video's
+    frames in order through compute(..., stabilizer=)."""
+
+    def __init__(self, settings: Stabilization | None = None) -> None:
+        self.s = settings or Stabilization()
+        self.flow = cv2.DISOpticalFlow.create(cv2.DISOPTICAL_FLOW_PRESET_FAST)
+        self.gray: Image | None = None
+        self.disparity: npt.NDArray[np.float32] = np.zeros((0, 0), np.float32)
+        self.weight: npt.NDArray[np.float32] = np.zeros((0, 0), np.float32)
+        self.hits: npt.NDArray[np.float32] = np.zeros((0, 0), np.float32)
+        self.age: npt.NDArray[np.float32] = np.zeros((0, 0), np.float32)
+
+    def update(
+        self, gray: Image, disparity: npt.NDArray[np.float32], seen: npt.NDArray[np.bool_]
+    ) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.bool_], npt.NDArray[np.bool_]]:
+        """The fused disparity, where it's valid, and where it was carried over
+        from earlier frames without a match in this one. seen is where this
+        frame's disparity counts."""
+        s = self.s
+        h, w = gray.shape
+        if self.gray is None or self.gray.shape != gray.shape:
+            prev_d = np.zeros((h, w), np.float32)
+            prev_w = prev_h = prev_a = np.zeros((h, w), np.float32)
+        else:
+            # Where each pixel of this frame was in the last one.
+            flow = self.flow.calc(gray, self.gray, np.zeros((h, w, 2), np.float32))
+            xs, ys = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+            mx, my = xs + flow[..., 0], ys + flow[..., 1]
+
+            def warp(a: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
+                return np.asarray(
+                    cv2.remap(a, mx, my, cv2.INTER_NEAREST, borderValue=0), np.float32
+                )
+
+            prev_d, prev_w, prev_h, prev_a = (
+                warp(a) for a in (self.disparity, self.weight, self.hits, self.age)
+            )
+        known = prev_w > 0
+        agree = (
+            seen
+            & known
+            & (np.abs(disparity - prev_d) <= np.maximum(s.tolerance * prev_d, s.tolerance_px))
+        )
+        # A frame that disagrees starts the pixel over, so something new in
+        # view (a prop the camera turns to) isn't held back by what was there.
+        fresh = seen & ~agree
+        lost = ~seen & known & (prev_a < s.max_age)
+
+        d = np.zeros((h, w), np.float32)
+        wt = np.zeros((h, w), np.float32)
+        hits = np.zeros((h, w), np.float32)
+        age = np.zeros((h, w), np.float32)
+        d[agree] = (
+            (prev_d[agree] * prev_w[agree] + disparity[agree]) / (prev_w[agree] + 1)
+            if s.blend
+            else disparity[agree]
+        )
+        wt[agree] = np.minimum(prev_w[agree] + 1, s.max_weight)
+        hits[agree] = prev_h[agree] + 1
+        d[lost], hits[lost], wt[lost] = prev_d[lost], prev_h[lost], prev_w[lost]
+        age[lost] = prev_a[lost] + 1
+        d[fresh], wt[fresh], hits[fresh] = disparity[fresh], 1, 1
+
+        self.gray, self.disparity, self.weight, self.hits, self.age = gray, d, wt, hits, age
+        return d, (wt > 0) & (hits >= s.min_hits), lost
+
+
 def size(width: int, height: int, scale: float) -> tuple[int, int]:
     """The depth image's size for frames of width x height."""
     return int(width * scale), int(height * scale)
@@ -78,12 +176,14 @@ def compute(
     settings: Settings,
     housing_left: Image | None = None,
     housing_right: Image | None = None,
+    stabilizer: Stabilizer | None = None,
 ) -> tuple[DepthMm, Flags, npt.NDArray[np.float32]]:
     """Depth in millimetres, why each pixel is invalid, and the WLS confidence,
     for a rectified pair of BGR frames.
 
     focal_length is in frame pixels. The housing masks are frame-sized and
-    nonzero where the housing covers that eye.
+    nonzero where the housing covers that eye. With a stabilizer, the depth is
+    fused with the frames it was given before.
     """
     s = settings
     h, w = left.shape[:2]
@@ -126,6 +226,15 @@ def compute(
         flags[_shrink(housing_left, dw, dh)] |= INVALID_HOUSING
     if housing_right is not None:
         flags[_seen_in(_shrink(housing_right, dw, dh), disparity * s.scale)] |= INVALID_HOUSING
+    if stabilizer is not None:
+        fixed = (flags & (INVALID_STRIP | INVALID_HOUSING)) != 0
+        disparity, stable, carried = stabilizer.update(
+            np.asarray(gray_l, np.uint8), disparity, flags == 0
+        )
+        # Matching flags only hold where this frame's match is what's shown.
+        flags[carried] &= np.uint8(0xFF ^ (INVALID_LOW_CONFIDENCE | INVALID_NO_MATCH))
+        flags[~stable & ~fixed & (flags == 0)] |= INVALID_UNSTABLE
+        flags[~(disparity > min_disparity) & ~fixed & (flags == 0)] |= INVALID_NO_MATCH
 
     depth = np.zeros((dh, dw), np.uint16)
     valid = flags == 0

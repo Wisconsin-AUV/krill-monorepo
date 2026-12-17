@@ -50,6 +50,33 @@ def test_depth_of_a_wall() -> None:
     assert abs(float(np.median(mm[valid])) - want) < 0.02 * want
 
 
+def test_stabilizer_waits_for_agreeing_frames() -> None:
+    left, right = pair()
+    s = depth.Settings()
+    stab = depth.Stabilizer(depth.Stabilization(min_hits=3))
+    first = [depth.compute(left, right, F, B, s, stabilizer=stab)[1] for _ in range(3)]
+    inner = (slice(None), slice(s.num_disparities, None))
+    assert (first[0][inner] & depth.INVALID_UNSTABLE).mean() > 0.9
+    assert (first[2][inner] == 0).mean() > 0.9
+    mm = depth.compute(left, right, F, B, s, stabilizer=stab)[0]
+    want = F * B * 1000 / SHIFT
+    assert abs(float(np.median(mm[mm > 0])) - want) < 0.02 * want
+
+
+def test_stabilizer_keeps_depth_through_a_lost_frame() -> None:
+    left, right = pair()
+    s = depth.Settings()
+    stab = depth.Stabilizer(depth.Stabilization(min_hits=2, max_age=1))
+    for _ in range(2):
+        depth.compute(left, right, F, B, s, stabilizer=stab)
+    blank = np.full_like(right, 128)
+    inner = (slice(None), slice(s.num_disparities, None))
+    _, flags, _ = depth.compute(left, blank, F, B, s, stabilizer=stab)
+    assert (flags[inner] == 0).mean() > 0.9
+    _, flags, _ = depth.compute(left, blank, F, B, s, stabilizer=stab)
+    assert (flags[inner] == 0).mean() < 0.1
+
+
 def test_unmatched_band_is_invalid_not_filled() -> None:
     left, right = pair(unmatched=(380, 520))
     _, flags, _ = depth.compute(left, right, F, B, depth.Settings())
