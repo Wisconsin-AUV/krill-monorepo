@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 from krill.v1 import annotation_pb2, pipeline_pb2, pipeline_worker_pb2, worker_pb2
 
-from krill_worker import __version__, depth, right_eye
+from krill_worker import __version__, depth, neural_depth, right_eye
 from krill_worker.api import Api, ApiError
 from krill_worker.frames import decode_frame, decode_full, fetch, prefetch, upload
 from krill_worker.geometry import to_proto
@@ -567,12 +567,35 @@ def run_embed(
     )
 
 
+def depth_matcher() -> neural_depth.Matcher | None:
+    """The learned matcher depth tasks use when KRILL_DEPTH_MATCHER is
+    "neural", loaded on the first one; None for "sgbm", the default."""
+    global _depth_matcher
+    name = os.environ.get("KRILL_DEPTH_MATCHER", "sgbm").strip().lower()
+    if name in ("", "sgbm"):
+        return None
+    if name != "neural":
+        raise ValueError(f"KRILL_DEPTH_MATCHER is {name!r}: it takes sgbm or neural")
+    if _depth_matcher is None:
+        try:
+            _depth_matcher = neural_depth.NeuralMatcher()
+        except Exception as e:
+            raise ModelLoadError(neural_depth.NeuralMatcher.model_id, e) from e
+        log.info("neural depth on %s: %s", _depth_matcher.device, _depth_matcher.model_id)
+    return _depth_matcher
+
+
+_depth_matcher: neural_depth.NeuralMatcher | None = None
+
+
 def run_depth(
     api: Api,
     task: worker_pb2.DepthTask,
     put: Callable[[str, bytes, str], None] = upload,
     cancelled: Callable[[], bool] = never,
+    matcher: neural_depth.Matcher | None = None,
 ) -> None:
+    """Depth for the task's frames, from SGBM or from matcher when given."""
     start = time.monotonic()
     s = task.settings
     settings = depth.Settings(
@@ -594,15 +617,27 @@ def run_depth(
         for f, (left, right) in zip(task.frames, pairs, strict=True):
             if cancelled():
                 raise TaskCancelledError
-            mm, flags, _ = depth.compute(
-                left,
-                right,
-                task.focal_length,
-                task.baseline_m,
-                settings,
-                housing_left,
-                housing_right,
-            )
+            if matcher is None:
+                mm, flags, _ = depth.compute(
+                    left,
+                    right,
+                    task.focal_length,
+                    task.baseline_m,
+                    settings,
+                    housing_left,
+                    housing_right,
+                )
+            else:
+                mm, flags = neural_depth.compute(
+                    left,
+                    right,
+                    task.focal_length,
+                    task.baseline_m,
+                    settings,
+                    matcher,
+                    housing_left,
+                    housing_right,
+                )
             valid += float((flags == 0).mean())
             depth_png, mask_png = depth.encode(mm, flags)
             pending.append(uploads.submit(put, f.depth_upload_url, depth_png, "image/png"))
@@ -699,7 +734,7 @@ def serve(
             elif kind == "inspect":
                 run_inspect(api, res.inspect)
             elif kind == "depth":
-                run_depth(api, res.depth, cancelled=heartbeat.cancelled)
+                run_depth(api, res.depth, cancelled=heartbeat.cancelled, matcher=depth_matcher())
             elif kind == "orient" and res.orient.reference_url and not res.orient.keypoint_count:
                 run_orient(api, res.orient, cancelled=heartbeat.cancelled)
             else:

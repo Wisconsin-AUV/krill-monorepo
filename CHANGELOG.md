@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A worker started with `KRILL_DEPTH_MATCHER=neural` works out depth with two small networks instead of block matching: Lite Any Stereo V2 matches the two eyes, and Depth Anything V2 Small, which reads relative depth off the left eye alone, is used to put each depth step on the object's outline and to smooth the surfaces. The depths themselves stay the stereo match's. It fills what block matching leaves empty, such as plain walls and the far pool floor, and edges are hard instead of fringed. There's no confidence to cut by, so open water and the surface get a depth too, right or not, and nothing is marked low confidence. The far side of each depth step is masked one pixel wide, which the clip page shows as "unknown" for now. It takes about 0.13 s a frame on an M1 Max. The weights (MIT and Apache-2.0) are fetched from Hugging Face the first time, and workers need their image rebuilt for `timm`. The default, `sgbm`, is unchanged, and depth already worked out stays as it is until it's worked out again.
+
 ## [0.11.0] - 2026-12-06
 
 ### Added

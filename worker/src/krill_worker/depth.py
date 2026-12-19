@@ -36,6 +36,10 @@ INVALID_NO_MATCH = 8
 # Junk on featureless water and surface reflections jumps around from frame
 # to frame; the floor and props stay put.
 INVALID_UNSTABLE = 16
+# With neural_depth: the far side of a depth step, one pixel wide. A learned
+# matcher blends the two depths there, and the right eye mostly can't see it
+# past the nearer thing anyway.
+INVALID_EDGE = 32
 
 MAX_DEPTH_MM = 65535
 
@@ -220,6 +224,42 @@ def compute(
     flags = np.zeros((dh, dw), np.uint8)
     flags[:, : int(s.num_disparities)] |= INVALID_STRIP
     flags[confidence < s.min_confidence] |= INVALID_LOW_CONFIDENCE
+    return (
+        *finish(
+            disparity,
+            flags,
+            np.asarray(gray_l, np.uint8),
+            focal_length,
+            baseline_m,
+            s,
+            housing_left,
+            housing_right,
+            stabilizer,
+        ),
+        confidence,
+    )
+
+
+def finish(
+    disparity: npt.NDArray[np.float32],
+    flags: Flags,
+    gray: Image,
+    focal_length: float,
+    baseline_m: float,
+    settings: Settings,
+    housing_left: Image | None = None,
+    housing_right: Image | None = None,
+    stabilizer: Stabilizer | None = None,
+) -> tuple[DepthMm, Flags]:
+    """Depth in millimetres and the finished flags from a matcher's disparity
+    and the flags it set, whichever matcher it was.
+
+    disparity is in frame pixels at the depth image's size, gray the left
+    frame at that size. Adds INVALID_NO_MATCH and INVALID_HOUSING, and runs
+    the stabilizer.
+    """
+    s = settings
+    dh, dw = disparity.shape
     min_disparity = max(s.min_disparity, focal_length * baseline_m * 1000 / MAX_DEPTH_MM)
     flags[~(disparity > min_disparity)] |= INVALID_NO_MATCH
     if housing_left is not None:
@@ -228,9 +268,7 @@ def compute(
         flags[_seen_in(_shrink(housing_right, dw, dh), disparity * s.scale)] |= INVALID_HOUSING
     if stabilizer is not None:
         fixed = (flags & (INVALID_STRIP | INVALID_HOUSING)) != 0
-        disparity, stable, carried = stabilizer.update(
-            np.asarray(gray_l, np.uint8), disparity, flags == 0
-        )
+        disparity, stable, carried = stabilizer.update(gray, disparity, flags == 0)
         # Matching flags only hold where this frame's match is what's shown.
         flags[carried] &= np.uint8(0xFF ^ (INVALID_LOW_CONFIDENCE | INVALID_NO_MATCH))
         flags[~stable & ~fixed & (flags == 0)] |= INVALID_UNSTABLE
@@ -239,7 +277,7 @@ def compute(
     depth = np.zeros((dh, dw), np.uint16)
     valid = flags == 0
     depth[valid] = np.rint(focal_length * baseline_m * 1000 / disparity[valid]).astype(np.uint16)
-    return depth, flags, confidence
+    return depth, flags
 
 
 def _shrink(mask: Image, width: int, height: int) -> npt.NDArray[np.bool_]:

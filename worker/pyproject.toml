@@ -16,6 +16,8 @@ dependencies = [
 ml = [
     # torch reads NVIDIA utilization, temperature, and power through pynvml.
     "nvidia-ml-py>=12.560",
+    # The neural depth matcher's backbone, FasterNet.
+    "timm>=1.0.16",
     "transformers>=4.56",
     "ultralytics>=8.3",
 ]
@@ -47,7 +49,7 @@ override-dependencies = ["opencv-python; sys_platform == 'never'"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = ["gen"]
+extend-exclude = ["gen", "src/krill_worker/vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
@@ -59,8 +61,12 @@ mypy_path = "src:gen"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["cv2.*", "ultralytics.*", "transformers.*", "torch.*"]
+module = ["cv2.*", "ultralytics.*", "transformers.*", "torch.*", "timm.*", "huggingface_hub.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["krill_worker.vendor.*"]
+ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

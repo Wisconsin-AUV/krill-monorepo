@@ -84,6 +84,7 @@ services:
       KRILL_API_URL: http://api:8080
       KRILL_WORKER_TOKEN: ${KRILL_WORKER_TOKEN:-}
       KRILL_SAM_MODEL: ${KRILL_SAM_MODEL:-}
+      KRILL_DEPTH_MATCHER: ${KRILL_DEPTH_MATCHER:-sgbm}
       HF_TOKEN: ${HF_TOKEN:-}
     devices:
       - /dev/kfd
